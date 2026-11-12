@@ -10,6 +10,7 @@
 #include <zephyr/settings/settings.h>
 
 #define SLOTS        CONFIG_RECORD_SLOTS
+#define ROOT         CONFIG_RECORD_SETTINGS_ROOT
 #define HDR          2
 #define SLOT_KEY_LEN 16
 #define SLOT_BUF_LEN (HDR + RECORD_MAX_LEN)
@@ -41,7 +42,7 @@ static K_MUTEX_DEFINE(lock);
  * @brief Copies one saved key from flash into RAM.
  *
  * Zephyr calls this function one time for each key under "hs". The calls occur
- * while record_init() runs settings_load_subtree("hs"). Zephyr removes the
+ * while record_init() runs settings_load_subtree(ROOT). Zephyr removes the
  * "hs/" prefix first, so @p key is "meta" or "r/<slot>".
  *
  *   Key          Action                         RAM result (example values)
@@ -93,7 +94,7 @@ static int set_cb(const char *key, size_t len, settings_read_cb read_cb, void *a
     }
     return 0;
 }
-SETTINGS_STATIC_HANDLER_DEFINE(hs, "hs", NULL, set_cb, NULL, NULL);
+SETTINGS_STATIC_HANDLER_DEFINE(hs, ROOT, NULL, set_cb, NULL, NULL);
 
 /**
  * @brief Writes the settings key for the slot that holds record @p id.
@@ -106,7 +107,7 @@ SETTINGS_STATIC_HANDLER_DEFINE(hs, "hs", NULL, set_cb, NULL, NULL);
  */
 static void slot_key(char key[SLOT_KEY_LEN], uint16_t id)
 {
-    snprintf(key, SLOT_KEY_LEN, "hs/r/%u", id % SLOTS);
+    snprintf(key, SLOT_KEY_LEN, ROOT "/r/%u", id % SLOTS);
 }
 
 /**
@@ -197,7 +198,7 @@ static int wr_slot(uint16_t id, bool sent, const uint8_t *rec, size_t len)
  */
 static int wr_meta(const struct meta *nm)
 {
-    return settings_save_one("hs/meta", nm, sizeof(*nm)) ? -EIO : 0;
+    return settings_save_one(ROOT "/meta", nm, sizeof(*nm)) ? -EIO : 0;
 }
 
 /**
@@ -251,7 +252,7 @@ int record_init(void)
 
         rc = settings_subsys_init();
         if (!rc) {
-            rc = settings_load_subtree("hs");
+            rc = settings_load_subtree(ROOT);
         }
         nm = m;
         nm.boot++;
