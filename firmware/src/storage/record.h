@@ -70,6 +70,26 @@ int record_mark_sent(uint16_t id);
 int record_oldest_unsent(uint8_t *rec, size_t *len, uint16_t *id);
 
 /**
+ * @brief Copies the oldest unsent record at or after @p from. The record stays in the log.
+ *
+ * The search goes in ring order, from @p from to the newest record, and passes over records
+ * that are marked sent. When the log does not hold @p from, because the ring overwrote it, the
+ * search starts at the oldest record. When @p from is record_next_id(), nothing is found.
+ * The ID counter wraps at 65536, and the search stays correct across the wrap.
+ *
+ * @param[in]  from  ID of the first record to look at.
+ * @param[out] rec   Receives the record. Must hold RECORD_MAX_LEN bytes.
+ * @param[out] len   Receives the size of the record in bytes.
+ * @param[out] id    Receives the ID of the record found, on success and on -EIO. A caller can
+ *                   then search again from @p *id + 1 to step past a record it cannot read.
+ *
+ * @retval 0 on success
+ * @retval -ENOENT no record at or after @p from is unsent, or the log is empty
+ * @retval -EIO the read of record @p *id failed. @p rec and @p len do not change.
+ */
+int record_next_unsent(uint16_t from, uint8_t *rec, size_t *len, uint16_t *id);
+
+/**
  * @brief Copies a record out of the log. The record stays in the log.
  *
  * @param[in]  back  0 is the newest record. 1 is the record before it, and so on.

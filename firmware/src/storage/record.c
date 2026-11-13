@@ -350,6 +350,31 @@ int record_oldest_unsent(uint8_t *rec, size_t *len, uint16_t *id)
     return rc;
 }
 
+int record_next_unsent(uint16_t from, uint8_t *rec, size_t *len, uint16_t *id)
+{
+    uint16_t start;
+    int rc = -ENOENT;
+
+    k_mutex_lock(&lock, K_FOREVER);
+    // Offset from the oldest ID, so the uint16 wrap is correct. Past m.count, the ring overwrote
+    // the ID.
+    start = (uint16_t)(from - oldest_id());
+    if (start > m.count) {
+        start = 0;
+    }
+    for (uint16_t i = start; i < m.count; i++) {
+        const uint16_t cur = oldest_id() + i;
+
+        if (mirror[cur % SLOTS].valid && !mirror[cur % SLOTS].sent) {
+            rc = out(cur, rec, len, NULL);
+            *id = cur;
+            break;
+        }
+    }
+    k_mutex_unlock(&lock);
+    return rc;
+}
+
 int record_store_peek(uint16_t back, uint8_t *rec, size_t *len, uint16_t *id, bool *sent)
 {
     int rc = -ENOENT;

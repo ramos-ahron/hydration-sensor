@@ -124,6 +124,71 @@ ZTEST(record, test_unsent_order)
     (void)b;
 }
 
+ZTEST(record, test_next_unsent_from)
+{
+    uint8_t out[RECORD_MAX_LEN];
+    char key[16];
+    size_t len;
+    uint16_t id, a, b, c;
+
+    zassert_equal(record_next_unsent(record_next_id(), out, &len, &id), -ENOENT);
+    a = put_n(10, false);
+    b = put_n(20, true);
+    c = put_n(30, false);
+
+    zassert_ok(record_next_unsent(a, out, &len, &id));
+    zassert_equal(id, a);
+    zassert_equal(out[0], 10);
+    // b is marked sent, so the search passes over it.
+    zassert_ok(record_next_unsent(b, out, &len, &id));
+    zassert_equal(id, c);
+    zassert_equal(out[0], 30);
+    zassert_equal(record_next_unsent(record_next_id(), out, &len, &id), -ENOENT);
+    // The log does not hold a - 1, so the search starts at the oldest record.
+    zassert_ok(record_next_unsent((uint16_t)(a - 1), out, &len, &id));
+    zassert_equal(id, a);
+
+    // A read error gives the ID, so the caller can search again after it.
+    snprintf(key, sizeof(key), ROOT "/r/%u", c % SLOTS);
+    zassert_ok(settings_delete(key));
+    id = a;
+    zassert_equal(record_next_unsent(b, out, &len, &id), -EIO);
+    zassert_equal(id, c);
+    zassert_equal(record_next_unsent((uint16_t)(id + 1), out, &len, &id), -ENOENT);
+}
+
+ZTEST(record, test_next_unsent_id_wrap)
+{
+    // Same layout as struct meta in record.c: next_id, count, lost, boot.
+    const struct {
+        uint16_t next_id;
+        uint16_t count;
+        uint32_t lost;
+        uint16_t boot;
+    } near_wrap = { 65534, 0, 0, record_session_id() };
+    uint8_t out[RECORD_MAX_LEN];
+    size_t len;
+    uint16_t id, ids[4];
+
+    zassert_ok(settings_save_one(ROOT "/meta", &near_wrap, sizeof(near_wrap)));
+    zassert_ok(settings_load_subtree(ROOT));
+    for (int i = 0; i < 4; i++) {
+        ids[i] = put_n(i, false);
+    }
+    zassert_equal(ids[0], 65534);
+    zassert_equal(ids[3], 1);
+
+    zassert_ok(record_next_unsent(65535, out, &len, &id));
+    zassert_equal(id, 65535);
+    zassert_ok(record_mark_sent(65535));
+    zassert_ok(record_next_unsent(65535, out, &len, &id));
+    zassert_equal(id, 0, "search from 65535 found %u, want 0", id);
+    // 65533 is before the oldest record, so the search starts at 65534.
+    zassert_ok(record_next_unsent(65533, out, &len, &id));
+    zassert_equal(id, 65534);
+    zassert_equal(record_next_unsent(2, out, &len, &id), -ENOENT);
+}
+
 ZTEST(record, test_next_id)
 {
     const uint16_t next = record_next_id();
