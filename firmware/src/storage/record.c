@@ -10,6 +10,7 @@
 #include <zephyr/settings/settings.h>
 
 #define SLOTS        CONFIG_RECORD_SLOTS
+#define ROOT         CONFIG_RECORD_SETTINGS_ROOT
 #define HDR          2
 #define SLOT_KEY_LEN 16
 #define SLOT_BUF_LEN (HDR + RECORD_MAX_LEN)
@@ -40,16 +41,17 @@ static K_MUTEX_DEFINE(lock);
 /**
  * @brief Copies one saved key from flash into RAM.
  *
- * Zephyr calls this function one time for each key under "hs". The calls occur
- * while record_init() runs settings_load_subtree("hs"). Zephyr removes the
- * "hs/" prefix first, so @p key is "meta" or "r/<slot>".
+ * Zephyr calls this function one time for each key under the settings root,
+ * CONFIG_RECORD_SETTINGS_ROOT ("hs" in the app). The calls occur while record_init()
+ * runs settings_load_subtree(ROOT). Zephyr removes the "<root>/" prefix first, so
+ * @p key is "meta" or "r/<slot>".
  *
  *   Key          Action                         RAM result (example values)
  *   ---------    ---------------------------    ------------------------------------
- *   "meta"       copy all 8 bytes          -->  m = { next_id 70, count 64,
+ *   "meta"       copy all 12 bytes         -->  m = { next_id 70, count 64,
  *                                                     lost 3, boot 5 }
- *   "r/0"        copy the 2-byte header    -->  mirror[0] = { sent 1, len 39, valid 1 }
- *   "r/6"        copy the 2-byte header    -->  mirror[6] = { sent 0, len 39, valid 1 }
+ *   "r/0"        copy the 2-byte header    -->  mirror[0] = { sent 1, len 18, valid 1 }
+ *   "r/6"        copy the 2-byte header    -->  mirror[6] = { sent 0, len 18, valid 1 }
  *   other key    ignore                         no change
  *
  * A slot value in flash has this layout. This function reads only bytes 0 and 1.
@@ -66,7 +68,7 @@ static K_MUTEX_DEFINE(lock);
  *   - The saved value is shorter than HDR bytes.
  *   - The read of the header fails.
  *
- * @param[in] key      Key name, without the "hs/" prefix.
+ * @param[in] key      Key name, without the "<root>/" prefix.
  * @param[in] len      Size of the saved value in bytes.
  * @param[in] read_cb  Function that copies bytes of the saved value into a buffer.
  * @param[in] arg      Value to give to @p read_cb. Do not change it.
@@ -93,20 +95,20 @@ static int set_cb(const char *key, size_t len, settings_read_cb read_cb, void *a
     }
     return 0;
 }
-SETTINGS_STATIC_HANDLER_DEFINE(hs, "hs", NULL, set_cb, NULL, NULL);
+SETTINGS_STATIC_HANDLER_DEFINE(hs, ROOT, NULL, set_cb, NULL, NULL);
 
 /**
  * @brief Writes the settings key for the slot that holds record @p id.
  *
  * The slot number is @p id modulo SLOTS. For example, with 64 slots, ID 70 gives
- * "hs/r/6".
+ * "hs/r/6" (the root is CONFIG_RECORD_SETTINGS_ROOT).
  *
  * @param[out] key  Receives the key. Must hold SLOT_KEY_LEN bytes.
  * @param[in]  id   Record ID.
  */
 static void slot_key(char key[SLOT_KEY_LEN], uint16_t id)
 {
-    snprintf(key, SLOT_KEY_LEN, "hs/r/%u", id % SLOTS);
+    snprintf(key, SLOT_KEY_LEN, ROOT "/r/%u", id % SLOTS);
 }
 
 /**
@@ -197,7 +199,7 @@ static int wr_slot(uint16_t id, bool sent, const uint8_t *rec, size_t len)
  */
 static int wr_meta(const struct meta *nm)
 {
-    return settings_save_one("hs/meta", nm, sizeof(*nm)) ? -EIO : 0;
+    return settings_save_one(ROOT "/meta", nm, sizeof(*nm)) ? -EIO : 0;
 }
 
 /**
@@ -251,7 +253,7 @@ int record_init(void)
 
         rc = settings_subsys_init();
         if (!rc) {
-            rc = settings_load_subtree("hs");
+            rc = settings_load_subtree(ROOT);
         }
         nm = m;
         nm.boot++;
