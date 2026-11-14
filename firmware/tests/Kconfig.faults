@@ -7,3 +7,11 @@ config RECORD_TEST_READ_FAULT
 	  Adds record_test_fail_reads() and record_test_failed_reads() to the record store.
 	  While the hook is set, a read of the chosen record ID returns -EIO.
 	  For test builds only.
+
+config RECORD_TEST_META_WRITE_FAULT
+	bool "Test hook: metadata writes fail"
+	help
+	  Adds record_test_fail_meta_writes() to the record store.
+	  While the hook is set, a write of the record store metadata returns -EIO.
+	  Record slot writes do not fail.
+	  For test builds only.

@@ -164,4 +164,19 @@ void record_test_fail_reads(uint16_t id, uint32_t n);
 uint32_t record_test_failed_reads(void);
 #endif  // CONFIG_RECORD_TEST_READ_FAULT
 
+#ifdef CONFIG_RECORD_TEST_META_WRITE_FAULT
+/**
+ * @brief Makes the next @p n metadata writes fail with -EIO. This is a test hook.
+ *
+ * The hook exists only in test builds that turn on CONFIG_RECORD_TEST_META_WRITE_FAULT
+ * (firmware/tests/Kconfig.faults). Only the metadata write fails. The record slot write in
+ * record_put() still goes to flash, so a test can see what a failed metadata write leaves.
+ * record_init(), record_put() and record_clear() write the metadata. A new call replaces the old
+ * setting.
+ *
+ * @param[in] n  Number of metadata writes that fail. 0 turns the hook off.
+ */
+void record_test_fail_meta_writes(uint32_t n);
+#endif  // CONFIG_RECORD_TEST_META_WRITE_FAULT
+
 #endif  // RECORD_H

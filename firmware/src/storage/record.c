@@ -44,6 +44,10 @@ static uint32_t read_fault_left;
 static uint32_t read_fault_hits;
 #endif  // CONFIG_RECORD_TEST_READ_FAULT
 
+#ifdef CONFIG_RECORD_TEST_META_WRITE_FAULT
+static uint32_t meta_fault_left;
+#endif  // CONFIG_RECORD_TEST_META_WRITE_FAULT
+
 /**
  * @brief Copies one saved key from flash into RAM.
  *
@@ -208,10 +212,16 @@ static int wr_slot(uint16_t id, bool sent, const uint8_t *rec, size_t len)
  * @param[in] nm  New metadata.
  *
  * @retval 0     The write completed.
- * @retval -EIO  The write failed.
+ * @retval -EIO  The write failed, or the test hook record_test_fail_meta_writes() failed it.
  */
 static int wr_meta(const struct meta *nm)
 {
+#ifdef CONFIG_RECORD_TEST_META_WRITE_FAULT
+    if (meta_fault_left > 0) {
+        meta_fault_left--;
+        return -EIO;
+    }
+#endif  // CONFIG_RECORD_TEST_META_WRITE_FAULT
     return settings_save_one(ROOT "/meta", nm, sizeof(*nm)) ? -EIO : 0;
 }
 
@@ -466,6 +476,15 @@ uint32_t record_test_failed_reads(void)
     return n;
 }
 #endif  // CONFIG_RECORD_TEST_READ_FAULT
+
+#ifdef CONFIG_RECORD_TEST_META_WRITE_FAULT
+void record_test_fail_meta_writes(uint32_t n)
+{
+    k_mutex_lock(&lock, K_FOREVER);
+    meta_fault_left = n;
+    k_mutex_unlock(&lock);
+}
+#endif  // CONFIG_RECORD_TEST_META_WRITE_FAULT
 
 #ifdef CONFIG_SHELL
 #include <zephyr/shell/shell.h>
