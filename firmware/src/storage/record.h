@@ -57,19 +57,6 @@ uint16_t record_next_id(void);
 int record_mark_sent(uint16_t id);
 
 /**
- * @brief Copies the oldest record that is not marked sent. The record stays in the log.
- *
- * @param[out] rec  Receives the record. Must hold RECORD_MAX_LEN bytes.
- * @param[out] len  Receives the size of the record in bytes.
- * @param[out] id   Receives the record ID. Can be NULL.
- *
- * @retval 0 on success
- * @retval -ENOENT all records are marked sent, or the log is empty
- * @retval -EIO a read failed
- */
-int record_oldest_unsent(uint8_t *rec, size_t *len, uint16_t *id);
-
-/**
  * @brief Copies the oldest unsent record at or after @p from. The record stays in the log.
  *
  * The search goes in ring order, from @p from to the newest record, and passes over records

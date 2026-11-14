@@ -80,6 +80,16 @@ static uint16_t put_n(uint8_t tag, bool sent)
     return id;
 }
 
+/**
+ * @brief Gives the ID of the oldest record in the log.
+ *
+ * @return ID of the oldest record. If the log is empty, the result is record_next_id().
+ */
+static uint16_t log_oldest(void)
+{
+    return (uint16_t)(record_next_id() - record_count());
+}
+
 ZTEST(record, test_roundtrip)
 {
     uint8_t in[5] = { 1, 2, 3, 4, 5 }, out[RECORD_MAX_LEN];
@@ -105,18 +115,18 @@ ZTEST(record, test_unsent_order)
     size_t len;
     uint16_t id, a, b, c;
 
-    zassert_equal(record_oldest_unsent(out, &len, &id), -ENOENT);
+    zassert_equal(record_next_unsent(log_oldest(), out, &len, &id), -ENOENT);
     a = put_n(10, false);
     b = put_n(20, true);
     c = put_n(30, false);
-    zassert_ok(record_oldest_unsent(out, &len, &id));
+    zassert_ok(record_next_unsent(log_oldest(), out, &len, &id));
     zassert_equal(id, a);
     zassert_equal(out[0], 10);
     zassert_ok(record_mark_sent(a));
-    zassert_ok(record_oldest_unsent(out, &len, &id));
+    zassert_ok(record_next_unsent(log_oldest(), out, &len, &id));
     zassert_equal(id, c);
     zassert_ok(record_mark_sent(c));
-    zassert_equal(record_oldest_unsent(out, &len, &id), -ENOENT);
+    zassert_equal(record_next_unsent(log_oldest(), out, &len, &id), -ENOENT);
     zassert_equal(record_mark_sent((uint16_t)(c + 1)), -ENOENT);
     zassert_equal(record_mark_sent((uint16_t)(a - 1)), -ENOENT);
     zassert_equal(record_store_peek(3, out, &len, &id, NULL), -ENOENT);
@@ -221,7 +231,8 @@ ZTEST(record, test_wraparound)
     }
     zassert_equal(record_count(), SLOTS);
     zassert_equal(record_lost(), 3);
-    zassert_ok(record_oldest_unsent(out, &len, &id));
+    // The ring overwrote ids[0], so the search starts at the oldest record.
+    zassert_ok(record_next_unsent(ids[0], out, &len, &id));
     zassert_equal(id, ids[3]);
     zassert_ok(record_store_peek(0, out, &len, &id, NULL));
     zassert_equal(id, ids[SLOTS + 2]);

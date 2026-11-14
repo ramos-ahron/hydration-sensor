@@ -343,26 +343,6 @@ int record_mark_sent(uint16_t id)
     return rc;
 }
 
-int record_oldest_unsent(uint8_t *rec, size_t *len, uint16_t *id)
-{
-    int rc = -ENOENT;
-
-    k_mutex_lock(&lock, K_FOREVER);
-    for (uint16_t i = 0; i < m.count; i++) {
-        uint16_t cur = oldest_id() + i;
-
-        if (mirror[cur % SLOTS].valid && !mirror[cur % SLOTS].sent) {
-            rc = out(cur, rec, len, NULL);
-            if (!rc && id) {
-                *id = cur;
-            }
-            break;
-        }
-    }
-    k_mutex_unlock(&lock);
-    return rc;
-}
-
 int record_next_unsent(uint16_t from, uint8_t *rec, size_t *len, uint16_t *id)
 {
     uint16_t start;
