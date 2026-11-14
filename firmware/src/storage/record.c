@@ -38,6 +38,12 @@ static bool inited;
 static bool fault;
 static K_MUTEX_DEFINE(lock);
 
+#ifdef CONFIG_RECORD_TEST_READ_FAULT
+static uint16_t read_fault_id;
+static uint32_t read_fault_left;
+static uint32_t read_fault_hits;
+#endif  // CONFIG_RECORD_TEST_READ_FAULT
+
 /**
  * @brief Copies one saved key from flash into RAM.
  *
@@ -148,13 +154,20 @@ static int rd_cb(const char *key, size_t len, settings_read_cb read_cb, void *ar
  *
  * @retval 0     The slot value is in @p buf. Its length byte is 1 to RECORD_MAX_LEN.
  * @retval -EIO  The key is not in flash, the read failed or was short, or the length byte is
- *               out of range.
+ *               out of range, or the test hook record_test_fail_reads() failed the read.
  */
 static int rd_slot(uint16_t id, uint8_t *buf)
 {
     char key[SLOT_KEY_LEN];
 
     buf[1] = 0;
+#ifdef CONFIG_RECORD_TEST_READ_FAULT
+    if (read_fault_left > 0 && id == read_fault_id) {
+        read_fault_left--;
+        read_fault_hits++;
+        return -EIO;
+    }
+#endif  // CONFIG_RECORD_TEST_READ_FAULT
     slot_key(key, id);
     if (settings_load_subtree_direct(key, rd_cb, buf) || buf[1] < 1 || buf[1] > RECORD_MAX_LEN) {
         return -EIO;
@@ -452,6 +465,27 @@ void record_inject_fault(bool on)
 {
     fault = on;
 }
+
+#ifdef CONFIG_RECORD_TEST_READ_FAULT
+void record_test_fail_reads(uint16_t id, uint32_t n)
+{
+    k_mutex_lock(&lock, K_FOREVER);
+    read_fault_id = id;
+    read_fault_left = n;
+    read_fault_hits = 0;
+    k_mutex_unlock(&lock);
+}
+
+uint32_t record_test_failed_reads(void)
+{
+    uint32_t n;
+
+    k_mutex_lock(&lock, K_FOREVER);
+    n = read_fault_hits;
+    k_mutex_unlock(&lock);
+    return n;
+}
+#endif  // CONFIG_RECORD_TEST_READ_FAULT
 
 #ifdef CONFIG_SHELL
 #include <zephyr/shell/shell.h>

@@ -155,4 +155,26 @@ int record_clear(void);
  */
 void record_inject_fault(bool on);
 
+#ifdef CONFIG_RECORD_TEST_READ_FAULT
+/**
+ * @brief Makes the next @p n reads of record @p id fail with -EIO. This is a test hook.
+ *
+ * The hook exists only in test builds that turn on CONFIG_RECORD_TEST_READ_FAULT
+ * (firmware/tests/Kconfig.faults). Every function that reads a record from flash sees the
+ * fault: record_next_unsent(), record_store_peek() and record_mark_sent(). A new call replaces
+ * the old setting and sets the failed-read count to 0.
+ *
+ * @param[in] id  ID of the record whose reads fail.
+ * @param[in] n   Number of reads that fail. 0 turns the hook off.
+ */
+void record_test_fail_reads(uint16_t id, uint32_t n);
+
+/**
+ * @brief Counts the reads that the test hook failed. This is a test hook.
+ *
+ * @return Number of reads that failed since the last call to record_test_fail_reads().
+ */
+uint32_t record_test_failed_reads(void);
+#endif  // CONFIG_RECORD_TEST_READ_FAULT
+
 #endif  // RECORD_H
