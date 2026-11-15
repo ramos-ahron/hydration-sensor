@@ -299,6 +299,28 @@ ZTEST(record, test_meta_write_fault)
     // The ID is not used up: the next record gets it again.
     zassert_equal(record_next_id(), next);
     zassert_equal(put_n(0xB0, false), next);
+    // That put counts the loss from the RAM sent flag of the replaced record (unsent here).
+    zassert_equal(record_lost(), lost + 1);
+}
+
+ZTEST(record, test_meta_write_fault_not_full)
+{
+    uint8_t out[RECORD_MAX_LEN];
+    size_t len;
+    uint16_t next;
+
+    put_n(10, false);
+    next = record_next_id();
+
+    record_test_fail_meta_writes(1);
+    zassert_equal(record_put((const uint8_t[]){ 0xA0 }, 1, false, NULL), -EIO);
+
+    // No ID serves the new bytes: the log still holds only the first record.
+    zassert_equal(record_count(), 1);
+    zassert_ok(record_store_peek(0, out, &len, NULL, NULL));
+    zassert_equal(out[0], 10);
+    zassert_equal(record_store_peek(1, out, &len, NULL, NULL), -ENOENT);
+    zassert_equal(record_next_id(), next);
 }
 
 ZTEST(record, test_reload)
