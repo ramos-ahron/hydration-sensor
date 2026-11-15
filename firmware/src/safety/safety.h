@@ -41,8 +41,17 @@ int safety_check(void);
 
 /**
  * @brief Start the drive watchdog.
+ *
+ * The function adds a task watchdog channel of DRIVE_WDT_MS. If the channel is already added,
+ * the function feeds it. Do not turn on the drive when the function fails. On a failure the
+ * function holds no channel, and safety_drive_end() does nothing.
+ *
+ * @retval 0        The drive watchdog runs.
+ * @retval -ENODEV  The task watchdog init in safety_init() failed.
+ * @retval <0       Another negative errno: the error from task_wdt_add(), for example -ENOMEM
+ *                  when no channel is free.
  */
-void safety_drive_begin(void);
+int safety_drive_begin(void);
 
 /**
  * @brief Feed the drive watchdog.

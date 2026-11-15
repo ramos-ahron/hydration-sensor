@@ -173,7 +173,8 @@ int safety_init(void)
         LOG_WRN("task watchdog init failed (err %d); drive runs unguarded", err);
     }
 
-    safety_drive_begin();
+    // A failure is logged above or in safety_drive_begin(). The init still returns 0 (ADR 0001).
+    (void)safety_drive_begin();
     safety_drive_end();
 
 #ifdef HAS_BATT_ADC
@@ -215,19 +216,21 @@ int safety_check(void)
     return -EPERM;
 }
 
-void safety_drive_begin(void)
+int safety_drive_begin(void)
 {
     if (!wdt_ok) {
-        return;
+        return -ENODEV;
     }
     if (wdt_id >= 0) {
         (void)task_wdt_feed(wdt_id);
-        return;
+        return 0;
     }
     wdt_id = task_wdt_add(DRIVE_WDT_MS, NULL, NULL);
     if (wdt_id < 0) {
         LOG_WRN("drive watchdog add failed (err %d)", wdt_id);
+        return wdt_id;
     }
+    return 0;
 }
 
 void safety_drive_feed(void)

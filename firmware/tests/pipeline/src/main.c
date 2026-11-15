@@ -263,6 +263,10 @@ int task_wdt_feed(int channel_id)
 ZTEST(pipeline, test_drive_without_free_channel)
 {
     take_all_channels();
+
+    const int err = safety_drive_begin();
+
+    zassert_equal(err, -ENOMEM, "begin with no free channel returned %d, want -ENOMEM", err);
     measure_and_wait();
 
     /* Today the drive runs without a watchdog channel. */
@@ -273,6 +277,9 @@ ZTEST(pipeline, test_drive_without_free_channel)
 #else
 ZTEST(pipeline, test_drive_without_watchdog_init)
 {
+    const int err = safety_drive_begin();
+
+    zassert_equal(err, -ENODEV, "begin after a failed init returned %d, want -ENODEV", err);
     measure_and_wait();
 
     /* Today the drive runs without a watchdog. */

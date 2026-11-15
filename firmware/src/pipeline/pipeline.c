@@ -65,7 +65,7 @@ static void measure_handler(struct k_work *work)
         return;
     }
 
-    safety_drive_begin();
+    (void)safety_drive_begin();
     const int err = afe_measure();
     safety_drive_end();
 
