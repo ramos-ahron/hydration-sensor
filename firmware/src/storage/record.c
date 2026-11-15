@@ -313,6 +313,25 @@ int record_put(const uint8_t *rec, size_t len, bool sent, uint16_t *id)
         if (nm.count < SLOTS) {
             nm.count++;
         }
+        // Write the record first and the metadata second. Then a power cut cannot leave
+        // metadata that points to a missing record. A power cut between the two writes, or a
+        // metadata write that fails, can replace the oldest record without a lost count. This is
+        // accepted: the window is one NVS write. (Restored from 5af47ad, which 2040273 deleted.)
+        // Two facts that 5af47ad did not state:
+        //   - In a full log, the oldest ID now serves the new bytes until the next put succeeds,
+        //     and m.lost does not change. record_next_unsent() goes by the mirror, which keeps
+        //     the replaced record's sent flag until a reboot. The next put that succeeds writes
+        //     this slot again and counts a lost record if that flag is 0. In a log that is not
+        //     full, no ID serves the new bytes, and the next put overwrites them.
+        //   - m.next_id does not change, so the next put gets the same ID. The record bytes keep
+        //     their session and sequence, but state_measurement.c puts record_next_id() in the
+        //     packet sequence, so the next record gets the same sequence. A record reported as
+        //     -EIO can still reach the laptop, and the laptop then sees two different records
+        //     with the same sequence. After a failed metadata write they also have the same
+        //     session; after a power cut, record_init() gives the next record a new session.
+        //     Nothing on the laptop deduplicates by record ID (tools/ble_decode.py:
+        //     Reassembler.feed() and gap()).
+        // m.next_id is the ID of this record. nm.next_id is the ID of the next record.
         rc = wr_slot(m.next_id, sent, rec, len);
         if (!rc) {
             rc = wr_meta(&nm);
