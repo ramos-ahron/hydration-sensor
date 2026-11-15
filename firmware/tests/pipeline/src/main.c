@@ -48,6 +48,24 @@ static void measure_and_wait(void)
                   pipeline_events);
 }
 
+/**
+ * @brief Checks that the last measurement step refused the drive.
+ *
+ * The step must not call afe_measure(). It must post SENSOR_FAULT with a REJECT_AFE result that
+ * holds no temperature and no motion.
+ */
+static void assert_drive_refused(void)
+{
+    const struct result *r = pipeline_result();
+
+    zassert_equal(afe_measure_calls, 0, "afe_measure called %d times, want 0", afe_measure_calls);
+    zassert_equal(pipeline_event, STATE_EVENT_SENSOR_FAULT, "event %d, want SENSOR_FAULT",
+                  pipeline_event);
+    zassert_equal(r->reject, REJECT_AFE, "reject %d, want REJECT_AFE", r->reject);
+    zassert_equal(r->temp_centi_c, INT16_MIN, "temp %d, want INT16_MIN", r->temp_centi_c);
+    zassert_equal(r->a_rms_mm_s2, INT16_MIN, "a_rms %d, want INT16_MIN", r->a_rms_mm_s2);
+}
+
 #ifdef CONFIG_TASK_WDT
 /**
  * @brief Callback of a channel that the test holds. It does nothing, so an expiry does not reboot.
@@ -260,6 +278,23 @@ int task_wdt_feed(int channel_id)
 #endif  // CONFIG_TASK_WDT
 
 #ifdef CONFIG_TASK_WDT
+ZTEST(pipeline, test_drive_with_watchdog)
+{
+    const int err = safety_drive_begin();
+
+    zassert_equal(err, 0, "begin returned %d, want 0", err);
+    safety_drive_end();
+    measure_and_wait();
+
+    zassert_equal(afe_measure_calls, 1, "afe_measure called %d times, want 1", afe_measure_calls);
+    zassert_equal(pipeline_event, STATE_EVENT_ACQUIRED_SAMPLES, "event %d", pipeline_event);
+    zassert_equal(pipeline_result()->reject, REJECT_NONE, "reject %d", pipeline_result()->reject);
+    zassert_equal(pipeline_result()->temp_centi_c, FAKE_TEMP_CENTI_C, "temp %d",
+                  pipeline_result()->temp_centi_c);
+    /* The step released its drive channel, so every channel is free again. */
+    take_all_channels();
+}
+
 ZTEST(pipeline, test_drive_without_free_channel)
 {
     take_all_channels();
@@ -268,11 +303,7 @@ ZTEST(pipeline, test_drive_without_free_channel)
 
     zassert_equal(err, -ENOMEM, "begin with no free channel returned %d, want -ENOMEM", err);
     measure_and_wait();
-
-    /* Today the drive runs without a watchdog channel. */
-    zassert_equal(afe_measure_calls, 1, "afe_measure called %d times, want 1", afe_measure_calls);
-    zassert_equal(pipeline_event, STATE_EVENT_ACQUIRED_SAMPLES, "event %d", pipeline_event);
-    zassert_equal(pipeline_result()->reject, REJECT_NONE, "reject %d", pipeline_result()->reject);
+    assert_drive_refused();
 }
 #else
 ZTEST(pipeline, test_drive_without_watchdog_init)
@@ -281,11 +312,7 @@ ZTEST(pipeline, test_drive_without_watchdog_init)
 
     zassert_equal(err, -ENODEV, "begin after a failed init returned %d, want -ENODEV", err);
     measure_and_wait();
-
-    /* Today the drive runs without a watchdog. */
-    zassert_equal(afe_measure_calls, 1, "afe_measure called %d times, want 1", afe_measure_calls);
-    zassert_equal(pipeline_event, STATE_EVENT_ACQUIRED_SAMPLES, "event %d", pipeline_event);
-    zassert_equal(pipeline_result()->reject, REJECT_NONE, "reject %d", pipeline_result()->reject);
+    assert_drive_refused();
     zassert_equal(wdt_add_calls, 0, "task_wdt_add called %d times after a failed init",
                   wdt_add_calls);
 }

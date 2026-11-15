@@ -18,7 +18,11 @@ typedef enum {
  * periodic battery check. The function logs a warning if the watchdog or the battery ADC is not
  * available.
  *
- * @return 0.
+ * A failed task watchdog init does not fail this function, so the battery check and the VBUS
+ * lockout keep running. safety_drive_begin() then returns -ENODEV, and the drive is refused
+ * (ADR 0001).
+ *
+ * @retval 0  Always, also when the task watchdog is unavailable.
  */
 int safety_init(void);
 

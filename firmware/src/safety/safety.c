@@ -170,7 +170,7 @@ int safety_init(void)
     err = task_wdt_init(hw_wdt);
     wdt_ok = err == 0;
     if (!wdt_ok) {
-        LOG_WRN("task watchdog init failed (err %d); drive runs unguarded", err);
+        LOG_WRN("task watchdog init failed (err %d); the drive is refused", err);
     }
 
     // A failure is logged above or in safety_drive_begin(). The init still returns 0 (ADR 0001).
