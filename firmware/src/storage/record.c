@@ -10,6 +10,7 @@
 #include <zephyr/settings/settings.h>
 
 #define SLOTS        CONFIG_RECORD_SLOTS
+#define ROOT         CONFIG_RECORD_SETTINGS_ROOT
 #define HDR          2
 #define SLOT_KEY_LEN 16
 #define SLOT_BUF_LEN (HDR + RECORD_MAX_LEN)
@@ -37,19 +38,30 @@ static bool inited;
 static bool fault;
 static K_MUTEX_DEFINE(lock);
 
+#ifdef CONFIG_RECORD_TEST_READ_FAULT
+static uint16_t read_fault_id;
+static uint32_t read_fault_left;
+static uint32_t read_fault_hits;
+#endif  // CONFIG_RECORD_TEST_READ_FAULT
+
+#ifdef CONFIG_RECORD_TEST_META_WRITE_FAULT
+static uint32_t meta_fault_left;
+#endif  // CONFIG_RECORD_TEST_META_WRITE_FAULT
+
 /**
  * @brief Copies one saved key from flash into RAM.
  *
- * Zephyr calls this function one time for each key under "hs". The calls occur
- * while record_init() runs settings_load_subtree("hs"). Zephyr removes the
- * "hs/" prefix first, so @p key is "meta" or "r/<slot>".
+ * Zephyr calls this function one time for each key under the settings root,
+ * CONFIG_RECORD_SETTINGS_ROOT ("hs" in the app). The calls occur while record_init()
+ * runs settings_load_subtree(ROOT). Zephyr removes the "<root>/" prefix first, so
+ * @p key is "meta" or "r/<slot>".
  *
  *   Key          Action                         RAM result (example values)
  *   ---------    ---------------------------    ------------------------------------
- *   "meta"       copy all 8 bytes          -->  m = { next_id 70, count 64,
+ *   "meta"       copy all 12 bytes         -->  m = { next_id 70, count 64,
  *                                                     lost 3, boot 5 }
- *   "r/0"        copy the 2-byte header    -->  mirror[0] = { sent 1, len 39, valid 1 }
- *   "r/6"        copy the 2-byte header    -->  mirror[6] = { sent 0, len 39, valid 1 }
+ *   "r/0"        copy the 2-byte header    -->  mirror[0] = { sent 1, len 18, valid 1 }
+ *   "r/6"        copy the 2-byte header    -->  mirror[6] = { sent 0, len 18, valid 1 }
  *   other key    ignore                         no change
  *
  * A slot value in flash has this layout. This function reads only bytes 0 and 1.
@@ -66,7 +78,7 @@ static K_MUTEX_DEFINE(lock);
  *   - The saved value is shorter than HDR bytes.
  *   - The read of the header fails.
  *
- * @param[in] key      Key name, without the "hs/" prefix.
+ * @param[in] key      Key name, without the "<root>/" prefix.
  * @param[in] len      Size of the saved value in bytes.
  * @param[in] read_cb  Function that copies bytes of the saved value into a buffer.
  * @param[in] arg      Value to give to @p read_cb. Do not change it.
@@ -93,20 +105,20 @@ static int set_cb(const char *key, size_t len, settings_read_cb read_cb, void *a
     }
     return 0;
 }
-SETTINGS_STATIC_HANDLER_DEFINE(hs, "hs", NULL, set_cb, NULL, NULL);
+SETTINGS_STATIC_HANDLER_DEFINE(hs, ROOT, NULL, set_cb, NULL, NULL);
 
 /**
  * @brief Writes the settings key for the slot that holds record @p id.
  *
  * The slot number is @p id modulo SLOTS. For example, with 64 slots, ID 70 gives
- * "hs/r/6".
+ * "hs/r/6" (the root is CONFIG_RECORD_SETTINGS_ROOT).
  *
  * @param[out] key  Receives the key. Must hold SLOT_KEY_LEN bytes.
  * @param[in]  id   Record ID.
  */
 static void slot_key(char key[SLOT_KEY_LEN], uint16_t id)
 {
-    snprintf(key, SLOT_KEY_LEN, "hs/r/%u", id % SLOTS);
+    snprintf(key, SLOT_KEY_LEN, ROOT "/r/%u", id % SLOTS);
 }
 
 /**
@@ -146,13 +158,20 @@ static int rd_cb(const char *key, size_t len, settings_read_cb read_cb, void *ar
  *
  * @retval 0     The slot value is in @p buf. Its length byte is 1 to RECORD_MAX_LEN.
  * @retval -EIO  The key is not in flash, the read failed or was short, or the length byte is
- *               out of range.
+ *               out of range, or the test hook record_test_fail_reads() failed the read.
  */
 static int rd_slot(uint16_t id, uint8_t *buf)
 {
     char key[SLOT_KEY_LEN];
 
     buf[1] = 0;
+#ifdef CONFIG_RECORD_TEST_READ_FAULT
+    if (read_fault_left > 0 && id == read_fault_id) {
+        read_fault_left--;
+        read_fault_hits++;
+        return -EIO;
+    }
+#endif  // CONFIG_RECORD_TEST_READ_FAULT
     slot_key(key, id);
     if (settings_load_subtree_direct(key, rd_cb, buf) || buf[1] < 1 || buf[1] > RECORD_MAX_LEN) {
         return -EIO;
@@ -193,11 +212,17 @@ static int wr_slot(uint16_t id, bool sent, const uint8_t *rec, size_t len)
  * @param[in] nm  New metadata.
  *
  * @retval 0     The write completed.
- * @retval -EIO  The write failed.
+ * @retval -EIO  The write failed, or the test hook record_test_fail_meta_writes() failed it.
  */
 static int wr_meta(const struct meta *nm)
 {
-    return settings_save_one("hs/meta", nm, sizeof(*nm)) ? -EIO : 0;
+#ifdef CONFIG_RECORD_TEST_META_WRITE_FAULT
+    if (meta_fault_left > 0) {
+        meta_fault_left--;
+        return -EIO;
+    }
+#endif  // CONFIG_RECORD_TEST_META_WRITE_FAULT
+    return settings_save_one(ROOT "/meta", nm, sizeof(*nm)) ? -EIO : 0;
 }
 
 /**
@@ -251,7 +276,7 @@ int record_init(void)
 
         rc = settings_subsys_init();
         if (!rc) {
-            rc = settings_load_subtree("hs");
+            rc = settings_load_subtree(ROOT);
         }
         nm = m;
         nm.boot++;
@@ -288,6 +313,25 @@ int record_put(const uint8_t *rec, size_t len, bool sent, uint16_t *id)
         if (nm.count < SLOTS) {
             nm.count++;
         }
+        // Write the record first and the metadata second. Then a power cut cannot leave
+        // metadata that points to a missing record. A power cut between the two writes, or a
+        // metadata write that fails, can replace the oldest record without a lost count. This is
+        // accepted: the window is one NVS write. (Restored from 5af47ad, which 2040273 deleted.)
+        // Two facts that 5af47ad did not state:
+        //   - In a full log, the oldest ID now serves the new bytes until the next put succeeds,
+        //     and m.lost does not change. record_next_unsent() goes by the mirror, which keeps
+        //     the replaced record's sent flag until a reboot. The next put that succeeds writes
+        //     this slot again and counts a lost record if that flag is 0. In a log that is not
+        //     full, no ID serves the new bytes, and the next put overwrites them.
+        //   - m.next_id does not change, so the next put gets the same ID. The record bytes keep
+        //     their session and sequence, but state_measurement.c puts record_next_id() in the
+        //     packet sequence, so the next record gets the same sequence. A record reported as
+        //     -EIO can still reach the laptop, and the laptop then sees two different records
+        //     with the same sequence. After a failed metadata write they also have the same
+        //     session; after a power cut, record_init() gives the next record a new session.
+        //     Nothing on the laptop deduplicates by record ID (tools/ble_decode.py:
+        //     Reassembler.feed() and gap()).
+        // m.next_id is the ID of this record. nm.next_id is the ID of the next record.
         rc = wr_slot(m.next_id, sent, rec, len);
         if (!rc) {
             rc = wr_meta(&nm);
@@ -328,19 +372,24 @@ int record_mark_sent(uint16_t id)
     return rc;
 }
 
-int record_oldest_unsent(uint8_t *rec, size_t *len, uint16_t *id)
+int record_next_unsent(uint16_t from, uint8_t *rec, size_t *len, uint16_t *id)
 {
+    uint16_t start;
     int rc = -ENOENT;
 
     k_mutex_lock(&lock, K_FOREVER);
-    for (uint16_t i = 0; i < m.count; i++) {
-        uint16_t cur = oldest_id() + i;
+    // Offset from the oldest ID, so the uint16 wrap is correct. Past m.count, the ring overwrote
+    // the ID.
+    start = (uint16_t)(from - oldest_id());
+    if (start > m.count) {
+        start = 0;
+    }
+    for (uint16_t i = start; i < m.count; i++) {
+        const uint16_t cur = oldest_id() + i;
 
         if (mirror[cur % SLOTS].valid && !mirror[cur % SLOTS].sent) {
             rc = out(cur, rec, len, NULL);
-            if (!rc && id) {
-                *id = cur;
-            }
+            *id = cur;
             break;
         }
     }
@@ -425,6 +474,36 @@ void record_inject_fault(bool on)
 {
     fault = on;
 }
+
+#ifdef CONFIG_RECORD_TEST_READ_FAULT
+void record_test_fail_reads(uint16_t id, uint32_t n)
+{
+    k_mutex_lock(&lock, K_FOREVER);
+    read_fault_id = id;
+    read_fault_left = n;
+    read_fault_hits = 0;
+    k_mutex_unlock(&lock);
+}
+
+uint32_t record_test_failed_reads(void)
+{
+    uint32_t n;
+
+    k_mutex_lock(&lock, K_FOREVER);
+    n = read_fault_hits;
+    k_mutex_unlock(&lock);
+    return n;
+}
+#endif  // CONFIG_RECORD_TEST_READ_FAULT
+
+#ifdef CONFIG_RECORD_TEST_META_WRITE_FAULT
+void record_test_fail_meta_writes(uint32_t n)
+{
+    k_mutex_lock(&lock, K_FOREVER);
+    meta_fault_left = n;
+    k_mutex_unlock(&lock);
+}
+#endif  // CONFIG_RECORD_TEST_META_WRITE_FAULT
 
 #ifdef CONFIG_SHELL
 #include <zephyr/shell/shell.h>

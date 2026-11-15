@@ -47,4 +47,11 @@ config RECORD_SLOTS
 	default 64
 	range 4 512
 
+config RECORD_SETTINGS_ROOT
+	string "Settings root of the record store"
+	default "hs"
+	help
+	  Settings tree that holds the record store keys (meta and r/<slot>). The app keeps the
+	  default. A test suite sets another root so a run on the board does not change the app's log.
+
 source "Kconfig.zephyr"
