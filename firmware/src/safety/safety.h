@@ -11,6 +11,29 @@ typedef enum {
     BATTERY_LEVEL_CRITICAL,
 } battery_level_e;
 
+#ifdef CONFIG_BENCH_HOOKS
+/**
+ * @brief Set a fixed battery voltage, or return to the hardware reading. This is a bench hook.
+ *
+ * The hook exists only when CONFIG_BENCH_HOOKS is on (prj_bench.conf and the test suites). A
+ * fixed voltage can bypass the battery lockout. The function checks the battery again at once.
+ *
+ * @param[in] mv  Voltage in mV to use. A negative value means use the ADC.
+ */
+void safety_set_batt_override(int mv);
+
+/**
+ * @brief Set a fixed VBUS state, or return to the hardware reading. This is a bench hook.
+ *
+ * The hook exists only when CONFIG_BENCH_HOOKS is on (prj_bench.conf and the test suites). A
+ * fixed state of 0 bypasses the VBUS lockout.
+ *
+ * @param[in] v  0 means VBUS is absent. Any positive value means VBUS is present. A negative
+ *               value means use the hardware.
+ */
+void safety_set_vbus_override(int v);
+#endif  // CONFIG_BENCH_HOOKS
+
 /**
  * @brief Start the safety functions.
  *

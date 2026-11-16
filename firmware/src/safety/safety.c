@@ -33,6 +33,7 @@ static bool wdt_ok;
 static int wdt_id = -1;
 
 static int batt_mv_last = BATT_UNKNOWN;
+/* Only the bench hooks write the overrides. Without CONFIG_BENCH_HOOKS they keep these values. */
 static int batt_override = BATT_UNKNOWN;
 static int vbus_override = -1; /* -1 auto, 0 absent, 1 present */
 static battery_level_e batt_lvl = BATTERY_LEVEL_OK;
@@ -125,29 +126,18 @@ static void batt_work_fn(struct k_work *work)
     (void)k_work_schedule(&batt_work, K_MSEC(BATTERY_PERIOD_MS));
 }
 
-/**
- * @brief Set a fixed battery voltage for tests, or return to the hardware reading.
- *
- * The function checks the battery again at once.
- *
- * @param[in] mv  Voltage in mV to use. A negative value means use the ADC.
- */
+#ifdef CONFIG_BENCH_HOOKS
 void safety_set_batt_override(int mv)
 {
     batt_override = mv < 0 ? BATT_UNKNOWN : mv;
     batt_evaluate(false);
 }
 
-/**
- * @brief Set a fixed VBUS state for tests, or return to the hardware reading.
- *
- * @param[in] v  0 means VBUS is absent. Any positive value means VBUS is present. A negative
- *               value means use the hardware.
- */
 void safety_set_vbus_override(int v)
 {
     vbus_override = v < 0 ? -1 : (v != 0);
 }
+#endif  // CONFIG_BENCH_HOOKS
 
 int safety_init(void)
 {
@@ -279,19 +269,21 @@ bool battery_above_margin(void)
 /**
  * @brief Shell command "hs batt [<mv>|auto]". Show the battery, and optionally set the override.
  *
- * With an argument, the command sets the override to a voltage, or to the ADC with "auto". It
- * then prints the voltage, the level and the override.
+ * The command prints the voltage, the level and the override. The argument exists only with
+ * CONFIG_BENCH_HOOKS. It sets the override to a voltage, or to the ADC with "auto", before the
+ * print. Without CONFIG_BENCH_HOOKS the command takes no argument, and the shell rejects one.
  *
  * @param[in] sh    Shell that received the command.
  * @param[in] argc  Number of arguments.
  * @param[in] argv  Arguments. The optional @c argv[1] is a voltage in mV or "auto".
  *
  * @retval 0        The function printed the state.
- * @retval -EINVAL  @c argv[1] is not "auto" or a number that is zero or more. The function
- *                  prints the usage.
+ * @retval -EINVAL  (CONFIG_BENCH_HOOKS only) @c argv[1] is not "auto" or a number that is zero
+ *                  or more. The function prints the usage.
  */
 static int cmd_batt(const struct shell *sh, size_t argc, char **argv)
 {
+#ifdef CONFIG_BENCH_HOOKS
     int err = 0;
 
     if (argc > 1) {
@@ -307,6 +299,7 @@ static int cmd_batt(const struct shell *sh, size_t argc, char **argv)
             safety_set_batt_override((int)mv);
         }
     }
+#endif  // CONFIG_BENCH_HOOKS
     if (batt_override >= 0) {
         shell_print(sh, "batt mv=%d level=%s override=%d", battery_mv(),
                     battery_level_to_string(battery_level()), batt_override);
@@ -320,18 +313,21 @@ static int cmd_batt(const struct shell *sh, size_t argc, char **argv)
 /**
  * @brief Shell command "hs vbus [0|1|auto]". Show VBUS, and optionally set the override.
  *
- * With an argument, the command sets the override. It then prints the VBUS state, the override
- * and the setting of CONFIG_BENCH_ALLOW_USB.
+ * The command prints the VBUS state, the override and the setting of CONFIG_BENCH_ALLOW_USB.
+ * The argument exists only with CONFIG_BENCH_HOOKS. It sets the override before the print.
+ * Without CONFIG_BENCH_HOOKS the command takes no argument, and the shell rejects one.
  *
  * @param[in] sh    Shell that received the command.
  * @param[in] argc  Number of arguments.
  * @param[in] argv  Arguments. The optional @c argv[1] is "0", "1" or "auto".
  *
  * @retval 0        The function printed the state.
- * @retval -EINVAL  @c argv[1] is not "0", "1" or "auto". The function prints the usage.
+ * @retval -EINVAL  (CONFIG_BENCH_HOOKS only) @c argv[1] is not "0", "1" or "auto". The function
+ *                  prints the usage.
  */
 static int cmd_vbus(const struct shell *sh, size_t argc, char **argv)
 {
+#ifdef CONFIG_BENCH_HOOKS
     if (argc > 1) {
         if (strcmp(argv[1], "auto") == 0) {
             safety_set_vbus_override(-1);
@@ -342,6 +338,7 @@ static int cmd_vbus(const struct shell *sh, size_t argc, char **argv)
             return -EINVAL;
         }
     }
+#endif  // CONFIG_BENCH_HOOKS
     const int bench = IS_ENABLED(CONFIG_BENCH_ALLOW_USB);
 
     if (vbus_override >= 0) {
@@ -354,6 +351,11 @@ static int cmd_vbus(const struct shell *sh, size_t argc, char **argv)
     return 0;
 }
 
+#ifdef CONFIG_BENCH_HOOKS
 SHELL_SUBCMD_ADD((hs), batt, NULL, "Battery: hs batt [<mv>|auto]", cmd_batt, 1, 1);
 SHELL_SUBCMD_ADD((hs), vbus, NULL, "VBUS: hs vbus [0|1|auto]", cmd_vbus, 1, 1);
+#else
+SHELL_SUBCMD_ADD((hs), batt, NULL, "Battery: hs batt", cmd_batt, 1, 0);
+SHELL_SUBCMD_ADD((hs), vbus, NULL, "VBUS: hs vbus", cmd_vbus, 1, 0);
+#endif  // CONFIG_BENCH_HOOKS
 #endif  // CONFIG_SHELL

@@ -8,9 +8,6 @@
 
 static int batt_events;
 
-extern void safety_set_batt_override(int mv);
-extern void safety_set_vbus_override(int v);
-
 /**
  * @brief Sets the battery override and checks the level and the number of events it posted.
  *
