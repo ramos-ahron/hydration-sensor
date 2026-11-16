@@ -15,15 +15,15 @@
 
 The UART console has a shell. Every command starts with `hs`.
 
-| Command                                              | What it does                                                                               |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `hs press <short\|long>`                             | Injects a button press.                                                                    |
-| `hs led`                                             | Prints the color the LED is driving right now.                                             |
-| `hs batt [<mv>\|auto]`                               | Shows the battery reading, or overrides it.                                                |
-| `hs vbus [0\|1\|auto]`                               | Shows charger detection, or overrides it.                                                  |
-| `hs store list [n]`, `stat`, `clear`, `fault <0\|1>` | Shows records as hex, shows counters, erases the log, or fails all writes until `fault 0`. |
-| `hs ble stat`, `hs ble unpair`                       | Shows the link state, or removes every bond.                                               |
-| `hs ctx`                                             | Reads the accelerometer and the temperature sensor.                                        |
+| Command                                              | What it does                                                                                                                              |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `hs press <short\|long>`                             | Injects a button press.                                                                                                                   |
+| `hs led`                                             | Prints the color the LED is driving right now.                                                                                            |
+| `hs batt [<mv>\|auto]`                               | Shows the battery reading. The argument overrides it and needs the [bench build](#bench-build).                                           |
+| `hs vbus [0\|1\|auto]`                               | Shows charger detection. The argument overrides it and needs the [bench build](#bench-build).                                             |
+| `hs store list [n]`, `stat`, `clear`, `fault <0\|1>` | Shows records as hex, shows counters, erases the log, or fails all writes until `fault 0`. `fault` needs the [bench build](#bench-build). |
+| `hs ble stat`, `hs ble unpair`                       | Shows the link state, or removes every bond.                                                                                              |
+| `hs ctx`                                             | Reads the accelerometer and the temperature sensor.                                                                                       |
 
 ## Bonds
 
@@ -130,3 +130,28 @@ Notes:
   Run `hs ble unpair` to remove it.
 - At the default MTU of 23 a record takes 2 fragments.
   Windows usually negotiates a larger MTU (65 in testing), so the 18-byte record goes in 1 fragment.
+
+## Bench build
+
+The default build has no bench hooks.
+`prj_bench.conf` turns on `CONFIG_BENCH_HOOKS` on top of `prj.conf`, for bench work only:
+
+```bash
+west build -p always -b nrf52840dk/nrf52840 firmware -- -DEXTRA_CONF_FILE=prj_bench.conf
+```
+
+In an nRF Connect build configuration, keep `prj.conf` as the base configuration and add `prj_bench.conf` as an extra Kconfig fragment.
+Do not build with `-DFILE_SUFFIX=bench`, because Zephyr then uses `prj_bench.conf` instead of `prj.conf`.
+
+The bench build adds these shell arguments and commands:
+
+- `hs batt <mv>` and `hs batt auto` set a fixed battery voltage or go back to the ADC.
+  A fixed voltage can bypass the battery lockout.
+- `hs vbus 0`, `hs vbus 1` and `hs vbus auto` set a fixed charger state or go back to the hardware.
+  `hs vbus 0` bypasses the VBUS lockout.
+- `hs store fault 1` makes every record write fail until `hs store fault 0`.
+
+In the default build, `hs batt` and `hs vbus` only print, and the shell rejects an argument with `wrong parameter count`.
+`hs store fault` does not exist, and `hs store` lists only `list`, `stat` and `clear`.
+The overrides and the fault live in RAM, so a reset clears them.
+Flash the default build again when the bench work is done.
