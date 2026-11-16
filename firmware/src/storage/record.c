@@ -35,6 +35,7 @@ BUILD_ASSERT(65536 % SLOTS == 0, "CONFIG_RECORD_SLOTS must be a power of 2");
 static struct meta m;
 static struct slot mirror[SLOTS];
 static bool inited;
+/* Only the bench hook record_inject_fault() sets it. Without CONFIG_BENCH_HOOKS it stays false. */
 static bool fault;
 static K_MUTEX_DEFINE(lock);
 
@@ -470,10 +471,12 @@ int record_clear(void)
     return rc;
 }
 
+#ifdef CONFIG_BENCH_HOOKS
 void record_inject_fault(bool on)
 {
     fault = on;
 }
+#endif  // CONFIG_BENCH_HOOKS
 
 #ifdef CONFIG_RECORD_TEST_READ_FAULT
 void record_test_fail_reads(uint16_t id, uint32_t n)
@@ -576,8 +579,11 @@ static int cmd_clear(const struct shell *sh, size_t argc, char **argv)
     return record_clear();
 }
 
+#ifdef CONFIG_BENCH_HOOKS
 /**
- * @brief Shell command "hs store fault <0|1>". Set the test fault. See record_inject_fault().
+ * @brief Shell command "hs store fault <0|1>". Set the bench fault. See record_inject_fault().
+ *
+ * The command exists only with CONFIG_BENCH_HOOKS.
  *
  * A number other than 0 makes record_put() fail with -EIO. 0 stops the fault. A value
  * that is not a number counts as 0.
@@ -599,5 +605,11 @@ SHELL_STATIC_SUBCMD_SET_CREATE(sub, SHELL_CMD_ARG(list, NULL, "[n]", cmd_list, 1
                                SHELL_CMD(clear, NULL, "Erase all records", cmd_clear),
                                SHELL_CMD_ARG(fault, NULL, "<0|1>", cmd_fault, 2, 0),
                                SHELL_SUBCMD_SET_END);
+#else
+SHELL_STATIC_SUBCMD_SET_CREATE(sub, SHELL_CMD_ARG(list, NULL, "[n]", cmd_list, 1, 1),
+                               SHELL_CMD(stat, NULL, "Counters", cmd_stat),
+                               SHELL_CMD(clear, NULL, "Erase all records", cmd_clear),
+                               SHELL_SUBCMD_SET_END);
+#endif  // CONFIG_BENCH_HOOKS
 SHELL_SUBCMD_ADD((hs), store, &sub, "Record store", NULL, 1, 0);
 #endif  // CONFIG_SHELL
