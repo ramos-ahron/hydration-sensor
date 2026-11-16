@@ -170,6 +170,11 @@ void state_machine_process_event(state_event_e event)
     }
 }
 
+state_top_e state_machine_state(void)
+{
+    return state;
+}
+
 void fsm_timer_start(fsm_timer_e timer, state_event_e event, uint32_t ms)
 {
     timers[timer].event = event;
