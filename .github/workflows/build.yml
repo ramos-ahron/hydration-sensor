@@ -72,6 +72,26 @@ jobs:
         working-directory: ncs
         run: west build -p always -b "$BOARD" ../app/firmware -d ../build
 
+      # The bench hooks can bypass the battery and VBUS lockouts and fail every record write.
+      # prj_bench.conf turns them on; the default image must not have them.
+      - name: Check the default build has no bench hooks
+        working-directory: build
+        run: |
+          if ! grep -qx '# CONFIG_BENCH_HOOKS is not set' firmware/zephyr/.config; then
+            echo "::error::CONFIG_BENCH_HOOKS is not off in the default .config"
+            exit 1
+          fi
+          nm_tool=$(sed -n 's/^CMAKE_NM:FILEPATH=//p' firmware/CMakeCache.txt)
+          syms=$("$nm_tool" firmware/zephyr/zephyr.elf)
+          if ! grep -qw safety_init <<<"$syms"; then
+            echo "::error::nm output has no safety_init, so the check cannot see the image"
+            exit 1
+          fi
+          if grep -wE 'safety_set_batt_override|safety_set_vbus_override|record_inject_fault' <<<"$syms"; then
+            echo "::error::a bench hook is in the default image"
+            exit 1
+          fi
+
       - name: Unit Tests
         working-directory: ncs
         run: west twister -T ../app/firmware/tests -p native_sim/native/64 --inline-logs -O ../twister-out
