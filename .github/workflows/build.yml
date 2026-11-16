@@ -82,12 +82,17 @@ jobs:
             exit 1
           fi
           nm_tool=$(sed -n 's/^CMAKE_NM:FILEPATH=//p' firmware/CMakeCache.txt)
-          syms=$("$nm_tool" firmware/zephyr/zephyr.elf)
-          if ! grep -qw safety_init <<<"$syms"; then
-            echo "::error::nm output has no safety_init, so the check cannot see the image"
+          syms=$("$nm_tool" -l firmware/zephyr/zephyr.elf)
+          if ! grep -qE '^[0-9a-f]+ T safety_init[[:space:]].*/safety/safety\.c:' <<<"$syms"; then
+            echo "::error::nm -l output has no safety_init in safety.c, so the check cannot see the image"
             exit 1
           fi
-          if grep -wE 'safety_set_batt_override|safety_set_vbus_override|record_inject_fault' <<<"$syms"; then
+          # cmd_fault ("hs store fault") inlines record_inject_fault and --gc-sections drops the
+          # copy, so that name never reaches the image. cmd_fault itself does. The match is tied
+          # to record.c, so a cmd_fault in another module cannot match.
+          hooks='\b(safety_set_batt_override|safety_set_vbus_override|record_inject_fault)\b'
+          store_fault='^[0-9a-f]+ [tT] cmd_fault(\.[^[:space:]]+)?[[:space:]].*/storage/record\.c:'
+          if grep -E "$hooks|$store_fault" <<<"$syms"; then
             echo "::error::a bench hook is in the default image"
             exit 1
           fi
