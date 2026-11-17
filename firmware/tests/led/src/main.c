@@ -132,11 +132,15 @@ ZTEST(led, test_replace_and_clear_all)
     zassert_equal(led_current(), LED_OFF);
 }
 
-ZTEST(led, test_unknown_pattern_renders_steady)
+ZTEST(led, test_unknown_pattern_is_ignored)
 {
-    led_request(LED_PRIO_RESULT, LED_GREEN, (led_pattern_e)99, 0, 0);
+    led_request(LED_PRIO_RESULT, LED_GREEN, LED_PAT_STEADY, 0, 0);
     k_msleep(50);
     zassert_equal(led_current(), LED_GREEN);
-    k_msleep(600);
+    led_request(LED_PRIO_RESULT, LED_RED, (led_pattern_e)99, 0, 0);
+    k_msleep(50);
+    zassert_equal(led_current(), LED_GREEN);
+    led_request(LED_PRIO_RESULT, LED_RED, LED_PAT_COUNT, 0, 0);
+    k_msleep(50);
     zassert_equal(led_current(), LED_GREEN);
 }

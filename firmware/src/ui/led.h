@@ -26,6 +26,7 @@ typedef enum {
     LED_PAT_FAST,
     LED_PAT_TRIPLE,
     LED_PAT_BEAT,
+    LED_PAT_COUNT,
 } led_pattern_e;
 
 /**
@@ -46,7 +47,8 @@ typedef enum {
  * @brief Set the LED request for one priority.
  *
  * The new request replaces any request that is already in the slot for @p prio. The pattern
- * starts at the time of this call. The function ignores a @p prio that is not valid.
+ * starts at the time of this call. The function ignores the request when @p prio or @p pattern is
+ * not valid. The slot and the LED keep their state.
  *
  * @param[in] prio         Priority slot. A slot with a lower number has a higher priority.
  * @param[in] color        Color to show during the "on" phase of the pattern.

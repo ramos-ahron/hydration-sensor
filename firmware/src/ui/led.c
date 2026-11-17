@@ -89,7 +89,8 @@ static bool led_phase(const struct led_slot *s, int64_t now, int64_t *next, bool
             return on;
         }
 
-        default:
+        case LED_PAT_STEADY:
+        case LED_PAT_COUNT:  // led_request() never stores it.
             *next = LED_NEVER;
             return true;
     }
@@ -214,7 +215,7 @@ SYS_INIT(led_init, APPLICATION, CONFIG_APPLICATION_INIT_PRIORITY);
 void led_request(led_prio_e prio, led_color_e color, led_pattern_e pattern, uint32_t period_ms,
                  uint32_t duration_ms)
 {
-    if ((unsigned int)prio >= LED_PRIO_COUNT) {
+    if ((unsigned int)prio >= LED_PRIO_COUNT || (unsigned int)pattern >= LED_PAT_COUNT) {
         return;
     }
     k_spinlock_key_t key = k_spin_lock(&lock);
