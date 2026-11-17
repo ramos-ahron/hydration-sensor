@@ -34,8 +34,8 @@ static void battery_changes_to(battery_level_e level)
 /**
  * @brief Drive the state machine from INIT to @p target with the shortest event path.
  *
- * before() leaves the machine in INIT with an OK battery. SHUTDOWN has more than one way in, so
- * use shut_down_from() for it.
+ * Call it in INIT. before() leaves the machine there. SHUTDOWN has more than one way in, so use
+ * shut_down_from() for it.
  *
  * @param[in] target  State to reach.
  */
@@ -120,11 +120,55 @@ static void before(void *f)
 
 ZTEST_SUITE(fsm, NULL, NULL, before, NULL, NULL);
 
-ZTEST(fsm, test_init_fault_critical_stays_in_init_fault)
+ZTEST(fsm, test_init_fault_critical_shuts_down)
 {
     go_to(STATE_INIT_FAULT);
     battery_changes_to(BATTERY_LEVEL_CRITICAL);
-    zassert_equal(state_machine_state(), STATE_INIT_FAULT, "CRITICAL in INIT_FAULT: state %d",
+    zassert_equal(state_machine_state(), STATE_SHUTDOWN, "CRITICAL in INIT_FAULT: state %d",
+                  state_machine_state());
+}
+
+ZTEST(fsm, test_shutdown_from_init_fault_ignores_margin_ok)
+{
+    shut_down_from(STATE_INIT_FAULT);
+    battery_changes_to(BATTERY_LEVEL_LOW);
+    zassert_equal(state_machine_state(), STATE_SHUTDOWN,
+                  "LOW in SHUTDOWN from INIT_FAULT: state %d", state_machine_state());
+    battery_changes_to(BATTERY_LEVEL_OK);
+    zassert_equal(state_machine_state(), STATE_SHUTDOWN, "OK in SHUTDOWN from INIT_FAULT: state %d",
+                  state_machine_state());
+}
+
+ZTEST(fsm, test_shutdown_from_init_fault_leaves_on_press)
+{
+    shut_down_from(STATE_INIT_FAULT);
+    battery_changes_to(BATTERY_LEVEL_LOW);
+    zassert_equal(state_machine_state(), STATE_SHUTDOWN, "LOW before the press: state %d",
+                  state_machine_state());
+    process(STATE_EVENT_BUTTON_SHORT);
+    zassert_equal(state_machine_state(), STATE_INIT, "short press at LOW: state %d",
+                  state_machine_state());
+}
+
+ZTEST(fsm, test_shutdown_from_init_fault_press_at_critical_flashes_red)
+{
+    shut_down_from(STATE_INIT_FAULT);
+    process(STATE_EVENT_BUTTON_SHORT);
+    zassert_equal(state_machine_state(), STATE_SHUTDOWN, "short press at CRITICAL: state %d",
+                  state_machine_state());
+    assert_red_fast_2s();
+}
+
+ZTEST(fsm, test_shutdown_from_active_after_init_fault_recovers_by_itself)
+{
+    shut_down_from(STATE_INIT_FAULT);
+    battery_changes_to(BATTERY_LEVEL_LOW);
+    process(STATE_EVENT_BUTTON_SHORT);
+    zassert_equal(state_machine_state(), STATE_INIT, "short press at LOW: state %d",
+                  state_machine_state());
+    shut_down_from(STATE_ACTIVE);
+    battery_changes_to(BATTERY_LEVEL_LOW);
+    zassert_equal(state_machine_state(), STATE_INIT, "LOW in SHUTDOWN from ACTIVE: state %d",
                   state_machine_state());
 }
 
