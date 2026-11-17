@@ -111,9 +111,14 @@ static void measurement_enter(measurement_state_e from, measurement_state_e to)
                                 CONFIG_MEASURE_INTERVAL_S * MSEC_PER_SEC);
             }
 
+            // SLEEP stops FSM_TIMER_MEASURE and only a button press wakes it. Thus only a
+            // MANUAL build can sleep. A TIMER or CONTINUOUS build stays awake for its next
+            // measurement.
             if (IS_ENABLED(CONFIG_FSM_MEASURE_MODE_MANUAL)) {
                 uint32_t guard_ms = SLEEP_GUARD_MS;
 
+                // After a stored measurement, count from the end of the result display time
+                // (detailed_design.md 4.5.1).
                 if (from == MEASUREMENT_STATE_STORE_LOCAL) {
                     guard_ms += RESULT_DISPLAY_MS;
                 }
