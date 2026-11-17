@@ -131,3 +131,12 @@ ZTEST(led, test_replace_and_clear_all)
     k_msleep(20);
     zassert_equal(led_current(), LED_OFF);
 }
+
+ZTEST(led, test_unknown_pattern_renders_steady)
+{
+    led_request(LED_PRIO_RESULT, LED_GREEN, (led_pattern_e)99, 0, 0);
+    k_msleep(50);
+    zassert_equal(led_current(), LED_GREEN);
+    k_msleep(600);
+    zassert_equal(led_current(), LED_GREEN);
+}
