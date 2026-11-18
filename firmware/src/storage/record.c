@@ -29,6 +29,8 @@ struct slot {
 
 LOG_MODULE_REGISTER(record, LOG_LEVEL_INF);
 
+// slot_key() uses id % SLOTS. The slot sequence stays continuous at the 16-bit ID wrap only
+// if SLOTS divides 65536.
 BUILD_ASSERT(65536 % SLOTS == 0, "CONFIG_RECORD_SLOTS must be a power of 2");
 
 static struct meta m;
@@ -79,6 +81,7 @@ static int set_cb(const char *key, size_t len, settings_read_cb read_cb, void *a
 {
     const char *next;
 
+    // An exact match sets next to NULL.
     if (settings_name_steq(key, "meta", &next) && !next) {
         return read_cb(arg, &m, sizeof(m)) < 0 ? -EIO : 0;
     }
@@ -87,6 +90,7 @@ static int set_cb(const char *key, size_t len, settings_read_cb read_cb, void *a
         unsigned long s = strtoul(next, NULL, 10);
         uint8_t hdr[HDR];
 
+        // This load does not check the length byte. rd_slot() checks it before each copy.
         if (s < SLOTS && len >= HDR && read_cb(arg, hdr, HDR) == HDR) {
             mirror[s] = (struct slot){ hdr[0], hdr[1], 1 };
         }
@@ -129,6 +133,8 @@ static int rd_cb(const char *key, size_t len, settings_read_cb read_cb, void *ar
     uint8_t *buf = param;
     const ssize_t n = read_cb(arg, buf, SLOT_BUF_LEN);
 
+    // settings_load_subtree_direct() returns 0 whatever this function returns. Length 0 makes
+    // rd_slot() fail.
     if (n < HDR || (size_t)n != len || len != HDR + (size_t)buf[1]) {
         buf[1] = 0;
         return -EIO;
@@ -152,6 +158,7 @@ static int rd_slot(uint16_t id, uint8_t *buf)
 {
     char key[SLOT_KEY_LEN];
 
+    // A missing key does not call rd_cb(). Length 0 then marks the slot as not read.
     buf[1] = 0;
     slot_key(key, id);
     if (settings_load_subtree_direct(key, rd_cb, buf) || buf[1] < 1 || buf[1] > RECORD_MAX_LEN) {
