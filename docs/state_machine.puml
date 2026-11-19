@@ -38,13 +38,14 @@ endlegend
 
 state INIT : LED: white STEADY (boot)
 state INIT_FAULT : LED: red FAST
-state SHUTDOWN : LED: off\nRed FAST for 2 s on button press
+state SHUTDOWN : LED: off\nRed FAST for 2 s on a button press\nthat does not leave SHUTDOWN
 state SLEEP_PREP : LED: off\nStops the pipeline, then the radio
 state SLEEP : LED: white BEAT
 
 INIT --> INIT : watchdog reset
 INIT --> INIT_FAULT : Init Fail
 INIT_FAULT --> INIT : Button 1: Short Press
+INIT_FAULT --> SHUTDOWN : BATTERY_CRITICAL
 INIT --> Active : Init OK
 INIT --> SHUTDOWN : BATTERY_CRITICAL
 
@@ -107,5 +108,6 @@ Active --> SHUTDOWN : BATTERY_CRITICAL
 SLEEP_PREP --> SLEEP : Prep complete
 SLEEP --> INIT : Button 1: Short Press
 SLEEP --> SHUTDOWN : Periodic battery check = CRITICAL
-SHUTDOWN --> INIT : Voltage above\ncritical + margin
+SHUTDOWN --> INIT : Voltage above\ncritical + margin\n[not entered from INIT_FAULT]
+SHUTDOWN --> INIT : Button 1: Short Press\n[entered from INIT_FAULT\nand not BATTERY_CRITICAL]
 @enduml

@@ -43,6 +43,16 @@ void state_machine_init(void);
 void state_machine_process_event(state_event_e event);
 
 /**
+ * @brief Get the current top-level state.
+ *
+ * The function only reads the state and does not lock. Call it from the thread that calls
+ * state_machine_process_event(). The ztest suites use it to check transitions.
+ *
+ * @return The current top-level state.
+ */
+state_top_e state_machine_state(void);
+
+/**
  * @brief Post @p event after @p ms.
  *
  * @param[in] timer  Timer to start.
