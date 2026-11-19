@@ -78,7 +78,7 @@ state Active {
     RESULT_READY --> STORE_LOCAL : always, also a reject\n(store before send)
 
     STORE_LOCAL --> M_IDLE : Stored
-    STORE_LOCAL --> STORAGE_ERROR : Write error /\nstorage full
+    STORE_LOCAL --> STORAGE_ERROR : Write error
 
     STORAGE_ERROR --> M_IDLE : Button 1: Short Press (ack)
   }
@@ -93,8 +93,9 @@ state Active {
 
     [*] --> BLE_IDLE
 
+    BLE_IDLE --> CONNECTED : Connection complete\n(a bonded laptop connects again,\nno pairing window needed)
     BLE_IDLE --> PAIRING : Button 1: Long Press\n[M_STATE not in\nMeasuring/Processing]
-    PAIRING --> BLE_IDLE : Button 1: Short Press /\ntimeout
+    PAIRING --> BLE_IDLE : Button 1: Short Press\n(only the BLE region gets this press,\nso it starts no measurement) /\ntimeout
     PAIRING --> CONNECTED : Connection complete
     CONNECTED --> BLE_IDLE : Button 1: Long Press\n(force disconnect + re-advertise)\n[M_STATE not in\nMeasuring/Processing]
     CONNECTED --> DISCONNECTED : Link lost /\npeer disconnect request
