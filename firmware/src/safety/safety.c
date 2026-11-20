@@ -254,11 +254,6 @@ battery_level_e battery_level(void)
     return batt_lvl;
 }
 
-bool battery_above_margin(void)
-{
-    return batt_above_margin(batt_mv_last);
-}
-
 #ifdef CONFIG_SHELL
 #include "common/enum_to_string.h"
 

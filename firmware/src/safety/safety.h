@@ -113,12 +113,4 @@ int battery_mv(void);
  */
 battery_level_e battery_level(void);
 
-/**
- * @brief Check if the voltage is high enough to leave SHUTDOWN.
- *
- * @return true if the voltage is at or above the critical threshold plus the margin, or if the
- *         voltage is not known.
- */
-bool battery_above_margin(void);
-
 #endif  // SAFETY_H
