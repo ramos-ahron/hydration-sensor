@@ -38,7 +38,7 @@ struct fake_calls {
     int record_init;
     int record_put;
     int record_mark_sent;
-    int record_oldest_unsent;
+    int record_next_unsent;
     int sensor_init;
     int afe_init;
     int afe_stop;

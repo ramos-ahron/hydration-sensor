@@ -151,13 +151,19 @@ int record_mark_sent(uint16_t id)
     return 0;
 }
 
-int record_oldest_unsent(uint8_t *rec, size_t *len, uint16_t *id)
+int record_next_unsent(uint16_t from, uint8_t *rec, size_t *len, uint16_t *id)
 {
+    ARG_UNUSED(from);
     ARG_UNUSED(rec);
     ARG_UNUSED(len);
     ARG_UNUSED(id);
-    calls.record_oldest_unsent++;
+    calls.record_next_unsent++;
     return -ENOENT;
+}
+
+uint16_t record_count(void)
+{
+    return 0;
 }
 
 uint16_t record_session_id(void)
