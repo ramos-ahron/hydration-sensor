@@ -97,6 +97,12 @@ jobs:
             exit 1
           fi
 
+      # CONFIG_FSM_ENUM_STRINGS=n replaces the enum name functions with a stub (ADR 0003).
+      # No other build uses it, so this build stops that path from breaking unnoticed.
+      - name: Build with enum names off
+        working-directory: ncs
+        run: west build -p always -b "$BOARD" ../app/firmware -d ../build-enum-off -- -DCONFIG_FSM_ENUM_STRINGS=n
+
       - name: Unit Tests
         working-directory: ncs
         run: west twister -T ../app/firmware/tests -p native_sim/native/64 --inline-logs -O ../twister-out
