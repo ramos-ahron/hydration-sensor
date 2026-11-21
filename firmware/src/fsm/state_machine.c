@@ -165,6 +165,31 @@ void state_machine_init(void)
     state_init_run(STATE_INIT);
 }
 
+/*
+ * Routing order of state_machine_process_event(). The code applies these rules in this order. Rules
+ * 1 and 2 rewrite the event and pass it on. A later rule that handles the event ends the routing.
+ * tests/fsm has one case per rule, named test_ruleN_..., so change the order only together with
+ * this comment and those cases.
+ *
+ *  1. BATTERY_CHANGED in INIT, INIT_FAULT, ACTIVE or SLEEP becomes BATTERY_CRITICAL when
+ *     battery_level() is CRITICAL. The level is read here, when the event leaves the queue, so an
+ *     old queued event cannot shut down a battery that has recovered.
+ *  2. BATTERY_CHANGED in SHUTDOWN becomes BATTERY_MARGIN_OK when the level is not CRITICAL, unless
+ *     the SHUTDOWN was entered from INIT_FAULT (shutdown_needs_press). That SHUTDOWN does not
+ *     take this rule.
+ *  3. BUTTON_SHORT in SHUTDOWN shows red FAST for 2 s and ends the routing. Only a SHUTDOWN
+ *     entered from INIT_FAULT, with a level that is not CRITICAL, lets the press go on to rule 8.
+ *  4. ACTIVE: while the BLE region is in PAIRING, BUTTON_SHORT goes to the BLE region only.
+ *  5. ACTIVE: SLEEP_GUARD is dropped while the measurement region is not idle or the BLE region
+ *     is in PAIRING. It starts the SLEEP_GUARD timer again only when the measurement region is
+ *     idle.
+ *  6. ACTIVE: a BATTERY_CHANGED that rule 1 did not rewrite only sets the battery LED.
+ *  7. ACTIVE: the measurement region gets the event first, then the BLE region. The BLE region
+ *     gets measurement_busy as it was before the measurement region ran. The regions keep their
+ *     own guards, for example M_IDLE at CRITICAL and BUTTON_LONG while measuring.
+ *  8. The top-level table gets the event if no region used it. The INIT_FAULT rows are only in
+ *     this table: BUTTON_SHORT goes to INIT, and BATTERY_CRITICAL goes to SHUTDOWN.
+ */
 void state_machine_process_event(state_event_e event)
 {
     if (event == STATE_EVENT_BATTERY_CHANGED) {
