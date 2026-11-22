@@ -1,5 +1,5 @@
-#ifndef CONTEXT_SENSOR_H
-#define CONTEXT_SENSOR_H
+#ifndef SENSOR_H
+#define SENSOR_H
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -78,4 +78,4 @@ struct sensor_override {
  */
 void sensor_set_override(const struct sensor_override *ovr);
 
-#endif  // CONTEXT_SENSOR_H
+#endif  // SENSOR_H
