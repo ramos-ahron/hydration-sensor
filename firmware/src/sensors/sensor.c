@@ -16,9 +16,9 @@ LOG_MODULE_REGISTER(sensor, LOG_LEVEL_INF);
 static const struct device *const accel_dev = DEVICE_DT_GET_OR_NULL(DT_ALIAS(accel0));
 static const struct device *const temp_dev = DEVICE_DT_GET_OR_NULL(DT_ALIAS(temp0));
 
-static struct override ovr;
+static struct sensor_override ovr;
 static float window[ACCEL_WINDOW_SAMPLES][3];
-// The shell ("hs ctx") and the pipeline thread both call get_motion().
+// The shell ("hs ctx") and the pipeline thread both call sensor_get_motion().
 static K_MUTEX_DEFINE(window_lock);
 
 /**
@@ -33,7 +33,7 @@ static bool dev_usable(const struct device *dev)
     return dev != NULL && device_is_ready(dev);
 }
 
-float a_rms(const float (*a)[3], size_t n)
+float sensor_a_rms(const float (*a)[3], size_t n)
 {
     if (n == 0) {
         return NAN;
@@ -64,7 +64,7 @@ int sensor_init(void)
     return 0;
 }
 
-int get_motion(float *rms)
+int sensor_get_motion(float *rms)
 {
     if (ovr.accel_active) {
         if (ovr.accel_fault) {
@@ -99,13 +99,13 @@ int get_motion(float *rms)
         stuck = memcmp(window[i], window[0], sizeof(window[0])) == 0;
     }
     if (!stuck) {
-        *rms = a_rms(window, ACCEL_WINDOW_SAMPLES);
+        *rms = sensor_a_rms(window, ACCEL_WINDOW_SAMPLES);
     }
     k_mutex_unlock(&window_lock);
     return stuck ? -EIO : 0;
 }
 
-int get_temp(int16_t *centi_c)
+int sensor_get_temp(int16_t *centi_c)
 {
     *centi_c = INT16_MIN;
     if (ovr.temp_active) {
@@ -134,7 +134,7 @@ int get_temp(int16_t *centi_c)
     return 0;
 }
 
-void set_override(const struct override *o)
+void sensor_set_override(const struct sensor_override *o)
 {
     if (o == NULL) {
         memset(&ovr, 0, sizeof(ovr));
@@ -164,8 +164,8 @@ static int cmd_ctx(const struct shell *sh, size_t argc, char **argv)
     ARG_UNUSED(argv);
     float rms = 0.0f;
     int16_t centi_c;
-    int rm = get_motion(&rms);
-    int rt = get_temp(&centi_c);
+    int rm = sensor_get_motion(&rms);
+    int rt = sensor_get_temp(&centi_c);
 
     shell_print(sh, "motion rc=%d a_rms=%d mm/s^2", rm, rm == 0 ? (int)(rms * 1000.0f) : 0);
     shell_print(sh, "temp rc=%d centi_c=%d", rt, (int)centi_c);

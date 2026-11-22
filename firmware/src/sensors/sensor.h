@@ -17,13 +17,13 @@
  * @return a_rms in the units of @p a.
  * @retval NAN  @p n is 0.
  */
-float a_rms(const float (*a)[3], size_t n);
+float sensor_a_rms(const float (*a)[3], size_t n);
 
 /**
  * @brief Checks that the accelerometer and the temperature sensor are ready.
  *
  * The function logs the state of each device. A missing device is not an error here.
- * get_motion() and get_temp() report it when they read.
+ * sensor_get_motion() and sensor_get_temp() report it when they read.
  *
  * @retval 0  Always.
  */
@@ -33,7 +33,7 @@ int sensor_init(void);
  * @brief Measures motion as a_rms in m/s^2.
  *
  * The function reads ACCEL_WINDOW_SAMPLES samples, ACCEL_SAMPLE_PERIOD_MS apart, and
- * calculates a_rms(). It blocks for the full window. If the accelerometer override is
+ * calculates sensor_a_rms(). It blocks for the full window. If the accelerometer override is
  * active, the function uses the override and does not block.
  *
  * @param[out] rms  Receives a_rms in m/s^2. Does not change on failure.
@@ -43,7 +43,7 @@ int sensor_init(void);
  * @retval -EIO     A read failed, all samples are identical (stuck sensor), or the
  *                  override sets a fault.
  */
-int get_motion(float *rms);
+int sensor_get_motion(float *rms);
 
 /**
  * @brief Reads the fixture temperature from the temperature sensor.
@@ -58,17 +58,17 @@ int get_motion(float *rms);
  * @retval -EIO     A read failed, the value is out of the int16_t range, or the override
  *                  sets a fault.
  */
-int get_temp(int16_t *centi_c);
+int sensor_get_temp(int16_t *centi_c);
 
 // Test hooks
 /** @brief Test overrides for the simulation scenarios and the shell. */
-struct override {
-    bool accel_active;    /**< If true, get_motion() uses the two fields below. */
-    bool accel_fault;     /**< If true, get_motion() returns -EIO. */
-    float a_rms;          /**< Value that get_motion() returns, in m/s^2. */
-    bool temp_active;     /**< If true, get_temp() uses the two fields below. */
-    bool temp_fault;      /**< If true, get_temp() returns -EIO. */
-    int16_t temp_centi_c; /**< Value that get_temp() returns, in 0.01 C. */
+struct sensor_override {
+    bool accel_active;    /**< If true, sensor_get_motion() uses the two fields below. */
+    bool accel_fault;     /**< If true, sensor_get_motion() returns -EIO. */
+    float a_rms;          /**< Value that sensor_get_motion() returns, in m/s^2. */
+    bool temp_active;     /**< If true, sensor_get_temp() uses the two fields below. */
+    bool temp_fault;      /**< If true, sensor_get_temp() returns -EIO. */
+    int16_t temp_centi_c; /**< Value that sensor_get_temp() returns, in 0.01 C. */
 };
 
 /**
@@ -76,6 +76,6 @@ struct override {
  *
  * @param[in] ovr  Overrides to copy. NULL clears every override.
  */
-void set_override(const struct override *ovr);
+void sensor_set_override(const struct sensor_override *ovr);
 
 #endif  // CONTEXT_SENSOR_H
