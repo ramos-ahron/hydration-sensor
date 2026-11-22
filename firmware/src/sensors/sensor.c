@@ -17,7 +17,7 @@ static const struct device *const accel_dev = DEVICE_DT_GET_OR_NULL(DT_ALIAS(acc
 static const struct device *const temp_dev = DEVICE_DT_GET_OR_NULL(DT_ALIAS(temp0));
 
 static struct sensor_override ovr;
-static float window[ACCEL_WINDOW_SAMPLES][3];
+static float window[ACCEL_WINDOW_SAMPLES][SENSOR_AXES];
 // The shell ("hs ctx") and the pipeline thread both call sensor_get_motion().
 static K_MUTEX_DEFINE(window_lock);
 
@@ -33,23 +33,23 @@ static bool dev_usable(const struct device *dev)
     return dev != NULL && device_is_ready(dev);
 }
 
-float sensor_a_rms(const float (*a)[3], size_t n)
+float sensor_a_rms(const float (*a)[SENSOR_AXES], size_t n)
 {
     if (n == 0) {
         return NAN;
     }
-    float mean[3] = { 0 };
+    float mean[SENSOR_AXES] = { 0 };
     for (size_t i = 0; i < n; i++) {
-        for (int k = 0; k < 3; k++) {
+        for (int k = 0; k < SENSOR_AXES; k++) {
             mean[k] += a[i][k];
         }
     }
-    for (int k = 0; k < 3; k++) {
+    for (int k = 0; k < SENSOR_AXES; k++) {
         mean[k] /= (float)n;
     }
     float sum = 0.0f;
     for (size_t i = 0; i < n; i++) {
-        for (int k = 0; k < 3; k++) {
+        for (int k = 0; k < SENSOR_AXES; k++) {
             float d = a[i][k] - mean[k];
             sum += d * d;
         }
@@ -78,7 +78,7 @@ int sensor_get_motion(float *rms)
     }
     k_mutex_lock(&window_lock, K_FOREVER);
     for (size_t i = 0; i < ACCEL_WINDOW_SAMPLES; i++) {
-        struct sensor_value v[3];
+        struct sensor_value v[SENSOR_AXES];
         if (i > 0) {
             k_msleep(ACCEL_SAMPLE_PERIOD_MS);
         }
@@ -87,7 +87,7 @@ int sensor_get_motion(float *rms)
             k_mutex_unlock(&window_lock);
             return -EIO;
         }
-        for (int k = 0; k < 3; k++) {
+        for (int k = 0; k < SENSOR_AXES; k++) {
             window[i][k] = sensor_value_to_float(&v[k]);
         }
     }

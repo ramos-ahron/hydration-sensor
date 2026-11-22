@@ -5,6 +5,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/** Number of accelerometer axes in one sample: x, y and z. */
+#define SENSOR_AXES 3
+
 /**
  * @brief Calculates a_rms for a window of 3-axis samples.
  *
@@ -17,7 +20,7 @@
  * @return a_rms in the units of @p a.
  * @retval NAN  @p n is 0.
  */
-float sensor_a_rms(const float (*a)[3], size_t n);
+float sensor_a_rms(const float (*a)[SENSOR_AXES], size_t n);
 
 /**
  * @brief Checks that the accelerometer and the temperature sensor are ready.
