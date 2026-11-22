@@ -163,7 +163,13 @@ int safety_init(void)
         LOG_WRN("task watchdog init failed (err %d); the drive is refused", err);
     }
 
-    // A failure is logged above or in safety_drive_begin(). The init still returns 0 (ADR 0001).
+    /*
+     * Arm the hardware fallback now. task_wdt starts the hardware watchdog only at the first
+     * task_wdt_add(). The nRF WDT continues to run after a soft reset (on the nRF52840 DK, WDT
+     * RUNSTATUS stays 1 after SYSRESETREQ), and nothing can stop it (it has no STOP task). Thus
+     * the firmware must feed it from boot, and not only from the first measurement.
+     * A failure is logged above or in safety_drive_begin(). The init still returns 0 (ADR 0001).
+     */
     (void)safety_drive_begin();
     safety_drive_end();
 
@@ -244,6 +250,9 @@ bool safety_reset_was_watchdog(void)
     return reset_wdt;
 }
 
+// These getters do not lock batt_lock. Each one reads one aligned variable of 4 bytes or less, and
+// the Cortex-M4 reads it in one access. No caller needs the voltage and the level from the same
+// reading. "hs batt" can print the two from different readings.
 int battery_mv(void)
 {
     return batt_mv_last;

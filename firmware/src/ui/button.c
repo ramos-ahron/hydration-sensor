@@ -22,6 +22,7 @@ static void button_cb(struct input_event *evt, void *user_data)
         return;
     }
 
+    // The longpress node in the board overlay sets the key codes.
     state_event_e event;
     switch (evt->code) {
         case INPUT_KEY_A:
