@@ -36,14 +36,14 @@ int sensor_init(void);
  * @brief Measures motion as a_rms in m/s^2.
  *
  * The function reads ACCEL_WINDOW_SAMPLES samples, ACCEL_SAMPLE_PERIOD_MS apart, and
- * calculates sensor_a_rms(). It blocks for the full window. If the accelerometer override is
- * active, the function uses the override and does not block.
+ * calculates sensor_a_rms(). It blocks for the full window. If the accelerometer test override
+ * is active (CONFIG_SENSOR_TEST_OVERRIDE only), the function uses the override and does not block.
  *
  * @param[out] rms  Receives a_rms in m/s^2. Does not change on failure.
  *
  * @retval 0        Success.
  * @retval -ENODEV  The accelerometer is missing or not ready.
- * @retval -EIO     A read failed, all samples are identical (stuck sensor), or the
+ * @retval -EIO     A read failed, all samples are identical (stuck sensor), or the test
  *                  override sets a fault.
  */
 int sensor_get_motion(float *rms);
@@ -51,20 +51,26 @@ int sensor_get_motion(float *rms);
 /**
  * @brief Reads the fixture temperature from the temperature sensor.
  *
- * The function rounds the reading to the nearest 0.01 C. If the temperature override is
- * active, the function uses the override and does not read the sensor.
+ * The function rounds the reading to the nearest 0.01 C. If the temperature test override is
+ * active (CONFIG_SENSOR_TEST_OVERRIDE only), the function uses the override and does not read the
+ * sensor.
  *
  * @param[out] centi_c  Receives the temperature in 0.01 C. Set to INT16_MIN on failure.
  *
  * @retval 0        Success.
  * @retval -ENODEV  The temperature sensor is missing or not ready.
- * @retval -EIO     A read failed, the value is out of the int16_t range, or the override
+ * @retval -EIO     A read failed, the value is out of the int16_t range, or the test override
  *                  sets a fault.
  */
 int sensor_get_temp(int16_t *centi_c);
 
-// Test hooks
-/** @brief Test overrides for the simulation scenarios and the shell. */
+#ifdef CONFIG_SENSOR_TEST_OVERRIDE
+/**
+ * @brief Test overrides. This is a test hook.
+ *
+ * The hook exists only in test builds that turn on CONFIG_SENSOR_TEST_OVERRIDE
+ * (firmware/tests/Kconfig.faults).
+ */
 struct sensor_override {
     bool accel_active;    /**< If true, sensor_get_motion() uses the two fields below. */
     bool accel_fault;     /**< If true, sensor_get_motion() returns -EIO. */
@@ -75,10 +81,11 @@ struct sensor_override {
 };
 
 /**
- * @brief Sets or clears the test overrides.
+ * @brief Sets or clears the test overrides. This is a test hook.
  *
  * @param[in] ovr  Overrides to copy. NULL clears every override.
  */
 void sensor_set_override(const struct sensor_override *ovr);
+#endif  // CONFIG_SENSOR_TEST_OVERRIDE
 
 #endif  // SENSOR_H

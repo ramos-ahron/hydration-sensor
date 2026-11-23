@@ -16,7 +16,9 @@ LOG_MODULE_REGISTER(sensor, LOG_LEVEL_INF);
 static const struct device *const accel_dev = DEVICE_DT_GET_OR_NULL(DT_ALIAS(accel0));
 static const struct device *const temp_dev = DEVICE_DT_GET_OR_NULL(DT_ALIAS(temp0));
 
+#ifdef CONFIG_SENSOR_TEST_OVERRIDE
 static struct sensor_override ovr;
+#endif  // CONFIG_SENSOR_TEST_OVERRIDE
 static float window[ACCEL_WINDOW_SAMPLES][SENSOR_AXES];
 // The shell ("hs ctx") and the pipeline thread both call sensor_get_motion().
 static K_MUTEX_DEFINE(window_lock);
@@ -66,6 +68,7 @@ int sensor_init(void)
 
 int sensor_get_motion(float *rms)
 {
+#ifdef CONFIG_SENSOR_TEST_OVERRIDE
     if (ovr.accel_active) {
         if (ovr.accel_fault) {
             return -EIO;
@@ -73,6 +76,7 @@ int sensor_get_motion(float *rms)
         *rms = ovr.a_rms;
         return 0;
     }
+#endif  // CONFIG_SENSOR_TEST_OVERRIDE
     if (!dev_usable(accel_dev)) {
         return -ENODEV;
     }
@@ -108,6 +112,7 @@ int sensor_get_motion(float *rms)
 int sensor_get_temp(int16_t *centi_c)
 {
     *centi_c = INT16_MIN;
+#ifdef CONFIG_SENSOR_TEST_OVERRIDE
     if (ovr.temp_active) {
         if (ovr.temp_fault) {
             return -EIO;
@@ -115,6 +120,7 @@ int sensor_get_temp(int16_t *centi_c)
         *centi_c = ovr.temp_centi_c;
         return 0;
     }
+#endif  // CONFIG_SENSOR_TEST_OVERRIDE
     if (!dev_usable(temp_dev)) {
         return -ENODEV;
     }
@@ -134,6 +140,7 @@ int sensor_get_temp(int16_t *centi_c)
     return 0;
 }
 
+#ifdef CONFIG_SENSOR_TEST_OVERRIDE
 void sensor_set_override(const struct sensor_override *o)
 {
     if (o == NULL) {
@@ -142,6 +149,7 @@ void sensor_set_override(const struct sensor_override *o)
         ovr = *o;
     }
 }
+#endif  // CONFIG_SENSOR_TEST_OVERRIDE
 
 #ifdef CONFIG_SHELL
 #include <zephyr/shell/shell.h>
