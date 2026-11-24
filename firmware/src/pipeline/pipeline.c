@@ -18,7 +18,7 @@
 
 LOG_MODULE_REGISTER(pipeline, LOG_LEVEL_INF);
 
-static struct result result;
+static struct pipeline_result result;
 
 /*
  * The steps block their queue while they run: sensor_get_motion() waits for a full motion window.
@@ -51,12 +51,12 @@ static bool failed(int err, const char *name)
 /**
  * @brief Work handler that acquires the samples.
  *
- * The function clears the result. If safety_check() fails, it sets REJECT_CHARGING and posts
- * ACQUIRED_SAMPLES. If safety_drive_begin() fails, the function does not turn on the drive: it
- * logs that the watchdog is unavailable, sets REJECT_AFE, and posts SENSOR_FAULT. Otherwise it
- * runs afe_measure() with the drive on. A failed measurement stops the AFE, sets REJECT_AFE, and
- * posts SENSOR_FAULT. A good measurement reads the temperature, the motion and the battery voltage
- * into the result, then posts ACQUIRED_SAMPLES.
+ * The function clears the result. If safety_check() fails, it sets PIPELINE_REJECT_CHARGING and
+ * posts ACQUIRED_SAMPLES. If safety_drive_begin() fails, the function does not turn on the drive:
+ * it logs that the watchdog is unavailable, sets PIPELINE_REJECT_AFE, and posts SENSOR_FAULT.
+ * Otherwise it runs afe_measure() with the drive on. A failed measurement stops the AFE, sets
+ * PIPELINE_REJECT_AFE, and posts SENSOR_FAULT. A good measurement reads the temperature, the motion
+ * and the battery voltage into the result, then posts ACQUIRED_SAMPLES.
  *
  * @param[in] work  Work item that ran. The function does not use this value.
  */
@@ -65,12 +65,12 @@ static void measure_handler(struct k_work *work)
     ARG_UNUSED(work);
 
     // A reject is stored too. INT16_MIN marks each value that the step did not read.
-    result = (struct result){ .temp_centi_c = INT16_MIN,
-                              .a_rms_mm_s2 = INT16_MIN,
-                              .battery_mv = INT16_MIN };
+    result = (struct pipeline_result){ .temp_centi_c = INT16_MIN,
+                                       .a_rms_mm_s2 = INT16_MIN,
+                                       .battery_mv = INT16_MIN };
 
     if (safety_check() != 0) {
-        result.reject = REJECT_CHARGING;
+        result.reject = PIPELINE_REJECT_CHARGING;
         fsm_post(STATE_EVENT_ACQUIRED_SAMPLES);
         return;
     }
@@ -78,9 +78,9 @@ static void measure_handler(struct k_work *work)
     const int wdt_err = safety_drive_begin();
 
     if (wdt_err != 0) {
-        // The drive never ran. REJECT_AFE keeps the wire format (ADR 0001).
+        // The drive never ran. PIPELINE_REJECT_AFE keeps the wire format (ADR 0001).
         LOG_ERR("drive refused: watchdog unavailable (err %d)", wdt_err);
-        result.reject = REJECT_AFE;
+        result.reject = PIPELINE_REJECT_AFE;
         fsm_post(STATE_EVENT_SENSOR_FAULT);
         return;
     }
@@ -90,7 +90,7 @@ static void measure_handler(struct k_work *work)
 
     if (failed(err, "afe_measure")) {
         (void)afe_stop();
-        result.reject = REJECT_AFE;
+        result.reject = PIPELINE_REJECT_AFE;
         fsm_post(STATE_EVENT_SENSOR_FAULT);
         return;
     }
@@ -111,7 +111,7 @@ static void measure_handler(struct k_work *work)
  * @brief Work handler that computes the result.
  *
  * The function runs bioz_calibrate(), bioz_fit(), bioz_quality() and bioz_score() in this order.
- * It stops at the first step that fails and sets REJECT_MATH. The function always posts
+ * It stops at the first step that fails and sets PIPELINE_REJECT_MATH. The function always posts
  * COMPUTE_DONE.
  *
  * @param[in] work  Work item that ran. The function does not use this value.
@@ -129,9 +129,9 @@ static void process_handler(struct k_work *work)
         { "bioz_score", bioz_score },
     };
 
-    for (size_t i = 0; i < ARRAY_SIZE(steps) && result.reject == REJECT_NONE; i++) {
+    for (size_t i = 0; i < ARRAY_SIZE(steps) && result.reject == PIPELINE_REJECT_NONE; i++) {
         if (failed(steps[i].fn(), steps[i].name)) {
-            result.reject = REJECT_MATH;
+            result.reject = PIPELINE_REJECT_MATH;
         }
     }
     fsm_post(STATE_EVENT_COMPUTE_DONE);
@@ -168,7 +168,7 @@ void pipeline_process(void)
     (void)k_work_submit_to_queue(&pipeline_q, &process_work);
 }
 
-const struct result *pipeline_result(void)
+const struct pipeline_result *pipeline_result(void)
 {
     return &result;
 }

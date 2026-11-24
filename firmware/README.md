@@ -149,12 +149,12 @@ Set it to `y` for bench work only.
 Every Record has a reject reason in the `reject` byte of the [BLE packet](#ble-packet).
 The names below are the ones in `src/pipeline/pipeline.h`:
 
-| Value | Name              | Meaning                                                                                                      | Shown as                            |
-| ----: | ----------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------- |
-|     0 | `REJECT_NONE`     | Accepted. The measurement and the computation worked.                                                        | The hydration result                |
-|     1 | `REJECT_CHARGING` | The VBUS lockout stopped the measurement. The AFE did not run, and the computation is skipped.               | No error LED. The Record is stored. |
-|     2 | `REJECT_AFE`      | The AFE measurement failed, or the board did not drive the AFE because the drive watchdog is unavailable.    | Red SLOW (SENSOR_ERROR)             |
-|     3 | `REJECT_MATH`     | A computation step (`bioz_calibrate`, `bioz_fit`, `bioz_quality`, `bioz_score`) failed.                      | No error LED. The Record is stored. |
+| Value | Name                       | Meaning                                                                                                      | Shown as                            |
+| ----: | -------------------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------- |
+|     0 | `PIPELINE_REJECT_NONE`     | Accepted. The measurement and the computation worked.                                                        | The hydration result                |
+|     1 | `PIPELINE_REJECT_CHARGING` | The VBUS lockout stopped the measurement. The AFE did not run, and the computation is skipped.               | No error LED. The Record is stored. |
+|     2 | `PIPELINE_REJECT_AFE`      | The AFE measurement failed, or the board did not drive the AFE because the drive watchdog is unavailable.    | Red SLOW (SENSOR_ERROR)             |
+|     3 | `PIPELINE_REJECT_MATH`     | A computation step (`bioz_calibrate`, `bioz_fit`, `bioz_quality`, `bioz_score`) failed.                      | No error LED. The Record is stored. |
 
 A rejected result is stored and sent like any other Record.
 Reject reason 2 has two causes, and the packet does not tell them apart.

@@ -44,7 +44,7 @@
  *   temp_centi_c   sensor_get_temp() in 0.01 C.
  *   a_rms_mm_s2    sensor_get_motion() in mm/s^2, limited to INT16_MAX.
  *   battery_mv     battery_mv() in mV.
- *   reject         Reject reason, an hs_reject_e. 0 (REJECT_NONE) means accepted.
+ *   reject         Reject reason, a pipeline_reject_e. 0 (PIPELINE_REJECT_NONE) means accepted.
  *   record_crc16   packet_serialize() calculates it.
  *
  * INT16_MIN in an i16 field means that the value is not available.
