@@ -147,7 +147,7 @@ Set it to `y` for bench work only.
 `hs vbus` prints `vbus present`, the override, and `bench_allow`, the value of `CONFIG_BENCH_ALLOW_USB`.
 
 Every Record has a reject reason in the `reject` byte of the [BLE packet](#ble-packet).
-The names below are the ones in `src/hs/types.h`:
+The names below are the ones in `src/pipeline/pipeline.h`:
 
 | Value | Name              | Meaning                                                                                                      | Shown as                            |
 | ----: | ----------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------- |

@@ -9,7 +9,6 @@
 
 #include "ble/ble_service.h"
 #include "fakes.h"
-#include "hs/types.h"
 #include "pipeline/pipeline.h"
 #include "safety/safety.h"
 #include "sensors/afe.h"
