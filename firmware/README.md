@@ -8,7 +8,7 @@
 4. Go to **Actions** → **Flash the device**.
    Do not use **Erase and flash**.
    A plain flash keeps the bonds and the stored records.
-   An erase removes both, and then every bonded laptop must pair again (see [Bonds](#bonds)).
+   An erase removes both, and then the laptop must pair again (see [Bonds](#bonds)).
 5. Go to **Connected devices** → **Connect to serial port** → set baud rate to `115200`
 
 ## Shell
@@ -22,7 +22,7 @@ The UART console has a shell. Every command starts with `hs`.
 | `hs batt [<mv>\|auto]`                               | Shows the battery reading. The argument overrides it and needs the [bench build](#bench-build).                                           |
 | `hs vbus [0\|1\|auto]`                               | Shows charger detection. The argument overrides it and needs the [bench build](#bench-build).                                             |
 | `hs store list [n]`, `stat`, `clear`, `fault <0\|1>` | Shows records as hex, shows counters, erases the log, or fails all writes until `fault 0`. `fault` needs the [bench build](#bench-build). |
-| `hs ble stat`, `hs ble unpair`                       | Shows the link state, or removes every bond.                                                                                              |
+| `hs ble stat`, `hs ble unpair`                       | Shows the link state, or removes the bond.                                                                                                |
 | `hs ctx`                                             | Reads the accelerometer and the temperature sensor.                                                                                       |
 
 ## Bonds
@@ -31,7 +31,9 @@ The board pairs only while the pairing window is open (long press, blue SLOW).
 Pairing uses Just Works, so there is no PIN.
 
 After pairing, the board and the laptop each keep a bond.
-The board stores its bonds in the settings partition at the end of flash.
+The board keeps one bond.
+When a second laptop pairs, it replaces the bond of the first laptop.
+The board stores its bond in the settings partition at the end of flash.
 A plain flash and a reset keep that partition.
 
 If one side loses its bond, the two sides no longer share a key:
@@ -128,8 +130,35 @@ Notes:
   If that also fails, remove "Hydration" in the Windows Bluetooth settings, run `hs ble unpair`, and start again.
 - The board keeps the bond.
   Run `hs ble unpair` to remove it.
+  A laptop with a bond can connect again without a pairing window.
+  In BLE_IDLE the board advertises to its bonded laptop only, and a connection goes from BLE_IDLE straight to CONNECTED.
+  Without a bond, BLE_IDLE does not advertise.
 - At the default MTU of 23 a record takes 2 fragments.
   Windows usually negotiates a larger MTU (65 in testing), so the 18-byte record goes in 1 fragment.
+
+## Measurement lockout and reject reasons
+
+The board does not drive the electrodes while charger power is present (VBUS).
+When a measurement starts, the board reads the VBUS detect bit of the nRF52840.
+If VBUS is present, the board skips the measurement and stores a Record with reject reason 1.
+`CONFIG_BENCH_ALLOW_USB` turns this lockout off.
+It is `n` in `prj.conf`.
+Set it to `y` for bench work only.
+`hs vbus` prints `vbus present`, the override, and `bench_allow`, the value of `CONFIG_BENCH_ALLOW_USB`.
+
+Every Record has a reject reason in the `reject` byte of the [BLE packet](#ble-packet).
+The names below are the ones in `src/hs/types.h`:
+
+| Value | Name              | Meaning                                                                                                      | Shown as                            |
+| ----: | ----------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------- |
+|     0 | `REJECT_NONE`     | Accepted. The measurement and the computation worked.                                                        | The hydration result                |
+|     1 | `REJECT_CHARGING` | The VBUS lockout stopped the measurement. The AFE did not run, and the computation is skipped.               | No error LED. The Record is stored. |
+|     2 | `REJECT_AFE`      | The AFE measurement failed, or the board did not drive the AFE because the drive watchdog is unavailable.    | Red SLOW (SENSOR_ERROR)             |
+|     3 | `REJECT_MATH`     | A computation step (`bioz_calibrate`, `bioz_fit`, `bioz_quality`, `bioz_score`) failed.                      | No error LED. The Record is stored. |
+
+A rejected result is stored and sent like any other Record.
+Reject reason 2 has two causes, and the packet does not tell them apart.
+The log tells them apart: the second cause logs `drive refused: watchdog unavailable`.
 
 ## Bench build
 
