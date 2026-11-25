@@ -25,5 +25,6 @@ target_sources(
     ../../src/ble/packet.c
     ../../src/common/enum_to_string.c
     ../../src/fsm/state_ble.c
+    ../../src/fsm/uplink.c
     ../../src/storage/record.c
 )
