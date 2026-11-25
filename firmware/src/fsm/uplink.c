@@ -14,7 +14,7 @@
 
 LOG_MODULE_DECLARE(fsm, LOG_LEVEL_INF);
 
-static bool sync_sending;
+static bool in_flight;
 static bool tx_stalled;
 static uint8_t tx_buf[RECORD_MAX_LEN];
 static size_t tx_len;
@@ -54,7 +54,7 @@ static K_WORK_DELAYABLE_DEFINE(tx_retry, tx_retry_fn);
  *
  * The function sends from fragment tx_frag. If ble_send() returns -ENOMEM, the function sets
  * tx_stalled and posts TX_KICK again after TX_RETRY_MS. If ble_send() returns a different error,
- * the function clears sync_sending. The next TX_KICK then starts again from the record in
+ * the function clears in_flight. The next TX_KICK then starts again from the record in
  * flight, which is still unsent.
  */
 static void send_frags(void)
@@ -65,8 +65,7 @@ static void send_frags(void)
     if (tx_stalled) {
         (void)k_work_reschedule(&tx_retry, K_MSEC(TX_RETRY_MS));
     } else if (err) {
-        sync_sending =
-            false;  // No link, not subscribed, or a send error. The next kick tries again.
+        in_flight = false;  // No link, not subscribed, or a send error. The next kick tries again.
     }
 }
 
@@ -99,7 +98,7 @@ static void skip_record(uint16_t id, const char *cause, int err)
  *   Then the record is skipped. The attempt count is per record ID. A successful read and a
  *   new ID set it to 0.
  *
- * When no unsent record is left, the function clears sync_sending and sends nothing. The record
+ * When no unsent record is left, the function clears in_flight and sends nothing. The record
  * in flight stays unsent in the log until the TX_DONE handler marks it sent. Thus if the link
  * goes down, the BLE region sends the record again after the next connection.
  */
@@ -107,8 +106,8 @@ static void send_next_unsent(void)
 {
     int err;
 
-    sync_sending = false;
-    while (!sync_sending) {
+    in_flight = false;
+    while (!in_flight) {
         err = record_next_unsent(tx_from, tx_buf, &tx_len, &tx_id);
         if (err == -EIO) {
             if (tx_id != read_fail_id) {
@@ -131,7 +130,7 @@ static void send_next_unsent(void)
             if (err) {
                 skip_record(tx_id, "parse", err);
             } else {
-                sync_sending = true;
+                in_flight = true;
             }
         }
     }
@@ -141,7 +140,7 @@ static void send_next_unsent(void)
 
 void uplink_reset(void)
 {
-    sync_sending = false;
+    in_flight = false;
     tx_stalled = false;
     (void)k_work_cancel_delayable(&tx_retry);
     atomic_clear(&read_wait);
@@ -150,7 +149,7 @@ void uplink_reset(void)
 
 bool uplink_process_event(state_event_e event)
 {
-    if ((event == STATE_EVENT_TX_KICK || event == STATE_EVENT_BLE_SUBSCRIBED) && !sync_sending) {
+    if ((event == STATE_EVENT_TX_KICK || event == STATE_EVENT_BLE_SUBSCRIBED) && !in_flight) {
         // While a read retry waits, only the TX_KICK from tx_retry_fn() reads again.
         if (!atomic_get(&read_wait)) {
             send_next_unsent();
@@ -161,7 +160,7 @@ bool uplink_process_event(state_event_e event)
         send_frags();
         return true;
     }
-    if (event == STATE_EVENT_TX_DONE && sync_sending && !tx_stalled) {
+    if (event == STATE_EVENT_TX_DONE && in_flight && !tx_stalled) {
         if (record_mark_sent(tx_id) != 0) {
             LOG_WRN("record %u gone before marked", tx_id);
         }

@@ -9,7 +9,7 @@
 /**
  * @brief Clear the send state and cancel a pending retry.
  *
- * The function sets sync_sending and tx_stalled to false and cancels tx_retry, a send retry or a
+ * The function sets in_flight and tx_stalled to false and cancels tx_retry, a send retry or a
  * read retry. If tx_retry_fn() is already running, it still posts TX_KICK. The next search starts
  * at the oldest record, so a record skipped after a read error gets a new try. The read attempt
  * count does not change.
