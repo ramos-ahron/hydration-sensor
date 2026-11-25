@@ -1,5 +1,5 @@
+#include "bioz/bioz.h"
 #include "fsm/state_machine.h"
-#include "hs/bioz.h"
 #include "pipeline/pipeline.h"
 #include "safety/safety.h"
 #include "sensors/afe.h"

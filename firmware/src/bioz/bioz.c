@@ -1,4 +1,4 @@
-#include "hs/bioz.h"
+#include "bioz/bioz.h"
 
 #include <errno.h>
 
