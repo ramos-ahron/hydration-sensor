@@ -159,4 +159,5 @@ ZTEST(packet, test_fragments)
     zassert_equal(packet_frag_count(PACKET_SIZE, 0), 0);
     zassert_equal(packet_frag_build(pkt, PACKET_SIZE, 1, 2, 0, PACKET_FRAG_HDR_LEN, f), 0);
     zassert_equal(packet_frag_count(300, 7), 0);  // 300 fragments > 255
+    zassert_equal(packet_frag_count(0, 20), 0);   // An empty packet cannot be sent.
 }
