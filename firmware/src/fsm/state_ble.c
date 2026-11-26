@@ -84,6 +84,8 @@ static void sync_reset(void)
     tx_stalled = false;
     (void)k_work_cancel_delayable(&tx_retry);
     atomic_clear(&read_wait);
+    // Each connection searches from the oldest record. A read error is transient (GLOSSARY.md
+    // "Unsendable record"), so a record skipped after a read error gets a new chance.
     tx_from = (uint16_t)(record_next_id() - record_count());
 }
 
@@ -170,6 +172,8 @@ static void skip_record(uint16_t id, const char *cause, int err)
 {
     LOG_WRN("record %u skipped: %s error %d", id, cause, err);
     skip_count++;
+    // A read error is transient (GLOSSARY.md "Unsendable record"), so after the next connection the
+    // record gets READ_ATTEMPTS new reads.
     read_fails = 0;
     tx_from = (uint16_t)(id + 1);
 }
