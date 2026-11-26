@@ -94,6 +94,23 @@ static void connect(void)
 }
 
 /**
+ * @brief Drops the link and connects the BLE region again.
+ *
+ * LINK_LOST enters DISCONNECTED, which posts BLE_IDLE. The function gives that BLE_IDLE to the
+ * BLE region, then connects. Call it only when no other event is posted.
+ */
+static void reconnect(void)
+{
+    state_event_e ev;
+
+    zassert_true(state_ble_process_event(STATE_EVENT_LINK_LOST, false));
+    zassert_ok(k_msgq_get(&posted, &ev, K_NO_WAIT), "no BLE_IDLE posted");
+    zassert_equal(ev, STATE_EVENT_BLE_IDLE, "event %d posted, want BLE_IDLE", ev);
+    zassert_true(state_ble_process_event(ev, false));
+    connect();
+}
+
+/**
  * @brief Waits for one posted TX_KICK and gives it to the BLE region.
  *
  * @param[in] wait  Time to wait for the TX_KICK.
@@ -353,4 +370,63 @@ ZTEST(uplink, test_read_error_retried)
     }
     zassert_equal(state_ble_skip_count() - skips, 0);
     zassert_equal(record_unsent(), 0);
+}
+
+ZTEST(uplink, test_reconnect_searches_from_oldest)
+{
+    const uint32_t skips = state_ble_skip_count();
+    uint16_t good[GOOD];
+
+    for (int i = 0; i < GOOD; i++) {
+        good[i] = put_good();
+    }
+    record_test_fail_reads(good[0], READ_ATTEMPTS);
+    connect();
+    pump(K_MSEC(2 * READ_RETRY_MS));
+    zassert_equal(sends, GOOD - 1, "%zu Records sent before the reconnect, want %d", sends,
+                  GOOD - 1);
+    zassert_equal(state_ble_skip_count() - skips, 1);
+
+    // The fault is used up. After a new connection the search starts at the oldest unsent Record
+    // again, so the skipped Record is read and delivered.
+    reconnect();
+    pump(K_MSEC(2 * READ_RETRY_MS));
+
+    zassert_equal(record_test_failed_reads(), READ_ATTEMPTS);
+    zassert_equal(sends, GOOD, "%zu Records sent, want %d", sends, GOOD);
+    for (int i = 0; i < GOOD - 1; i++) {
+        zassert_equal(sent_seq[i], good[i + 1], "send %d: sequence %u, want %u", i, sent_seq[i],
+                      good[i + 1]);
+    }
+    zassert_equal(sent_seq[GOOD - 1], good[0], "last send: sequence %u, want %u",
+                  sent_seq[GOOD - 1], good[0]);
+    zassert_equal(state_ble_skip_count() - skips, 1);
+    zassert_equal(record_unsent(), 0);
+}
+
+ZTEST(uplink, test_reconnect_retries_read_error)
+{
+    const uint32_t skips = state_ble_skip_count();
+    uint16_t good[GOOD];
+
+    for (int i = 0; i < GOOD; i++) {
+        good[i] = put_good();
+    }
+    record_test_fail_reads(good[0], UINT32_MAX);
+    connect();
+    pump(K_MSEC(2 * READ_RETRY_MS));
+    zassert_equal(record_test_failed_reads(), READ_ATTEMPTS);
+    zassert_equal(sends, GOOD - 1, "%zu Records sent before the reconnect, want %d", sends,
+                  GOOD - 1);
+    zassert_equal(state_ble_skip_count() - skips, 1);
+
+    // The fault stays on. The skip did not use up the attempts of the next connection: the Record
+    // gets READ_ATTEMPTS more reads, and then it is skipped again.
+    reconnect();
+    pump(K_MSEC(2 * READ_RETRY_MS));
+
+    zassert_equal(record_test_failed_reads(), 2 * READ_ATTEMPTS);
+    zassert_equal(sends, GOOD - 1, "%zu Records sent, want %d", sends, GOOD - 1);
+    zassert_equal(state_ble_skip_count() - skips, 2);
+    zassert_equal(record_unsent(), 1);
 }
