@@ -442,10 +442,19 @@ int ble_send(const uint8_t *rec, size_t len, uint16_t session_id, uint16_t seque
     }
 
     for (; *frag < n; (*frag)++) {
+        size_t frag_len;
+
+        // packet_frag_count() accepted len and payload, and *frag < n, so this does not fail.
+        err = packet_frag_build(rec, len, session_id, sequence, (uint8_t)*frag, payload, buf,
+                                &frag_len);
+        if (err) {
+            return err;
+        }
+
         struct bt_gatt_notify_params params = {
             .attr = RECORD_ATTR,
             .data = buf,
-            .len = packet_frag_build(rec, len, session_id, sequence, (uint8_t)*frag, payload, buf),
+            .len = frag_len,
             .func = *frag + 1 == n ? record_sent : NULL,
         };
         err = bt_gatt_notify_cb(conn, &params);

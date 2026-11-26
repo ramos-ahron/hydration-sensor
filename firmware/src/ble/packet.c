@@ -90,13 +90,17 @@ int packet_frag_count(size_t pkt_len, size_t att_payload, size_t *count)
     return 0;
 }
 
-size_t packet_frag_build(const uint8_t *pkt, size_t pkt_len, uint16_t session_id, uint16_t sequence,
-                         uint8_t index, size_t att_payload, uint8_t *out)
+int packet_frag_build(const uint8_t *pkt, size_t pkt_len, uint16_t session_id, uint16_t sequence,
+                      uint8_t index, size_t att_payload, uint8_t *out, size_t *out_len)
 {
     size_t count;
+    const int err = packet_frag_count(pkt_len, att_payload, &count);
 
-    if (packet_frag_count(pkt_len, att_payload, &count) != 0 || index >= count) {
-        return 0;
+    if (err) {
+        return err;
+    }
+    if (index >= count) {
+        return -EINVAL;
     }
 
     const size_t chunk = att_payload - PACKET_FRAG_HDR_LEN;
@@ -108,5 +112,6 @@ size_t packet_frag_build(const uint8_t *pkt, size_t pkt_len, uint16_t session_id
     out[4] = index;
     out[5] = (uint8_t)count;
     memcpy(&out[PACKET_FRAG_HDR_LEN], &pkt[off], n);
-    return PACKET_FRAG_HDR_LEN + n;
+    *out_len = PACKET_FRAG_HDR_LEN + n;
+    return 0;
 }
