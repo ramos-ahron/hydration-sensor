@@ -37,8 +37,9 @@ static void mk_pkt(struct packet *pkt)
 static size_t reassemble(const uint8_t *pkt, size_t len, size_t att, uint8_t *out)
 {
     uint8_t f[244];
-    size_t n = packet_frag_count(len, att), total = 0;
+    size_t n, total = 0;
 
+    zassert_ok(packet_frag_count(len, att, &n));
     for (size_t i = 0; i < n; i++) {
         size_t w = packet_frag_build(pkt, len, 0xBEEF, 0x1234, i, att, f);
 
@@ -134,12 +135,14 @@ ZTEST(packet, test_fragments)
 {
     struct packet a;
     uint8_t pkt[PACKET_SIZE], out[PACKET_SIZE + 20], f[244];
+    size_t n;
 
     mk_pkt(&a);
     packet_serialize(&a, pkt);
 
     // Default ATT MTU: 2 fragments of 14 and 4 packet bytes.
-    zassert_equal(packet_frag_count(PACKET_SIZE, 20), 2);
+    zassert_ok(packet_frag_count(PACKET_SIZE, 20, &n));
+    zassert_equal(n, 2);
     zassert_equal(packet_frag_build(pkt, PACKET_SIZE, 1, 2, 0, 20, f), 20);
     zassert_equal(packet_frag_build(pkt, PACKET_SIZE, 1, 2, 1, 20, f), 10);
     zassert_equal(packet_frag_build(pkt, PACKET_SIZE, 1, 2, 2, 20, f), 0);
@@ -147,7 +150,8 @@ ZTEST(packet, test_fragments)
     zassert_mem_equal(out, pkt, PACKET_SIZE);
 
     // 6 packet bytes per fragment: 3 fragments of 6 bytes each.
-    zassert_equal(packet_frag_count(PACKET_SIZE, 12), 3);
+    zassert_ok(packet_frag_count(PACKET_SIZE, 12, &n));
+    zassert_equal(n, 3);
     zassert_equal(packet_frag_build(pkt, PACKET_SIZE, 1, 2, 0, 12, f), 12);
     zassert_equal(packet_frag_build(pkt, PACKET_SIZE, 1, 2, 1, 12, f), 12);
     zassert_equal(packet_frag_build(pkt, PACKET_SIZE, 1, 2, 2, 12, f), 12);
@@ -155,9 +159,10 @@ ZTEST(packet, test_fragments)
     zassert_equal(reassemble(pkt, PACKET_SIZE, 12, out), PACKET_SIZE);
     zassert_mem_equal(out, pkt, PACKET_SIZE);
 
-    zassert_equal(packet_frag_count(PACKET_SIZE, PACKET_FRAG_HDR_LEN), 0);
-    zassert_equal(packet_frag_count(PACKET_SIZE, 0), 0);
+    zassert_equal(packet_frag_count(PACKET_SIZE, PACKET_FRAG_HDR_LEN, &n), -EMSGSIZE);
+    zassert_equal(packet_frag_count(PACKET_SIZE, 0, &n), -EMSGSIZE);
     zassert_equal(packet_frag_build(pkt, PACKET_SIZE, 1, 2, 0, PACKET_FRAG_HDR_LEN, f), 0);
-    zassert_equal(packet_frag_count(300, 7), 0);  // 300 fragments > 255
-    zassert_equal(packet_frag_count(0, 20), 0);   // An empty packet cannot be sent.
+    zassert_equal(packet_frag_count(300, 7, &n), -EMSGSIZE);  // 300 fragments > 255
+    zassert_equal(packet_frag_count(0, 20, &n), -EMSGSIZE);   // An empty packet cannot be sent.
+    zassert_equal(n, 3, "count changed on a failed call");
 }

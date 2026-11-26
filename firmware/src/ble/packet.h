@@ -172,14 +172,15 @@ int packet_parse(const uint8_t *buf, size_t len, struct packet *pkt);
  *
  * Each fragment carries att_payload - PACKET_FRAG_HDR_LEN packet bytes.
  *
- * @param[in] pkt_len      Size of the serialized packet in bytes.
- * @param[in] att_payload  Largest notification size in bytes. This is ATT MTU - 3.
+ * @param[in]  pkt_len      Size of the serialized packet in bytes.
+ * @param[in]  att_payload  Largest notification size in bytes. This is ATT MTU - 3.
+ * @param[out] count        Receives the number of fragments, 1 to 255.
  *
- * @return Number of fragments.
- * @retval 0  @p att_payload cannot hold the header and 1 packet byte, or the packet needs more
- *            than 255 fragments.
+ * @retval 0          on success
+ * @retval -EMSGSIZE  @p pkt_len is 0, @p att_payload cannot hold the header and 1 packet byte, or
+ *                    the packet needs more than 255 fragments. @p count does not change.
  */
-size_t packet_frag_count(size_t pkt_len, size_t att_payload);
+int packet_frag_count(size_t pkt_len, size_t att_payload, size_t *count);
 
 /**
  * @brief Builds one fragment.

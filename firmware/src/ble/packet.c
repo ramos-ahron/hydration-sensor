@@ -73,25 +73,29 @@ int packet_parse(const uint8_t *buf, size_t len, struct packet *pkt)
     return 0;
 }
 
-size_t packet_frag_count(size_t pkt_len, size_t att_payload)
+int packet_frag_count(size_t pkt_len, size_t att_payload, size_t *count)
 {
-    if (att_payload <= PACKET_FRAG_HDR_LEN) {
-        return 0;
+    if (pkt_len == 0 || att_payload <= PACKET_FRAG_HDR_LEN) {
+        return -EMSGSIZE;
     }
 
     const size_t chunk = att_payload - PACKET_FRAG_HDR_LEN;
     const size_t n = DIV_ROUND_UP(pkt_len, chunk);
 
     // The header stores the count in one byte.
-    return n > UINT8_MAX ? 0 : n;
+    if (n > UINT8_MAX) {
+        return -EMSGSIZE;
+    }
+    *count = n;
+    return 0;
 }
 
 size_t packet_frag_build(const uint8_t *pkt, size_t pkt_len, uint16_t session_id, uint16_t sequence,
                          uint8_t index, size_t att_payload, uint8_t *out)
 {
-    const size_t count = packet_frag_count(pkt_len, att_payload);
+    size_t count;
 
-    if (index >= count) {
+    if (packet_frag_count(pkt_len, att_payload, &count) != 0 || index >= count) {
         return 0;
     }
 
