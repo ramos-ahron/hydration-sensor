@@ -8,6 +8,11 @@
 #include <zephyr/ztest.h>
 
 #define SLOTS CONFIG_RECORD_SLOTS
+#define ROOT  CONFIG_RECORD_SETTINGS_ROOT
+
+/* Holds ROOT "/r/" plus 3 digits (CONFIG_RECORD_SLOTS is at most 512) and the NUL. record.c
+ * fails to build when the key does not fit its own buffer, so this size holds the same key. */
+#define KEY_LEN (sizeof(ROOT "/r/") + 3)
 
 /**
  * @brief Starts the log, deletes all records, and turns the test fault off before each test.
@@ -20,7 +25,45 @@ static void before(void *f)
     zassert_ok(record_clear());
     record_inject_fault(false);
 }
-ZTEST_SUITE(record, NULL, NULL, before, NULL, NULL);
+
+/**
+ * @brief Counts one saved key during settings_load_subtree_direct().
+ *
+ * @param[in]  key      Key name. The function does not use this value.
+ * @param[in]  len      Size of the saved value. The function does not use this value.
+ * @param[in]  read_cb  Reader of the saved value. The function does not use this value.
+ * @param[in]  arg      Value for @p read_cb. The function does not use this value.
+ * @param[out] param    Receives the count. Points to an int.
+ *
+ * @retval 0  Always.
+ */
+static int count_cb(const char *key, size_t len, settings_read_cb read_cb, void *arg, void *param)
+{
+    (*(int *)param)++;
+    return 0;
+}
+
+/**
+ * @brief Deletes every key under the test settings root and checks that none stay.
+ *
+ * The suite writes under its own root, so a run on the board does not change the app's log.
+ *
+ * @param[in] f  Test fixture. The function does not use this value.
+ */
+static void after_all(void *f)
+{
+    char key[KEY_LEN];
+    int left = 0;
+
+    zassert_ok(settings_delete(ROOT "/meta"));
+    for (int i = 0; i < SLOTS; i++) {
+        snprintf(key, sizeof(key), ROOT "/r/%d", i);
+        zassert_ok(settings_delete(key));
+    }
+    zassert_ok(settings_load_subtree_direct(ROOT, count_cb, &left));
+    zassert_equal(left, 0);
+}
+ZTEST_SUITE(record, NULL, NULL, before, NULL, after_all);
 
 /**
  * @brief Adds a 3-byte record to the log.
@@ -157,7 +200,7 @@ ZTEST(record, test_reload)
     for (int i = 0; i < SLOTS + 2; i++) {
         last = put_n(i, i % 2);
     }
-    zassert_ok(settings_load_subtree("hs"));
+    zassert_ok(settings_load_subtree(ROOT));
     zassert_equal(record_count(), SLOTS);
     zassert_equal(record_lost(), 1);
     zassert_ok(record_store_peek(0, out, &len, &id, &sent));
@@ -170,13 +213,13 @@ ZTEST(record, test_reload)
 ZTEST(record, test_missing_slot)
 {
     uint8_t out[RECORD_MAX_LEN];
-    char key[16];
+    char key[KEY_LEN];
     size_t len;
     uint16_t id;
 
     put_n(1, false);
     id = put_n(2, false);
-    snprintf(key, sizeof(key), "hs/r/%u", id % SLOTS);
+    snprintf(key, sizeof(key), ROOT "/r/%u", id % SLOTS);
     zassert_ok(settings_delete(key));
     zassert_equal(record_store_peek(0, out, &len, NULL, NULL), -EIO);
     zassert_equal(record_mark_sent(id), -EIO);
@@ -189,12 +232,12 @@ ZTEST(record, test_short_slot)
     // The header says 17 record bytes, but the value holds only the 2-byte header.
     const uint8_t hdr[2] = { 0, 17 };
     uint8_t out[RECORD_MAX_LEN];
-    char key[16];
+    char key[KEY_LEN];
     size_t len;
     uint16_t id;
 
     id = put_n(1, false);
-    snprintf(key, sizeof(key), "hs/r/%u", id % SLOTS);
+    snprintf(key, sizeof(key), ROOT "/r/%u", id % SLOTS);
     zassert_ok(settings_save_one(key, hdr, sizeof(hdr)));
     zassert_equal(record_store_peek(0, out, &len, NULL, NULL), -EIO);
     zassert_equal(record_mark_sent(id), -EIO);

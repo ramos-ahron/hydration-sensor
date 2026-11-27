@@ -1,0 +1,5 @@
+/* Same flash area as the app settings partition (settings_storage, firmware/prj.conf).
+ * The board default is 0xf8000, size 0x8000, which overlaps it. */
+&storage_partition {
+	reg = <0xfc000 0x4000>;
+};
