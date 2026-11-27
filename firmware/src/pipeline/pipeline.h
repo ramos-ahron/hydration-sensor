@@ -10,7 +10,8 @@
  * Then it posts one event:
  * - ACQUIRED_SAMPLES: the sweep is done, or safety_check() failed. For a safety failure, the
  *   result holds REJECT_CHARGING and pipeline_process() does not run the math.
- * - SENSOR_FAULT: afe_measure() failed. The result holds REJECT_AFE.
+ * - SENSOR_FAULT: afe_measure() failed, or the drive was refused because the watchdog is
+ *   unavailable (safety_drive_begin() failed). The result holds REJECT_AFE.
  *
  * A stub that returns -ENOTSUP is "not implemented". The step logs a warning and continues.
  */
