@@ -10,6 +10,10 @@
 #define SLOTS CONFIG_RECORD_SLOTS
 #define ROOT  CONFIG_RECORD_SETTINGS_ROOT
 
+/* Holds ROOT "/r/" plus 3 digits (CONFIG_RECORD_SLOTS is at most 512) and the NUL. record.c
+ * fails to build when the key does not fit its own buffer, so this size holds the same key. */
+#define KEY_LEN (sizeof(ROOT "/r/") + 3)
+
 /**
  * @brief Starts the log, deletes all records, and turns the test fault off before each test.
  *
@@ -48,7 +52,7 @@ static int count_cb(const char *key, size_t len, settings_read_cb read_cb, void 
  */
 static void after_all(void *f)
 {
-    char key[16];
+    char key[KEY_LEN];
     int left = 0;
 
     zassert_ok(settings_delete(ROOT "/meta"));
@@ -209,7 +213,7 @@ ZTEST(record, test_reload)
 ZTEST(record, test_missing_slot)
 {
     uint8_t out[RECORD_MAX_LEN];
-    char key[16];
+    char key[KEY_LEN];
     size_t len;
     uint16_t id;
 
@@ -228,7 +232,7 @@ ZTEST(record, test_short_slot)
     // The header says 17 record bytes, but the value holds only the 2-byte header.
     const uint8_t hdr[2] = { 0, 17 };
     uint8_t out[RECORD_MAX_LEN];
-    char key[16];
+    char key[KEY_LEN];
     size_t len;
     uint16_t id;
 

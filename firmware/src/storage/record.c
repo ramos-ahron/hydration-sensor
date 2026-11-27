@@ -32,6 +32,19 @@ LOG_MODULE_REGISTER(record, LOG_LEVEL_INF);
 
 BUILD_ASSERT(65536 % SLOTS == 0, "CONFIG_RECORD_SLOTS must be a power of 2");
 
+/*
+ * The longest slot key is ROOT "/r/" plus the decimal digits of SLOTS - 1, plus the NUL.
+ * CONFIG_RECORD_SLOTS has the range 4 to 512, so SLOTS - 1 has 1 to 3 digits. The count below
+ * is right for any value up to 999. A longer key would be cut by snprintf() and slots would
+ * share one key.
+ */
+#define SLOT_DIGITS ((SLOTS - 1) < 10 ? 1 : ((SLOTS - 1) < 100 ? 2 : 3))
+
+BUILD_ASSERT(sizeof(ROOT "/r/") + SLOT_DIGITS <= SLOT_KEY_LEN,
+             "CONFIG_RECORD_SETTINGS_ROOT is too long for the slot key buffer");
+BUILD_ASSERT(sizeof(ROOT "/meta") <= SLOT_KEY_LEN,
+             "CONFIG_RECORD_SETTINGS_ROOT is too long for the meta key buffer");
+
 static struct meta m;
 static struct slot mirror[SLOTS];
 static bool inited;
