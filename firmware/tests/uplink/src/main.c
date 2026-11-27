@@ -412,12 +412,18 @@ ZTEST(uplink, test_reconnect_retries_read_error)
     for (int i = 0; i < GOOD; i++) {
         good[i] = put_good();
     }
-    record_test_fail_reads(good[0], UINT32_MAX);
+    // The newest Record fails, so no successful read sets the attempt count to 0 between its skip
+    // and its next read after the reconnect.
+    record_test_fail_reads(good[GOOD - 1], UINT32_MAX);
     connect();
     pump(K_MSEC(2 * READ_RETRY_MS));
     zassert_equal(record_test_failed_reads(), READ_ATTEMPTS);
     zassert_equal(sends, GOOD - 1, "%zu Records sent before the reconnect, want %d", sends,
                   GOOD - 1);
+    for (int i = 0; i < GOOD - 1; i++) {
+        zassert_equal(sent_seq[i], good[i], "send %d: sequence %u, want %u", i, sent_seq[i],
+                      good[i]);
+    }
     zassert_equal(state_ble_skip_count() - skips, 1);
 
     // The fault stays on. The skip did not use up the attempts of the next connection: the Record
