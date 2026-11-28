@@ -144,6 +144,7 @@ static void after(void *f)
 {
     ARG_UNUSED(f);
     pipeline_stop();
+    safety_drive_end();  // Also release the module's own channel if a test failed after begin.
 #ifdef CONFIG_TASK_WDT
     for (size_t i = 0; i < held_count; i++) {
         (void)task_wdt_delete(held[i]);
