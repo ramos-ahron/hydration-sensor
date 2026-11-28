@@ -82,6 +82,10 @@ jobs:
             exit 1
           fi
           nm_tool=$(sed -n 's/^CMAKE_NM:FILEPATH=//p' firmware/CMakeCache.txt)
+          if [ -z "$nm_tool" ]; then
+            echo "::error::CMAKE_NM is not in firmware/CMakeCache.txt, so the check cannot run nm"
+            exit 1
+          fi
           syms=$("$nm_tool" -l firmware/zephyr/zephyr.elf)
           if ! grep -qE '^[0-9a-f]+ T safety_init[[:space:]].*/safety/safety\.c:' <<<"$syms"; then
             echo "::error::nm -l output has no safety_init in safety.c, so the check cannot see the image"
@@ -96,6 +100,22 @@ jobs:
             echo "::error::a bench hook is in the default image"
             exit 1
           fi
+          # Second leg, by string. A rename of a handler or inlining of a setter hides a name from
+          # nm, but not the text of the bench-only shell strings (safety.c batt and vbus usage and
+          # help, record.c fault help). Each string is the exact literal from the source.
+          bench_strings=(
+            'usage: hs batt [<mv>|auto]'
+            'usage: hs vbus [0|1|auto]'
+            'Battery: hs batt [<mv>|auto]'
+            'VBUS: hs vbus [0|1|auto]'
+            '<0|1>'
+          )
+          for s in "${bench_strings[@]}"; do
+            if grep -aqF -- "$s" firmware/zephyr/zephyr.elf; then
+              echo "::error::the bench-only string '$s' is in the default image"
+              exit 1
+            fi
+          done
 
       - name: Unit Tests
         working-directory: ncs
