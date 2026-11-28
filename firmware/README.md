@@ -151,7 +151,7 @@ The names below are the ones in `src/hs/types.h`:
 
 | Value | Name              | Meaning                                                                                                      | Shown as                            |
 | ----: | ----------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------- |
-|     0 | `REJECT_NONE`     | Accepted. The measurement and the computation worked.                                                        | The hydration result                |
+|     0 | `REJECT_NONE`     | Accepted. The measurement and the computation worked.                                                        | No result color in this build.      |
 |     1 | `REJECT_CHARGING` | The VBUS lockout stopped the measurement. The AFE did not run, and the computation is skipped.               | No error LED. The Record is stored. |
 |     2 | `REJECT_AFE`      | The AFE measurement failed, or the board did not drive the AFE because the drive watchdog is unavailable.    | Red SLOW (SENSOR_ERROR)             |
 |     3 | `REJECT_MATH`     | A computation step (`bioz_calibrate`, `bioz_fit`, `bioz_quality`, `bioz_score`) failed.                      | No error LED. The Record is stored. |
