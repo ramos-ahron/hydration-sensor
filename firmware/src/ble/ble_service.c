@@ -419,10 +419,11 @@ bool ble_subscribed(void)
 int ble_send(const uint8_t *rec, size_t len, uint16_t session_id, uint16_t sequence, size_t *frag)
 {
     // This function does not take a reference. If the link drops during the loop,
-    // bt_gatt_notify_cb() returns -ENOTCONN. connected() sets adv_mode to ADV_OFF, and only the FSM
-    // thread, which runs this function, sets an advertising mode. While adv_mode is ADV_OFF,
-    // recycled() starts no advertising, so no new link can use the same connection object before
-    // this function returns.
+    // bt_gatt_notify_cb() returns -ENOTCONN (gatt.c). While adv_mode is ADV_OFF, which connected()
+    // sets, recycled() starts no advertising, so no new link can use this connection object.
+    // Exception: a stale CONNECTION_COMPLETE in fsm_msgq can enter CONNECTED with another adv_mode
+    // (state_ble.c). Then a new peer can take the object and get the remaining fragments. This is
+    // not a use-after-free, because the connection pool is static.
     struct bt_conn *conn = current_conn;
     uint8_t buf[FRAG_MAX];
 
