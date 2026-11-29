@@ -15,12 +15,13 @@
 #define KEY_LEN (sizeof(ROOT "/r/") + 3)
 
 /**
- * @brief Starts the log, deletes all records, and turns the test fault off before each test.
+ * @brief Starts the log, deletes all records, and turns the test faults off before each test.
  *
  * @param[in] f  Test fixture. The function does not use this value.
  */
 static void before(void *f)
 {
+    record_test_fail_meta_writes(0);
     zassert_ok(record_init());
     zassert_ok(record_clear());
     record_inject_fault(false);
@@ -264,6 +265,66 @@ ZTEST(record, test_fault)
     record_inject_fault(false);
     zassert_ok(record_put(r, 2, false, NULL));
     zassert_equal(record_count(), 2);
+}
+
+ZTEST(record, test_meta_write_fault)
+{
+    const uint8_t fresh[3] = { 0xA0, 0xA1, 0xA2 };
+    uint8_t out[RECORD_MAX_LEN];
+    size_t len;
+    uint16_t oldest, next, id;
+    uint32_t lost;
+
+    // A full log of unsent records. The slot of the next ID holds the oldest record.
+    for (int i = 0; i < SLOTS; i++) {
+        put_n(i, false);
+    }
+    oldest = log_oldest();
+    next = record_next_id();
+    lost = record_lost();
+
+    // The slot write goes to flash, and the metadata write after it fails.
+    record_test_fail_meta_writes(1);
+    zassert_equal(record_put(fresh, sizeof(fresh), false, NULL), -EIO);
+
+    // The oldest ID now serves the new bytes, and the lost count does not change.
+    zassert_ok(record_store_peek(SLOTS - 1, out, &len, &id, NULL));
+    zassert_equal(id, oldest);
+    zassert_equal(len, sizeof(fresh));
+    zassert_mem_equal(out, fresh, sizeof(fresh));
+    zassert_equal(record_lost(), lost);
+    zassert_equal(record_count(), SLOTS);
+
+    // The Uplink read path gives the new bytes too, so they can reach the laptop.
+    zassert_ok(record_next_unsent(oldest, out, &len, &id));
+    zassert_equal(id, oldest);
+    zassert_mem_equal(out, fresh, sizeof(fresh));
+
+    // The ID is not used up: the next record gets it again.
+    zassert_equal(record_next_id(), next);
+    zassert_equal(put_n(0xB0, false), next);
+    // That put counts the loss from the RAM sent flag of the replaced record (unsent here).
+    zassert_equal(record_lost(), lost + 1);
+}
+
+ZTEST(record, test_meta_write_fault_not_full)
+{
+    uint8_t out[RECORD_MAX_LEN];
+    size_t len;
+    uint16_t next;
+
+    put_n(10, false);
+    next = record_next_id();
+
+    record_test_fail_meta_writes(1);
+    zassert_equal(record_put((const uint8_t[]){ 0xA0 }, 1, false, NULL), -EIO);
+
+    // No ID serves the new bytes: the log still holds only the first record.
+    zassert_equal(record_count(), 1);
+    zassert_ok(record_store_peek(0, out, &len, NULL, NULL));
+    zassert_equal(out[0], 10);
+    zassert_equal(record_store_peek(1, out, &len, NULL, NULL), -ENOENT);
+    zassert_equal(record_next_id(), next);
 }
 
 ZTEST(record, test_reload)

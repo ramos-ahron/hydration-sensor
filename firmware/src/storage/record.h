@@ -23,6 +23,15 @@ int record_init(void);
 /**
  * @brief Adds a record at the newest position.
  *
+ * The function writes the record to its slot first and the metadata second. When the record
+ * write succeeds and the metadata write fails, it returns -EIO, but the log has changed. A power
+ * cut between the two writes leaves the same state:
+ * - In a full log, the oldest ID now serves the new bytes until the next record_put() succeeds,
+ *   and record_lost() does not change. In a log that is not full, no ID serves the new bytes.
+ * - record_next_id() does not change, so the next record_put() gets the same ID. A record
+ *   reported as -EIO can still reach the laptop. When the record bytes hold record_next_id(), as
+ *   the packet sequence does, the laptop then sees two different records with the same sequence.
+ *
  * @param[in]  rec   Record bytes.
  * @param[in]  len   Size of @p rec in bytes. Must range from 1 to RECORD_MAX_LEN.
  * @param[in]  sent  true if the record is already sent.
@@ -30,7 +39,8 @@ int record_init(void);
  *                   at 65536.
  *
  * @retval 0 on success
- * @retval -EIO a write failed, or the test fault is on. The log does not change.
+ * @retval -EIO a write failed, or the test fault is on. If the test fault is on or the record
+ *         write failed, the log does not change. If only the metadata write failed, see above.
  * @retval -EMSGSIZE @p len is 0 or more than RECORD_MAX_LEN
  */
 int record_put(const uint8_t *rec, size_t len, bool sent, uint16_t *id);
@@ -163,5 +173,20 @@ void record_test_fail_reads(uint16_t id, uint32_t n);
  */
 uint32_t record_test_failed_reads(void);
 #endif  // CONFIG_RECORD_TEST_READ_FAULT
+
+#ifdef CONFIG_RECORD_TEST_META_WRITE_FAULT
+/**
+ * @brief Makes the next @p n metadata writes fail with -EIO. This is a test hook.
+ *
+ * The hook exists only in test builds that turn on CONFIG_RECORD_TEST_META_WRITE_FAULT
+ * (firmware/tests/Kconfig.faults). Only the metadata write fails. The record slot write in
+ * record_put() still goes to flash, so a test can see what a failed metadata write leaves.
+ * record_init(), record_put() and record_clear() write the metadata. A new call replaces the old
+ * setting.
+ *
+ * @param[in] n  Number of metadata writes that fail. 0 turns the hook off.
+ */
+void record_test_fail_meta_writes(uint32_t n);
+#endif  // CONFIG_RECORD_TEST_META_WRITE_FAULT
 
 #endif  // RECORD_H
