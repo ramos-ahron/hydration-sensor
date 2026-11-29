@@ -80,7 +80,9 @@ int packet_frag_count(size_t pkt_len, size_t att_payload, size_t *count)
     }
 
     const size_t chunk = att_payload - PACKET_FRAG_HDR_LEN;
-    const size_t n = DIV_ROUND_UP(pkt_len, chunk);
+    // Not DIV_ROUND_UP(): its addition wraps to a count of 0 for an att_payload near SIZE_MAX.
+    // pkt_len is at least 1 here, so pkt_len - 1 does not wrap.
+    const size_t n = (pkt_len - 1) / chunk + 1;
 
     // The header stores the count in one byte.
     if (n > UINT8_MAX) {

@@ -174,3 +174,17 @@ ZTEST(packet, test_fragments)
     zassert_equal(n, 3, "count changed on a failed call");
     zassert_equal(w, 12, "out_len changed on a failed build");
 }
+
+ZTEST(packet, test_frag_count_extreme_sizes)
+{
+    size_t n = 7;
+
+    // A payload this large holds the whole packet: 1 fragment, not a wrapped 0.
+    zassert_ok(packet_frag_count(PACKET_SIZE, SIZE_MAX, &n));
+    zassert_equal(n, 1);
+
+    // A packet this large needs far more than 255 fragments and must not wrap either.
+    n = 7;
+    zassert_equal(packet_frag_count(SIZE_MAX, PACKET_FRAG_HDR_LEN + 1, &n), -EMSGSIZE);
+    zassert_equal(n, 7, "count changed on a failed call");
+}
