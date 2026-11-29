@@ -10,3 +10,4 @@ Revisit this decision if INIT_FAULT gets a battery shutdown (row 5).
 Then failing init on a watchdog fault becomes a safe option again.
 
 Revisited when row 5 was accepted: the fail-at-the-drive shape stays, because failing init on a watchdog fault would also stop the **Uplink**.
+Since ticket #22, INIT_FAULT shuts down on a CRITICAL battery (`state_machine.c`), so the battery reason above no longer applies; the Uplink reason alone keeps this decision.
