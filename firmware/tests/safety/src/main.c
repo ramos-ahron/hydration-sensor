@@ -128,8 +128,11 @@ ZTEST(safety, test_drive_watchdog_smoke)
     safety_drive_end();
     /* Loop two times the channel count. If a call leaks a channel, the loop uses all channels. */
     for (int i = 0; i < 2 * CONFIG_TASK_WDT_CHANNELS; i++) {
-        safety_drive_begin();
-        safety_drive_begin();
+        int err = safety_drive_begin();
+
+        zassert_equal(err, 0, "loop %d: first begin returned %d", i, err);
+        err = safety_drive_begin();
+        zassert_equal(err, 0, "loop %d: second begin returned %d", i, err);
         safety_drive_feed();
         safety_drive_end();
         safety_drive_end();

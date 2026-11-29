@@ -45,9 +45,11 @@ static bool failed(int err, const char *name)
  * @brief Work handler that acquires the samples.
  *
  * The function clears the result. If safety_check() fails, it sets REJECT_CHARGING and posts
- * ACQUIRED_SAMPLES. Otherwise it runs afe_measure() with the drive on. A failed measurement stops
- * the AFE, sets REJECT_AFE, and posts SENSOR_FAULT. A good measurement reads the temperature,
- * the motion and the battery voltage into the result, then posts ACQUIRED_SAMPLES.
+ * ACQUIRED_SAMPLES. If safety_drive_begin() fails, the function does not turn on the drive: it
+ * logs that the watchdog is unavailable, sets REJECT_AFE, and posts SENSOR_FAULT. Otherwise it
+ * runs afe_measure() with the drive on. A failed measurement stops the AFE, sets REJECT_AFE, and
+ * posts SENSOR_FAULT. A good measurement reads the temperature, the motion and the battery voltage
+ * into the result, then posts ACQUIRED_SAMPLES.
  *
  * @param[in] work  Work item that ran. The function does not use this value.
  */
@@ -65,7 +67,16 @@ static void measure_handler(struct k_work *work)
         return;
     }
 
-    safety_drive_begin();
+    const int wdt_err = safety_drive_begin();
+
+    if (wdt_err != 0) {
+        // The drive never ran. REJECT_AFE keeps the wire format (ADR 0001).
+        LOG_ERR("drive refused: watchdog unavailable (err %d)", wdt_err);
+        result.reject = REJECT_AFE;
+        fsm_post(STATE_EVENT_SENSOR_FAULT);
+        return;
+    }
+
     const int err = afe_measure();
     safety_drive_end();
 
