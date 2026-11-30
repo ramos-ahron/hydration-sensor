@@ -39,8 +39,9 @@ int record_init(void);
  *                   at 65536.
  *
  * @retval 0 on success
- * @retval -EIO a write failed, or the test fault is on. If the test fault is on or the record
- *         write failed, the log does not change. If only the metadata write failed, see above.
+ * @retval -EIO a write failed, or the bench fault of record_inject_fault() is on. If the bench
+ *         fault is on or the record write failed, the log does not change. If only the metadata
+ *         write failed, see above.
  * @retval -EMSGSIZE @p len is 0 or more than RECORD_MAX_LEN
  */
 int record_put(const uint8_t *rec, size_t len, bool sent, uint16_t *id);
@@ -143,14 +144,17 @@ uint16_t record_session_id(void);
  */
 int record_clear(void);
 
+#ifdef CONFIG_BENCH_HOOKS
 /**
- * @brief Turns the test fault on or off. This is a test function.
+ * @brief Turns the bench fault on or off. This is a bench hook.
  *
+ * The hook exists only when CONFIG_BENCH_HOOKS is on (prj_bench.conf and the test suites).
  * While the fault is on, record_put() fails with -EIO.
  *
  * @param[in] on  true to turn the fault on, and false to go back to normal.
  */
 void record_inject_fault(bool on);
+#endif  // CONFIG_BENCH_HOOKS
 
 #ifdef CONFIG_RECORD_TEST_READ_FAULT
 /**

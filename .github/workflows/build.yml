@@ -72,6 +72,51 @@ jobs:
         working-directory: ncs
         run: west build -p always -b "$BOARD" ../app/firmware -d ../build
 
+      # The bench hooks can bypass the battery and VBUS lockouts and fail every record write.
+      # prj_bench.conf turns them on; the default image must not have them.
+      - name: Check the default build has no bench hooks
+        working-directory: build
+        run: |
+          if ! grep -qx '# CONFIG_BENCH_HOOKS is not set' firmware/zephyr/.config; then
+            echo "::error::CONFIG_BENCH_HOOKS is not off in the default .config"
+            exit 1
+          fi
+          nm_tool=$(sed -n 's/^CMAKE_NM:FILEPATH=//p' firmware/CMakeCache.txt)
+          if [ -z "$nm_tool" ]; then
+            echo "::error::CMAKE_NM is not in firmware/CMakeCache.txt, so the check cannot run nm"
+            exit 1
+          fi
+          syms=$("$nm_tool" -l firmware/zephyr/zephyr.elf)
+          if ! grep -qE '^[0-9a-f]+ T safety_init[[:space:]].*/safety/safety\.c:' <<<"$syms"; then
+            echo "::error::nm -l output has no safety_init in safety.c, so the check cannot see the image"
+            exit 1
+          fi
+          # cmd_fault ("hs store fault") inlines record_inject_fault and --gc-sections drops the
+          # copy, so that name never reaches the image. cmd_fault itself does. The match is tied
+          # to record.c, so a cmd_fault in another module cannot match.
+          hooks='\b(safety_set_batt_override|safety_set_vbus_override|record_inject_fault)\b'
+          store_fault='^[0-9a-f]+ [tT] cmd_fault(\.[^[:space:]]+)?[[:space:]].*/storage/record\.c:'
+          if grep -E "$hooks|$store_fault" <<<"$syms"; then
+            echo "::error::a bench hook is in the default image"
+            exit 1
+          fi
+          # Second leg, by string. A rename of a handler or inlining of a setter hides a name from
+          # nm, but not the text of the bench-only shell strings (safety.c batt and vbus usage and
+          # help, record.c fault help). Each string is the exact literal from the source.
+          bench_strings=(
+            'usage: hs batt [<mv>|auto]'
+            'usage: hs vbus [0|1|auto]'
+            'Battery: hs batt [<mv>|auto]'
+            'VBUS: hs vbus [0|1|auto]'
+            '<0|1>'
+          )
+          for s in "${bench_strings[@]}"; do
+            if grep -aqF -- "$s" firmware/zephyr/zephyr.elf; then
+              echo "::error::the bench-only string '$s' is in the default image"
+              exit 1
+            fi
+          done
+
       - name: Unit Tests
         working-directory: ncs
         run: west twister -T ../app/firmware/tests -p native_sim/native/64 --inline-logs -O ../twister-out

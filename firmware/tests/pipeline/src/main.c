@@ -34,8 +34,6 @@ static size_t held_count;
 static int wdt_add_calls;
 #endif  // CONFIG_TASK_WDT
 
-extern void safety_set_vbus_override(int v);
-
 /**
  * @brief Starts the pipeline measurement step and waits for the event that ends it.
  */
