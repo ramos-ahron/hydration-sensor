@@ -13,6 +13,7 @@
 #include <zephyr/sys/__assert.h>
 #include <zephyr/sys/util.h>
 
+// Time in ms that INIT stays visible before the FSM timer posts INIT_OK or INIT_FAIL.
 #define INIT_DWELL_MS 500
 
 LOG_MODULE_DECLARE(fsm, LOG_LEVEL_INF);
@@ -30,6 +31,7 @@ void state_init_run(state_top_e from)
         LOG_WRN("INIT after watchdog reset");
     }
 
+    // A reset of the MCU does not reset the MAX30009. Stop a drive that is still on.
     int afe_err = afe_init();
 
     if (afe_err == 0) {

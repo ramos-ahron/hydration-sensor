@@ -183,6 +183,7 @@ void state_machine_process_event(state_event_e event)
         const bool press_leaves = shutdown_needs_press && battery_level() != BATTERY_LEVEL_CRITICAL;
 
         if (!press_leaves) {
+            // Show the user that the device is off because of the battery.
             led_request(LED_PRIO_FAULT, LED_RED, LED_PAT_FAST, 0, 2000);
             return;
         }
@@ -213,5 +214,7 @@ void fsm_timer_start(fsm_timer_e timer, state_event_e event, uint32_t ms)
 
 void fsm_timer_stop(fsm_timer_e timer)
 {
+    // The _sync form only waits for timer_handler(). It cannot take back an event that the
+    // handler already posted, so it gives no benefit here.
     (void)k_work_cancel_delayable(&timers[timer].dwork);
 }

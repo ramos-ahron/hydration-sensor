@@ -14,6 +14,9 @@
 #include <zephyr/settings/settings.h>
 #include <zephyr/sys/util.h>
 
+// FRAG_MAX is the largest notification payload that the stack can send: the largest ATT MTU
+// (CONFIG_BT_L2CAP_TX_MTU) minus the 3-byte notification header. RECORD_ATTR is the
+// characteristic declaration of the record. bt_gatt_notify_cb() sends on its value handle.
 #define FRAG_MAX        (CONFIG_BT_L2CAP_TX_MTU - 3)
 #define SVC_UUID_VAL    BT_UUID_128_ENCODE(0x3f6c0001, 0x8a4e, 0x4b5d, 0x9c2a, 0x6e1f0b7d4a21)
 #define RECORD_UUID_VAL BT_UUID_128_ENCODE(0x3f6c0002, 0x8a4e, 0x4b5d, 0x9c2a, 0x6e1f0b7d4a21)
@@ -185,11 +188,13 @@ static void connected(struct bt_conn *conn, uint8_t err)
         LOG_WRN("Connection failed (err 0x%02x)", err);
         return;
     }
+    // A central can connect at the instant that the pairing window closes. This check stops it.
     if (!pairing_open && !bt_le_bond_exists(BT_ID_DEFAULT, bt_conn_get_dst(conn))) {
         LOG_WRN("Unbonded peer outside the pairing window, disconnecting");
         (void)bt_conn_disconnect(conn, BT_HCI_ERR_REMOTE_USER_TERM_CONN);
         return;
     }
+    // The stack stopped connectable advertising when the central connected.
     adv_mode = ADV_OFF;
     ccc_notify = false;
     current_conn = bt_conn_ref(conn);
@@ -256,6 +261,8 @@ static enum bt_security_err pairing_accept(struct bt_conn *conn,
     return BT_SECURITY_ERR_SUCCESS;
 }
 
+/* There are no display or keyboard callbacks. Thus the device is NoInputNoOutput and LE Secure
+ * Connections uses Just Works. */
 static const struct bt_conn_auth_cb auth_cb = {
     .pairing_accept = pairing_accept,
 };
@@ -411,6 +418,12 @@ bool ble_subscribed(void)
 
 int ble_send(const uint8_t *rec, size_t len, uint16_t session_id, uint16_t sequence, size_t *frag)
 {
+    // This function does not take a reference. If the link drops during the loop,
+    // bt_gatt_notify_cb() returns -ENOTCONN (gatt.c). While adv_mode is ADV_OFF, which connected()
+    // sets, recycled() starts no advertising, so no new link can use this connection object.
+    // Exception: a stale CONNECTION_COMPLETE in fsm_msgq can enter CONNECTED with another adv_mode
+    // (state_ble.c). Then a new peer can take the object and get the remaining fragments. This is
+    // not a use-after-free, because the connection pool is static.
     struct bt_conn *conn = current_conn;
     uint8_t buf[FRAG_MAX];
 

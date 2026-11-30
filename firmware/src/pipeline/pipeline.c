@@ -11,6 +11,8 @@
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
 
+// PIPELINE_PRIORITY is lower than the priority of the FSM thread, so the FSM stays responsive
+// during a step.
 #define PIPELINE_STACK_SIZE 2048
 #define PIPELINE_PRIORITY   5
 
@@ -18,6 +20,11 @@ LOG_MODULE_REGISTER(pipeline, LOG_LEVEL_INF);
 
 static struct result result;
 
+/*
+ * The steps block their queue while they run: get_motion() waits for a full motion window. They
+ * get their own queue, so the FSM timers and the BLE retry on the system work queue still run
+ * during a step.
+ */
 static K_THREAD_STACK_DEFINE(pipeline_stack, PIPELINE_STACK_SIZE);
 static struct k_work_q pipeline_q;
 
@@ -57,6 +64,7 @@ static void measure_handler(struct k_work *work)
 {
     ARG_UNUSED(work);
 
+    // A reject is stored too. INT16_MIN marks each value that the step did not read.
     result = (struct result){ .temp_centi_c = INT16_MIN,
                               .a_rms_mm_s2 = INT16_MIN,
                               .battery_mv = INT16_MIN };
