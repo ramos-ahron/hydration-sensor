@@ -10,6 +10,8 @@
 #include "safety/safety.h"
 #include "ui/led.h"
 
+#include <stdbool.h>
+
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
 
@@ -42,15 +44,31 @@ static const struct state_transition state_transitions[] = {
     { STATE_INIT, STATE_EVENT_INIT_FAIL, STATE_INIT_FAULT },
     { STATE_INIT, STATE_EVENT_BATTERY_CRITICAL, STATE_SHUTDOWN },
     { STATE_INIT_FAULT, STATE_EVENT_BUTTON_SHORT, STATE_INIT },
+    { STATE_INIT_FAULT, STATE_EVENT_BATTERY_CRITICAL, STATE_SHUTDOWN },
     { STATE_ACTIVE, STATE_EVENT_SLEEP_GUARD, STATE_SLEEP_PREP },
     { STATE_ACTIVE, STATE_EVENT_BATTERY_CRITICAL, STATE_SHUTDOWN },
     { STATE_SLEEP_PREP, STATE_EVENT_PREP_COMPLETE, STATE_SLEEP },
     { STATE_SLEEP, STATE_EVENT_BUTTON_SHORT, STATE_INIT },
     { STATE_SLEEP, STATE_EVENT_BATTERY_CRITICAL, STATE_SHUTDOWN },
     { STATE_SHUTDOWN, STATE_EVENT_BATTERY_MARGIN_OK, STATE_INIT },
+    { STATE_SHUTDOWN, STATE_EVENT_BUTTON_SHORT, STATE_INIT },  // Only when shutdown_needs_press.
 };
 
 static state_top_e state;
+
+/**
+ * @brief true while the machine is in a SHUTDOWN that it entered from INIT_FAULT.
+ *
+ * Such a SHUTDOWN does not recover when the battery level rises. It leaves only on a short press
+ * while the level is not CRITICAL, which is the exit rule of INIT_FAULT. Thus a cell that
+ * rebounds by BATT_MARGIN_MV or more cannot cycle INIT, INIT_FAULT, SHUTDOWN, INIT. A SHUTDOWN
+ * entered from any other state recovers when the level is not CRITICAL.
+ *
+ * The flag is in RAM only. state_enter() sets it on each entry to SHUTDOWN, and
+ * state_machine_process_event() reads it only in SHUTDOWN. Both run only on the FSM thread, so
+ * the flag needs no lock.
+ */
+static bool shutdown_needs_press;
 
 static struct fsm_timer_slot timers[FSM_TIMER_COUNT];
 
@@ -84,6 +102,8 @@ static void timer_handler(struct k_work *work)
  * The function logs the transition and stores @p to as the current state. Then it stops every
  * timer and clears every LED request of the old state. Then it calls the run function of the new
  * state with @p from. The function does these steps also when @p from and @p to are the same.
+ * When @p to is SHUTDOWN, the function also sets shutdown_needs_press to whether @p from is
+ * INIT_FAULT.
  *
  * @param[in] from   State that the machine leaves.
  * @param[in] event  Event that caused the transition. Only the log uses this value.
@@ -122,6 +142,7 @@ static void state_enter(state_top_e from, state_event_e event, state_top_e to)
             break;
 
         case STATE_SHUTDOWN:
+            shutdown_needs_press = from == STATE_INIT_FAULT;
             state_shutdown_run(from);
             break;
     }
@@ -147,15 +168,24 @@ void state_machine_init(void)
 void state_machine_process_event(state_event_e event)
 {
     if (event == STATE_EVENT_BATTERY_CHANGED) {
-        if ((state == STATE_INIT || state == STATE_ACTIVE || state == STATE_SLEEP)
+        if ((state == STATE_INIT
+             || state == STATE_INIT_FAULT
+             || state == STATE_ACTIVE
+             || state == STATE_SLEEP)
             && battery_level() == BATTERY_LEVEL_CRITICAL) {
             event = STATE_EVENT_BATTERY_CRITICAL;
-        } else if (state == STATE_SHUTDOWN && battery_level() != BATTERY_LEVEL_CRITICAL) {
+        } else if (state == STATE_SHUTDOWN
+                   && !shutdown_needs_press
+                   && battery_level() != BATTERY_LEVEL_CRITICAL) {
             event = STATE_EVENT_BATTERY_MARGIN_OK;
         }
     } else if (state == STATE_SHUTDOWN && event == STATE_EVENT_BUTTON_SHORT) {
-        led_request(LED_PRIO_FAULT, LED_RED, LED_PAT_FAST, 0, 2000);
-        return;
+        const bool press_leaves = shutdown_needs_press && battery_level() != BATTERY_LEVEL_CRITICAL;
+
+        if (!press_leaves) {
+            led_request(LED_PRIO_FAULT, LED_RED, LED_PAT_FAST, 0, 2000);
+            return;
+        }
     }
 
     if (state == STATE_ACTIVE && state_active_process_event(event)) {
@@ -168,6 +198,11 @@ void state_machine_process_event(state_event_e event)
             return;
         }
     }
+}
+
+state_top_e state_machine_state(void)
+{
+    return state;
 }
 
 void fsm_timer_start(fsm_timer_e timer, state_event_e event, uint32_t ms)

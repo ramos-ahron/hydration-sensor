@@ -8,7 +8,10 @@
 
 void state_shutdown_run(state_top_e from)
 {
-    __ASSERT(from == STATE_INIT || from == STATE_ACTIVE || from == STATE_SLEEP,
+    __ASSERT(from == STATE_INIT
+                 || from == STATE_INIT_FAULT
+                 || from == STATE_ACTIVE
+                 || from == STATE_SLEEP,
              "SHUTDOWN entered from %d", from);
     ARG_UNUSED(from);
 
