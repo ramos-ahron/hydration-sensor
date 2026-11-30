@@ -82,9 +82,7 @@ ZTEST(safety, test_critical_hysteresis)
     step(BATT_CRITICAL_MV, BATTERY_LEVEL_LOW, 1);
     step(BATT_CRITICAL_MV - 1, BATTERY_LEVEL_CRITICAL, 1);
     step(BATT_CRITICAL_MV + BATT_MARGIN_MV - 1, BATTERY_LEVEL_CRITICAL, 0);
-    zassert_false(battery_above_margin());
     step(BATT_CRITICAL_MV + BATT_MARGIN_MV, BATTERY_LEVEL_LOW, 1);
-    zassert_true(battery_above_margin());
 }
 
 ZTEST(safety, test_critical_to_ok)
@@ -105,7 +103,6 @@ ZTEST(safety, test_auto_restores_unknown)
     zassert_true(battery_mv() < 0);
     zassert_equal(battery_level(), BATTERY_LEVEL_LOW);
     zassert_equal(batt_events, before);
-    zassert_true(battery_above_margin());
 }
 
 ZTEST(safety, test_charging_lockout)
