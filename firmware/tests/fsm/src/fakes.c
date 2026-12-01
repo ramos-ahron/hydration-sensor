@@ -2,12 +2,14 @@
  * Recorder fakes for the leaf modules that the state machine calls: led, ble_service, pipeline,
  * record, sensor, afe and the safety functions. Each fake counts its calls and does no work. A
  * fake that can fail returns success, so INIT ends with INIT_OK. battery_level() returns the level
- * that the test sets with fake_battery_level_set().
+ * that the test sets with fake_battery_level_set(). record_next_unsent() returns -ENOENT, or one
+ * fixed good Record after fake_unsent_set(true).
  *
  * Only the ztest thread calls these functions, so they do not lock.
  */
 
 #include "ble/ble_service.h"
+#include "ble/packet.h"
 #include "fakes.h"
 #include "pipeline/pipeline.h"
 #include "safety/safety.h"
@@ -23,12 +25,14 @@
 
 static struct fake_calls calls;
 static battery_level_e battery = BATTERY_LEVEL_OK;
+static bool unsent;
 static const struct pipeline_result no_result;
 
 void fake_reset(void)
 {
     memset(&calls, 0, sizeof(calls));
     battery = BATTERY_LEVEL_OK;
+    unsent = false;
 }
 
 const struct fake_calls *fake_calls(void)
@@ -39,6 +43,11 @@ const struct fake_calls *fake_calls(void)
 void fake_battery_level_set(battery_level_e level)
 {
     battery = level;
+}
+
+void fake_unsent_set(bool value)
+{
+    unsent = value;
 }
 
 void led_request(led_prio_e prio, led_color_e color, led_pattern_e pattern, uint32_t period_ms,
@@ -152,12 +161,17 @@ int record_mark_sent(uint16_t id)
 
 int record_next_unsent(uint16_t from, uint8_t *rec, size_t *len, uint16_t *id)
 {
+    struct packet pkt;
+
     ARG_UNUSED(from);
-    ARG_UNUSED(rec);
-    ARG_UNUSED(len);
-    ARG_UNUSED(id);
     calls.record_next_unsent++;
-    return -ENOENT;
+    if (!unsent) {
+        return -ENOENT;
+    }
+    packet_init(&pkt, 0, 0, 0);
+    *len = packet_serialize(&pkt, rec);
+    *id = 0;
+    return 0;
 }
 
 uint16_t record_count(void)

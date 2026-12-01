@@ -329,6 +329,21 @@ ZTEST(fsm, test_rule5_sleep_guard_waits_for_idle_measurement_and_pairing)
                   state_machine_state());
     zassert_true(sleep_guard_posted_within(SLEEP_GUARD_MS + 500),
                  "the timer did not start again in PAIRING");
+
+    // Measurement idle and CONNECTED with a good unsent Record. The laptop has not subscribed
+    // yet, so the fake ble_send() returns -ENOTCONN and the Record stays unsent.
+    before(NULL);
+    go_to(STATE_ACTIVE);
+    fake_unsent_set(true);
+    process(STATE_EVENT_CONNECTION_COMPLETE);
+    process(STATE_EVENT_TX_KICK);
+    zassert_equal(fake_calls()->ble_send, 1, "the Uplink did not try to send");
+    fsm_timer_stop(FSM_TIMER_SLEEP_GUARD);
+    k_msgq_purge(&fsm_msgq);
+    process(STATE_EVENT_SLEEP_GUARD);
+    zassert_equal(state_machine_state(), STATE_SLEEP_PREP,
+                  "SLEEP_GUARD while CONNECTED with an unsent Record: state %d",
+                  state_machine_state());
 }
 
 ZTEST(fsm, test_rule6_active_battery_changed_sets_the_battery_led_only)

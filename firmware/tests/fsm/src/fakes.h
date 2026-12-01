@@ -4,6 +4,7 @@
 #include "safety/safety.h"
 #include "ui/led.h"
 
+#include <stdbool.h>
 #include <stdint.h>
 
 /**
@@ -48,7 +49,7 @@ struct fake_calls {
 };
 
 /**
- * @brief Clear the recorded calls and set the battery level to OK.
+ * @brief Clear the recorded calls, set the battery level to OK and empty the fake Log.
  */
 void fake_reset(void);
 
@@ -68,5 +69,15 @@ const struct fake_calls *fake_calls(void);
  * @param[in] level  Level to return.
  */
 void fake_battery_level_set(battery_level_e level);
+
+/**
+ * @brief Set whether the fake Log holds an unsent Record.
+ *
+ * When @p value is true, record_next_unsent() returns one good Record with ID 0 for any start
+ * ID. record_mark_sent() does not change the setting.
+ *
+ * @param[in] value  true for one unsent Record, false for none.
+ */
+void fake_unsent_set(bool value);
 
 #endif  // FAKES_H
