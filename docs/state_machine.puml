@@ -103,7 +103,7 @@ state Active {
   }
 }
 
-Active --> SLEEP_PREP : M_IDLE for >= 10 s (result display done)\nand electrodes detached\nand Mode = Manual
+Active --> SLEEP_PREP : M_IDLE for >= 10 s (result display done)\nand electrodes detached\nand Mode = Manual\nand not PAIRING\nand, while CONNECTED, the Uplink\nhas no good unsent Record left\nor made no progress in the last\nSLEEP_GUARD period
 Active --> SHUTDOWN : BATTERY_CRITICAL
 
 SLEEP_PREP --> SLEEP : Prep complete

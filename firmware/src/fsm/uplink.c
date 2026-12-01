@@ -33,6 +33,16 @@ static uint8_t read_fails;     // Failed reads of read_fail_id in a row.
 static uint32_t skip_count;    // Unsendable records skipped since boot. Only a test reads it.
 static atomic_t read_wait;     // A read retry waits for tx_retry.
 
+/*
+ * Sleep period state, in RAM only. The FSM thread owns it. uplink_sleep_period_end() reads it and
+ * starts a new period.
+ */
+static bool drained;           // The last search found no unsent record.
+static uint16_t drained_next;  // record_next_id() when drained was set.
+static bool progressed;        // Progress in this period, other than a stored record.
+static uint16_t period_next;   // record_next_id() at the start of this period.
+static bool connect_credit;    // The next connection counts as progress.
+
 /**
  * @brief Post TX_KICK to the state machine when the tx_retry delay expires.
  *
@@ -100,9 +110,9 @@ static void skip_record(uint16_t id, const char *cause, int err)
  *   Then the record is skipped. The attempt count is per record ID. A successful read and a
  *   new ID set it to 0.
  *
- * When no unsent record is left, the function clears in_flight and sends nothing. The record
- * in flight stays unsent in the log until the TX_DONE handler marks it sent. Thus if the link
- * goes down, the BLE region sends the record again after the next connection.
+ * When no unsent record is left, the function clears in_flight, sets drained and sends nothing.
+ * The record in flight stays unsent in the log until the TX_DONE handler marks it sent. Thus if
+ * the link goes down, the BLE region sends the record again after the next connection.
  */
 static void send_next_unsent(void)
 {
@@ -124,7 +134,10 @@ static void send_next_unsent(void)
             }
             skip_record(tx_id, "read", err);
         } else if (err) {
-            return;  // -ENOENT: no unsent record is left.
+            // -ENOENT: no unsent record is left.
+            drained = true;
+            drained_next = record_next_id();
+            return;
         } else {
             read_fails = 0;
             tx_from = tx_id;
@@ -140,15 +153,31 @@ static void send_next_unsent(void)
     send_frags();
 }
 
+void uplink_wake(void)
+{
+    connect_credit = true;
+}
+
 void uplink_reset(void)
 {
     in_flight = false;
     tx_stalled = false;
+    drained = false;
     (void)k_work_cancel_delayable(&tx_retry);
     atomic_clear(&read_wait);
     // Each connection searches from the oldest record. A read error is transient (GLOSSARY.md
     // "Unsendable record"), so a record skipped after a read error gets a new chance.
     tx_from = (uint16_t)(record_next_id() - record_count());
+}
+
+void uplink_connected(void)
+{
+    // A link that drops and comes back without a delivery gets no new credit, so it cannot hold
+    // sleep without end.
+    if (connect_credit) {
+        connect_credit = false;
+        progressed = true;
+    }
 }
 
 bool uplink_process_event(state_event_e event)
@@ -167,11 +196,26 @@ bool uplink_process_event(state_event_e event)
     if (event == STATE_EVENT_TX_DONE && in_flight && !tx_stalled) {
         if (record_mark_sent(tx_id) != 0) {
             LOG_WRN("record %u gone before marked", tx_id);
+        } else {
+            progressed = true;
+            connect_credit = true;
         }
         send_next_unsent();
         return true;
     }
     return false;
+}
+
+bool uplink_sleep_period_end(void)
+{
+    const uint16_t next = record_next_id();
+    // A record stored after the last search is unsent, also before its TX_KICK arrives.
+    const bool unsent = !drained || next != drained_next;
+    const bool moved = progressed || next != period_next;
+
+    progressed = false;
+    period_next = next;
+    return unsent && moved;
 }
 
 uint32_t uplink_skip_count(void)

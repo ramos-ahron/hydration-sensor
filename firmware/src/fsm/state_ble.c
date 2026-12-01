@@ -68,6 +68,7 @@ static void ble_enter(ble_state_e from, ble_state_e to)
             __ASSERT(from == BLE_STATE_PAIRING || from == BLE_STATE_BLE_IDLE,
                      "CONNECTED entered from %d", from);
             led_request(LED_PRIO_BLE, LED_BLUE, LED_PAT_TRIPLE, 0, 0);
+            uplink_connected();
             fsm_post(STATE_EVENT_TX_KICK);
             break;
         case BLE_STATE_DISCONNECTED:
@@ -80,6 +81,7 @@ static void ble_enter(ble_state_e from, ble_state_e to)
 
 void state_ble_run(void)
 {
+    uplink_wake();
     ble_enter(BLE_STATE_BLE_IDLE, BLE_STATE_BLE_IDLE);
     LOG_INF("BLE start -> %s", ble_state_to_string(ble_state));
 }
@@ -109,6 +111,13 @@ bool state_ble_process_event(state_event_e event, bool measurement_busy)
 bool state_ble_pairing(void)
 {
     return ble_state == BLE_STATE_PAIRING;
+}
+
+bool state_ble_sleep_period_end(void)
+{
+    const bool holds = uplink_sleep_period_end();
+
+    return ble_state == BLE_STATE_CONNECTED && holds;
 }
 
 /**
