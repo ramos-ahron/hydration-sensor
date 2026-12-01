@@ -41,8 +41,8 @@
  *   session_id     record_session_id(). The boot counter.
  *   timestamp_s    Seconds since boot. There is no wall clock.
  *   sequence       Record ID from record_put(). It adds 1 per record and wraps at 65536.
- *   temp_centi_c   get_temp() in 0.01 C.
- *   a_rms_mm_s2    get_motion() in mm/s^2, limited to INT16_MAX.
+ *   temp_centi_c   sensor_get_temp() in 0.01 C.
+ *   a_rms_mm_s2    sensor_get_motion() in mm/s^2, limited to INT16_MAX.
  *   battery_mv     battery_mv() in mV.
  *   reject         Reject reason, an hs_reject_e. 0 (REJECT_NONE) means accepted.
  *   record_crc16   packet_serialize() calculates it.

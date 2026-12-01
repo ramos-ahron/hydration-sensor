@@ -181,7 +181,7 @@ int afe_stop(void)
  *
  * @return 0.
  */
-int get_temp(int16_t *centi_c)
+int sensor_get_temp(int16_t *centi_c)
 {
     *centi_c = FAKE_TEMP_CENTI_C;
     return 0;
@@ -194,7 +194,7 @@ int get_temp(int16_t *centi_c)
  *
  * @return 0.
  */
-int get_motion(float *rms)
+int sensor_get_motion(float *rms)
 {
     *rms = FAKE_A_RMS;
     return 0;

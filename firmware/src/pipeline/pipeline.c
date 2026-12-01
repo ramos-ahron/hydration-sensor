@@ -21,8 +21,8 @@ LOG_MODULE_REGISTER(pipeline, LOG_LEVEL_INF);
 static struct result result;
 
 /*
- * The steps block their queue while they run: get_motion() waits for a full motion window. They
- * get their own queue, so the FSM timers and the BLE retry on the system work queue still run
+ * The steps block their queue while they run: sensor_get_motion() waits for a full motion window.
+ * They get their own queue, so the FSM timers and the BLE retry on the system work queue still run
  * during a step.
  */
 static K_THREAD_STACK_DEFINE(pipeline_stack, PIPELINE_STACK_SIZE);
@@ -95,13 +95,14 @@ static void measure_handler(struct k_work *work)
         return;
     }
 
-    // get_temp() sets INT16_MIN on failure. get_motion() blocks for the motion window.
+    // sensor_get_temp() sets INT16_MIN on failure. sensor_get_motion() blocks for the motion
+    // window.
     float rms;
     const int mv = battery_mv();
 
-    (void)get_temp(&result.temp_centi_c);
+    (void)sensor_get_temp(&result.temp_centi_c);
     result.a_rms_mm_s2 =
-        get_motion(&rms) == 0 ? (int16_t)MIN(rms * 1000.0f + 0.5f, INT16_MAX) : INT16_MIN;
+        sensor_get_motion(&rms) == 0 ? (int16_t)MIN(rms * 1000.0f + 0.5f, INT16_MAX) : INT16_MIN;
     result.battery_mv = mv < 0 ? INT16_MIN : (int16_t)MIN(mv, INT16_MAX);
     fsm_post(STATE_EVENT_ACQUIRED_SAMPLES);
 }

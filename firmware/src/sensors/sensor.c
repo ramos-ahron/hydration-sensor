@@ -16,9 +16,11 @@ LOG_MODULE_REGISTER(sensor, LOG_LEVEL_INF);
 static const struct device *const accel_dev = DEVICE_DT_GET_OR_NULL(DT_ALIAS(accel0));
 static const struct device *const temp_dev = DEVICE_DT_GET_OR_NULL(DT_ALIAS(temp0));
 
-static struct override ovr;
-static float window[ACCEL_WINDOW_SAMPLES][3];
-// The shell ("hs ctx") and the pipeline thread both call get_motion().
+#ifdef CONFIG_SENSOR_TEST_OVERRIDE
+static struct sensor_override ovr;
+#endif  // CONFIG_SENSOR_TEST_OVERRIDE
+static float window[ACCEL_WINDOW_SAMPLES][SENSOR_AXES];
+// The shell ("hs ctx") and the pipeline thread both call sensor_get_motion().
 static K_MUTEX_DEFINE(window_lock);
 
 /**
@@ -33,23 +35,23 @@ static bool dev_usable(const struct device *dev)
     return dev != NULL && device_is_ready(dev);
 }
 
-float a_rms(const float (*a)[3], size_t n)
+float sensor_a_rms(const float (*a)[SENSOR_AXES], size_t n)
 {
     if (n == 0) {
         return NAN;
     }
-    float mean[3] = { 0 };
+    float mean[SENSOR_AXES] = { 0 };
     for (size_t i = 0; i < n; i++) {
-        for (int k = 0; k < 3; k++) {
+        for (int k = 0; k < SENSOR_AXES; k++) {
             mean[k] += a[i][k];
         }
     }
-    for (int k = 0; k < 3; k++) {
+    for (int k = 0; k < SENSOR_AXES; k++) {
         mean[k] /= (float)n;
     }
     float sum = 0.0f;
     for (size_t i = 0; i < n; i++) {
-        for (int k = 0; k < 3; k++) {
+        for (int k = 0; k < SENSOR_AXES; k++) {
             float d = a[i][k] - mean[k];
             sum += d * d;
         }
@@ -64,8 +66,9 @@ int sensor_init(void)
     return 0;
 }
 
-int get_motion(float *rms)
+int sensor_get_motion(float *rms)
 {
+#ifdef CONFIG_SENSOR_TEST_OVERRIDE
     if (ovr.accel_active) {
         if (ovr.accel_fault) {
             return -EIO;
@@ -73,12 +76,13 @@ int get_motion(float *rms)
         *rms = ovr.a_rms;
         return 0;
     }
+#endif  // CONFIG_SENSOR_TEST_OVERRIDE
     if (!dev_usable(accel_dev)) {
         return -ENODEV;
     }
     k_mutex_lock(&window_lock, K_FOREVER);
     for (size_t i = 0; i < ACCEL_WINDOW_SAMPLES; i++) {
-        struct sensor_value v[3];
+        struct sensor_value v[SENSOR_AXES];
         if (i > 0) {
             k_msleep(ACCEL_SAMPLE_PERIOD_MS);
         }
@@ -87,7 +91,7 @@ int get_motion(float *rms)
             k_mutex_unlock(&window_lock);
             return -EIO;
         }
-        for (int k = 0; k < 3; k++) {
+        for (int k = 0; k < SENSOR_AXES; k++) {
             window[i][k] = sensor_value_to_float(&v[k]);
         }
     }
@@ -99,15 +103,16 @@ int get_motion(float *rms)
         stuck = memcmp(window[i], window[0], sizeof(window[0])) == 0;
     }
     if (!stuck) {
-        *rms = a_rms(window, ACCEL_WINDOW_SAMPLES);
+        *rms = sensor_a_rms(window, ACCEL_WINDOW_SAMPLES);
     }
     k_mutex_unlock(&window_lock);
     return stuck ? -EIO : 0;
 }
 
-int get_temp(int16_t *centi_c)
+int sensor_get_temp(int16_t *centi_c)
 {
     *centi_c = INT16_MIN;
+#ifdef CONFIG_SENSOR_TEST_OVERRIDE
     if (ovr.temp_active) {
         if (ovr.temp_fault) {
             return -EIO;
@@ -115,6 +120,7 @@ int get_temp(int16_t *centi_c)
         *centi_c = ovr.temp_centi_c;
         return 0;
     }
+#endif  // CONFIG_SENSOR_TEST_OVERRIDE
     if (!dev_usable(temp_dev)) {
         return -ENODEV;
     }
@@ -134,7 +140,8 @@ int get_temp(int16_t *centi_c)
     return 0;
 }
 
-void set_override(const struct override *o)
+#ifdef CONFIG_SENSOR_TEST_OVERRIDE
+void sensor_set_override(const struct sensor_override *o)
 {
     if (o == NULL) {
         memset(&ovr, 0, sizeof(ovr));
@@ -142,6 +149,7 @@ void set_override(const struct override *o)
         ovr = *o;
     }
 }
+#endif  // CONFIG_SENSOR_TEST_OVERRIDE
 
 #ifdef CONFIG_SHELL
 #include <zephyr/shell/shell.h>
@@ -164,8 +172,8 @@ static int cmd_ctx(const struct shell *sh, size_t argc, char **argv)
     ARG_UNUSED(argv);
     float rms = 0.0f;
     int16_t centi_c;
-    int rm = get_motion(&rms);
-    int rt = get_temp(&centi_c);
+    int rm = sensor_get_motion(&rms);
+    int rt = sensor_get_temp(&centi_c);
 
     shell_print(sh, "motion rc=%d a_rms=%d mm/s^2", rm, rm == 0 ? (int)(rms * 1000.0f) : 0);
     shell_print(sh, "temp rc=%d centi_c=%d", rt, (int)centi_c);
