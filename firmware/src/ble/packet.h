@@ -172,14 +172,15 @@ int packet_parse(const uint8_t *buf, size_t len, struct packet *pkt);
  *
  * Each fragment carries att_payload - PACKET_FRAG_HDR_LEN packet bytes.
  *
- * @param[in] pkt_len      Size of the serialized packet in bytes.
- * @param[in] att_payload  Largest notification size in bytes. This is ATT MTU - 3.
+ * @param[in]  pkt_len      Size of the serialized packet in bytes.
+ * @param[in]  att_payload  Largest notification size in bytes. This is ATT MTU - 3.
+ * @param[out] count        Receives the number of fragments, 1 to 255.
  *
- * @return Number of fragments.
- * @retval 0  @p att_payload cannot hold the header and 1 packet byte, or the packet needs more
- *            than 255 fragments.
+ * @retval 0          on success
+ * @retval -EMSGSIZE  @p pkt_len is 0, @p att_payload cannot hold the header and 1 packet byte, or
+ *                    the packet needs more than 255 fragments. @p count does not change.
  */
-size_t packet_frag_count(size_t pkt_len, size_t att_payload);
+int packet_frag_count(size_t pkt_len, size_t att_payload, size_t *count);
 
 /**
  * @brief Builds one fragment.
@@ -193,11 +194,15 @@ size_t packet_frag_count(size_t pkt_len, size_t att_payload);
  * @param[in]  index        Fragment number. 0 is the first fragment.
  * @param[in]  att_payload  Largest notification size in bytes. This is ATT MTU - 3.
  * @param[out] out          Receives the fragment. Must hold @p att_payload bytes.
+ * @param[out] out_len      Receives the number of bytes written: the header and the packet bytes.
  *
- * @return Number of bytes written: the header and the packet bytes.
- * @retval 0  @p index is not less than packet_frag_count(). @p out does not change.
+ * @retval 0          on success
+ * @retval -EMSGSIZE  packet_frag_count() fails for @p pkt_len and @p att_payload.
+ * @retval -EINVAL    @p index is not less than the number of fragments.
+ *
+ * On an error, @p out and @p out_len do not change.
  */
-size_t packet_frag_build(const uint8_t *pkt, size_t pkt_len, uint16_t session_id, uint16_t sequence,
-                         uint8_t index, size_t att_payload, uint8_t *out);
+int packet_frag_build(const uint8_t *pkt, size_t pkt_len, uint16_t session_id, uint16_t sequence,
+                      uint8_t index, size_t att_payload, uint8_t *out, size_t *out_len);
 
 #endif  // PACKET_H

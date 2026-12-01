@@ -37,11 +37,13 @@ static void mk_pkt(struct packet *pkt)
 static size_t reassemble(const uint8_t *pkt, size_t len, size_t att, uint8_t *out)
 {
     uint8_t f[244];
-    size_t n = packet_frag_count(len, att), total = 0;
+    size_t n, total = 0;
 
+    zassert_ok(packet_frag_count(len, att, &n));
     for (size_t i = 0; i < n; i++) {
-        size_t w = packet_frag_build(pkt, len, 0xBEEF, 0x1234, i, att, f);
+        size_t w;
 
+        zassert_ok(packet_frag_build(pkt, len, 0xBEEF, 0x1234, i, att, f, &w));
         zassert_equal(sys_get_le16(&f[0]), 0xBEEF);
         zassert_equal(sys_get_le16(&f[2]), 0x1234);
         zassert_equal(f[4], i);
@@ -134,29 +136,55 @@ ZTEST(packet, test_fragments)
 {
     struct packet a;
     uint8_t pkt[PACKET_SIZE], out[PACKET_SIZE + 20], f[244];
+    size_t n, w;
 
     mk_pkt(&a);
     packet_serialize(&a, pkt);
 
     // Default ATT MTU: 2 fragments of 14 and 4 packet bytes.
-    zassert_equal(packet_frag_count(PACKET_SIZE, 20), 2);
-    zassert_equal(packet_frag_build(pkt, PACKET_SIZE, 1, 2, 0, 20, f), 20);
-    zassert_equal(packet_frag_build(pkt, PACKET_SIZE, 1, 2, 1, 20, f), 10);
-    zassert_equal(packet_frag_build(pkt, PACKET_SIZE, 1, 2, 2, 20, f), 0);
+    zassert_ok(packet_frag_count(PACKET_SIZE, 20, &n));
+    zassert_equal(n, 2);
+    zassert_ok(packet_frag_build(pkt, PACKET_SIZE, 1, 2, 0, 20, f, &w));
+    zassert_equal(w, 20);
+    zassert_ok(packet_frag_build(pkt, PACKET_SIZE, 1, 2, 1, 20, f, &w));
+    zassert_equal(w, 10);
+    zassert_equal(packet_frag_build(pkt, PACKET_SIZE, 1, 2, 2, 20, f, &w), -EINVAL);
     zassert_equal(reassemble(pkt, PACKET_SIZE, 20, out), PACKET_SIZE);
     zassert_mem_equal(out, pkt, PACKET_SIZE);
 
     // 6 packet bytes per fragment: 3 fragments of 6 bytes each.
-    zassert_equal(packet_frag_count(PACKET_SIZE, 12), 3);
-    zassert_equal(packet_frag_build(pkt, PACKET_SIZE, 1, 2, 0, 12, f), 12);
-    zassert_equal(packet_frag_build(pkt, PACKET_SIZE, 1, 2, 1, 12, f), 12);
-    zassert_equal(packet_frag_build(pkt, PACKET_SIZE, 1, 2, 2, 12, f), 12);
-    zassert_equal(packet_frag_build(pkt, PACKET_SIZE, 1, 2, 3, 12, f), 0);
+    zassert_ok(packet_frag_count(PACKET_SIZE, 12, &n));
+    zassert_equal(n, 3);
+    zassert_ok(packet_frag_build(pkt, PACKET_SIZE, 1, 2, 0, 12, f, &w));
+    zassert_equal(w, 12);
+    zassert_ok(packet_frag_build(pkt, PACKET_SIZE, 1, 2, 1, 12, f, &w));
+    zassert_equal(w, 12);
+    zassert_ok(packet_frag_build(pkt, PACKET_SIZE, 1, 2, 2, 12, f, &w));
+    zassert_equal(w, 12);
+    zassert_equal(packet_frag_build(pkt, PACKET_SIZE, 1, 2, 3, 12, f, &w), -EINVAL);
     zassert_equal(reassemble(pkt, PACKET_SIZE, 12, out), PACKET_SIZE);
     zassert_mem_equal(out, pkt, PACKET_SIZE);
 
-    zassert_equal(packet_frag_count(PACKET_SIZE, PACKET_FRAG_HDR_LEN), 0);
-    zassert_equal(packet_frag_count(PACKET_SIZE, 0), 0);
-    zassert_equal(packet_frag_build(pkt, PACKET_SIZE, 1, 2, 0, PACKET_FRAG_HDR_LEN, f), 0);
-    zassert_equal(packet_frag_count(300, 7), 0);  // 300 fragments > 255
+    zassert_equal(packet_frag_count(PACKET_SIZE, PACKET_FRAG_HDR_LEN, &n), -EMSGSIZE);
+    zassert_equal(packet_frag_count(PACKET_SIZE, 0, &n), -EMSGSIZE);
+    zassert_equal(packet_frag_build(pkt, PACKET_SIZE, 1, 2, 0, PACKET_FRAG_HDR_LEN, f, &w),
+                  -EMSGSIZE);
+    zassert_equal(packet_frag_count(300, 7, &n), -EMSGSIZE);  // 300 fragments > 255
+    zassert_equal(packet_frag_count(0, 20, &n), -EMSGSIZE);   // An empty packet cannot be sent.
+    zassert_equal(n, 3, "count changed on a failed call");
+    zassert_equal(w, 12, "out_len changed on a failed build");
+}
+
+ZTEST(packet, test_frag_count_extreme_sizes)
+{
+    size_t n = 7;
+
+    // A payload this large holds the whole packet: 1 fragment, not a wrapped 0.
+    zassert_ok(packet_frag_count(PACKET_SIZE, SIZE_MAX, &n));
+    zassert_equal(n, 1);
+
+    // A packet this large needs far more than 255 fragments and must not wrap either.
+    n = 7;
+    zassert_equal(packet_frag_count(SIZE_MAX, PACKET_FRAG_HDR_LEN + 1, &n), -EMSGSIZE);
+    zassert_equal(n, 7, "count changed on a failed call");
 }

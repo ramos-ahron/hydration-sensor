@@ -435,19 +435,30 @@ int ble_send(const uint8_t *rec, size_t len, uint16_t session_id, uint16_t seque
     }
     const uint16_t mtu = bt_gatt_get_mtu(conn);
     const size_t payload = MIN((size_t)mtu - 3, sizeof(buf));
-    const size_t n = packet_frag_count(len, payload);
-    if (n == 0) {
-        return -EMSGSIZE;
+    size_t n;
+    int err = packet_frag_count(len, payload, &n);
+
+    if (err) {
+        return err;
     }
 
     for (; *frag < n; (*frag)++) {
+        size_t frag_len;
+
+        // packet_frag_count() accepted len and payload, and *frag < n, so this does not fail.
+        err = packet_frag_build(rec, len, session_id, sequence, (uint8_t)*frag, payload, buf,
+                                &frag_len);
+        if (err) {
+            return err;
+        }
+
         struct bt_gatt_notify_params params = {
             .attr = RECORD_ATTR,
             .data = buf,
-            .len = packet_frag_build(rec, len, session_id, sequence, (uint8_t)*frag, payload, buf),
+            .len = frag_len,
             .func = *frag + 1 == n ? record_sent : NULL,
         };
-        const int err = bt_gatt_notify_cb(conn, &params);
+        err = bt_gatt_notify_cb(conn, &params);
 
         if (err == -ENOMEM) {
             return err;

@@ -73,26 +73,36 @@ int packet_parse(const uint8_t *buf, size_t len, struct packet *pkt)
     return 0;
 }
 
-size_t packet_frag_count(size_t pkt_len, size_t att_payload)
+int packet_frag_count(size_t pkt_len, size_t att_payload, size_t *count)
 {
-    if (att_payload <= PACKET_FRAG_HDR_LEN) {
-        return 0;
+    if (pkt_len == 0 || att_payload <= PACKET_FRAG_HDR_LEN) {
+        return -EMSGSIZE;
     }
 
     const size_t chunk = att_payload - PACKET_FRAG_HDR_LEN;
-    const size_t n = DIV_ROUND_UP(pkt_len, chunk);
+    // Not DIV_ROUND_UP(): its addition wraps to a count of 0 for an att_payload near SIZE_MAX.
+    // pkt_len is at least 1 here, so pkt_len - 1 does not wrap.
+    const size_t n = (pkt_len - 1) / chunk + 1;
 
     // The header stores the count in one byte.
-    return n > UINT8_MAX ? 0 : n;
+    if (n > UINT8_MAX) {
+        return -EMSGSIZE;
+    }
+    *count = n;
+    return 0;
 }
 
-size_t packet_frag_build(const uint8_t *pkt, size_t pkt_len, uint16_t session_id, uint16_t sequence,
-                         uint8_t index, size_t att_payload, uint8_t *out)
+int packet_frag_build(const uint8_t *pkt, size_t pkt_len, uint16_t session_id, uint16_t sequence,
+                      uint8_t index, size_t att_payload, uint8_t *out, size_t *out_len)
 {
-    const size_t count = packet_frag_count(pkt_len, att_payload);
+    size_t count;
+    const int err = packet_frag_count(pkt_len, att_payload, &count);
 
+    if (err) {
+        return err;
+    }
     if (index >= count) {
-        return 0;
+        return -EINVAL;
     }
 
     const size_t chunk = att_payload - PACKET_FRAG_HDR_LEN;
@@ -104,5 +114,6 @@ size_t packet_frag_build(const uint8_t *pkt, size_t pkt_len, uint16_t session_id
     out[4] = index;
     out[5] = (uint8_t)count;
     memcpy(&out[PACKET_FRAG_HDR_LEN], &pkt[off], n);
-    return PACKET_FRAG_HDR_LEN + n;
+    *out_len = PACKET_FRAG_HDR_LEN + n;
+    return 0;
 }
