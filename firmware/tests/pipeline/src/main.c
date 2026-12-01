@@ -49,17 +49,17 @@ static void measure_and_wait(void)
 /**
  * @brief Checks that the last measurement step refused the drive.
  *
- * The step must not call afe_measure(). It must post SENSOR_FAULT with a REJECT_AFE result that
- * holds no temperature and no motion.
+ * The step must not call afe_measure(). It must post SENSOR_FAULT with a PIPELINE_REJECT_AFE result
+ * that holds no temperature and no motion.
  */
 static void assert_drive_refused(void)
 {
-    const struct result *r = pipeline_result();
+    const struct pipeline_result *r = pipeline_result();
 
     zassert_equal(afe_measure_calls, 0, "afe_measure called %d times, want 0", afe_measure_calls);
     zassert_equal(pipeline_event, STATE_EVENT_SENSOR_FAULT, "event %d, want SENSOR_FAULT",
                   pipeline_event);
-    zassert_equal(r->reject, REJECT_AFE, "reject %d, want REJECT_AFE", r->reject);
+    zassert_equal(r->reject, PIPELINE_REJECT_AFE, "reject %d, want PIPELINE_REJECT_AFE", r->reject);
     zassert_equal(r->temp_centi_c, INT16_MIN, "temp %d, want INT16_MIN", r->temp_centi_c);
     zassert_equal(r->a_rms_mm_s2, INT16_MIN, "a_rms %d, want INT16_MIN", r->a_rms_mm_s2);
 }
@@ -287,7 +287,8 @@ ZTEST(pipeline, test_drive_with_watchdog)
 
     zassert_equal(afe_measure_calls, 1, "afe_measure called %d times, want 1", afe_measure_calls);
     zassert_equal(pipeline_event, STATE_EVENT_ACQUIRED_SAMPLES, "event %d", pipeline_event);
-    zassert_equal(pipeline_result()->reject, REJECT_NONE, "reject %d", pipeline_result()->reject);
+    zassert_equal(pipeline_result()->reject, PIPELINE_REJECT_NONE, "reject %d",
+                  pipeline_result()->reject);
     zassert_equal(pipeline_result()->temp_centi_c, FAKE_TEMP_CENTI_C, "temp %d",
                   pipeline_result()->temp_centi_c);
     /* The step released its drive channel, so every channel is free again. */

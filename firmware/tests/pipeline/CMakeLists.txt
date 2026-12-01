@@ -25,5 +25,5 @@ target_sources(
     ../../src/pipeline/pipeline.c
     ../../src/safety/safety.c
     ../../src/safety/battery.c
-    ../../src/hs/bioz.c
+    ../../src/bioz/bioz.c
 )

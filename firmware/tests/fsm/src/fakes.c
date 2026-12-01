@@ -9,7 +9,6 @@
 
 #include "ble/ble_service.h"
 #include "fakes.h"
-#include "hs/types.h"
 #include "pipeline/pipeline.h"
 #include "safety/safety.h"
 #include "sensors/afe.h"
@@ -24,7 +23,7 @@
 
 static struct fake_calls calls;
 static battery_level_e battery = BATTERY_LEVEL_OK;
-static const struct result no_result;
+static const struct pipeline_result no_result;
 
 void fake_reset(void)
 {
@@ -113,7 +112,7 @@ void pipeline_process(void)
     calls.pipeline_process++;
 }
 
-const struct result *pipeline_result(void)
+const struct pipeline_result *pipeline_result(void)
 {
     return &no_result;
 }
