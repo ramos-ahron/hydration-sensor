@@ -32,6 +32,7 @@ static const uint8_t v2_rec[] = { 0x02, 0x0f, 0x00, 0x18, 0x00, 0x00, 0x00, 0x11
 
 static uint16_t sent_seq[MAX_SENDS];
 static size_t sends;
+static int send_err;  // ble_send() returns this value. 0 unless a test sets it.
 static size_t tx_dones;
 static size_t led_requests;
 static size_t timer_starts;
@@ -142,6 +143,7 @@ static void before(void *f)
     state_ble_run();
     k_msgq_purge(&posted);
     sends = 0;
+    send_err = 0;
     tx_dones = 0;
     atomic_clear(&posts_dropped);
 }
@@ -204,10 +206,15 @@ extern uint32_t state_ble_skip_count(void);
 /**
  * @brief Recorder for the BLE stack. It keeps the sequence of each packet and queues nothing.
  *
- * @return 0, as if every fragment were queued.
+ * A failed send is not recorded, so pump() gives a TX_DONE only for a packet that was queued.
+ *
+ * @return send_err. 0 is as if every fragment were queued.
  */
 int ble_send(const uint8_t *rec, size_t len, uint16_t session_id, uint16_t sequence, size_t *frag)
 {
+    if (send_err) {
+        return send_err;
+    }
     if (sends < MAX_SENDS) {
         sent_seq[sends] = sequence;
     }
@@ -435,4 +442,127 @@ ZTEST(uplink, test_reconnect_retries_read_error)
     zassert_equal(sends, GOOD - 1, "%zu Records sent, want %d", sends, GOOD - 1);
     zassert_equal(state_ble_skip_count() - skips, 2);
     zassert_equal(record_unsent(), 1);
+}
+
+ZTEST(uplink, test_sleep_period_holds_until_the_last_record_is_sent)
+{
+    for (int i = 0; i < GOOD; i++) {
+        (void)put_good();
+    }
+    zassert_false(state_ble_sleep_period_end(), "holds sleep in BLE_IDLE");
+    connect();
+    zassert_true(state_ble_sleep_period_end(), "does not hold sleep after the connection");
+    pump(K_NO_WAIT);
+    zassert_equal(sends, GOOD, "%zu Records sent, want %d", sends, GOOD);
+    zassert_false(state_ble_sleep_period_end(), "holds sleep with every Record sent");
+}
+
+ZTEST(uplink, test_sleep_period_holds_for_a_record_before_its_kick)
+{
+    (void)put_good();
+    connect();
+    pump(K_NO_WAIT);
+    zassert_false(state_ble_sleep_period_end(), "holds sleep with every Record sent");
+
+    // A measurement stores a Record. A SLEEP_GUARD can come before the TX_KICK of the Record.
+    (void)put_good();
+    zassert_true(state_ble_sleep_period_end(), "does not hold sleep for a Record before its kick");
+    zassert_true(state_ble_process_event(STATE_EVENT_TX_KICK, false));
+    pump(K_NO_WAIT);
+    zassert_equal(sends, 2, "%zu Records sent, want 2", sends);
+    zassert_false(state_ble_sleep_period_end(), "holds sleep after the new Record was sent");
+}
+
+ZTEST(uplink, test_sleep_period_ignores_unsendable_records)
+{
+    uint16_t bad;
+
+    zassert_ok(record_put(v2_rec, sizeof(v2_rec), false, &bad));
+    record_test_fail_reads(put_good(), UINT32_MAX);
+    connect();
+    pump(K_MSEC(2 * READ_RETRY_MS));
+
+    // The Uplink stepped past both Records, so they stay unsent and do not hold sleep.
+    zassert_equal(sends, 0, "%zu Records sent, want 0", sends);
+    zassert_equal(record_unsent(), 2);
+    zassert_false(state_ble_sleep_period_end(), "holds sleep with only Unsendable Records left");
+}
+
+ZTEST(uplink, test_sleep_period_releases_a_stalled_uplink)
+{
+    for (int i = 0; i < GOOD; i++) {
+        (void)put_good();
+    }
+    connect();
+    (void)kick(K_NO_WAIT);
+    zassert_equal(sends, 1, "%zu Records sent, want 1", sends);
+    zassert_true(state_ble_sleep_period_end(), "does not hold sleep after the connection");
+
+    // No TX_DONE came since the last check, so the Uplink made no progress.
+    zassert_false(state_ble_sleep_period_end(), "holds sleep without progress");
+
+    // The TX_DONE marks the Record sent, which is progress, and the next Record goes out.
+    zassert_true(state_ble_process_event(STATE_EVENT_TX_DONE, false));
+    zassert_equal(sends, 2, "%zu Records sent, want 2", sends);
+    zassert_true(state_ble_sleep_period_end(), "does not hold sleep after a Record was sent");
+
+    // The delivery gave the connection credit back, so a new connection is progress.
+    reconnect();
+    (void)kick(K_NO_WAIT);
+    zassert_true(state_ble_sleep_period_end(), "does not hold sleep after a new connection");
+}
+
+ZTEST(uplink, test_sleep_period_ignores_a_failed_mark)
+{
+    const uint16_t first = put_good();
+
+    connect();
+    (void)kick(K_NO_WAIT);
+    zassert_true(state_ble_sleep_period_end(), "does not hold sleep after the connection");
+
+    // The mark of the Record fails, so the TX_DONE is no progress, and the Record goes out again.
+    record_test_fail_reads(first, 1);
+    zassert_true(state_ble_process_event(STATE_EVENT_TX_DONE, false));
+    zassert_equal(sends, 2, "%zu sends, want 2", sends);
+    zassert_equal(record_unsent(), 1);
+    zassert_false(state_ble_sleep_period_end(), "holds sleep after a failed mark");
+}
+
+ZTEST(uplink, test_sleep_period_gives_one_connection_credit_per_wake)
+{
+    (void)put_good();
+    send_err = -EACCES;
+    connect();
+    (void)kick(K_NO_WAIT);
+    zassert_true(state_ble_sleep_period_end(), "does not hold sleep after the first connection");
+
+    // The link drops and comes back with no delivery, so the new connection is no progress.
+    reconnect();
+    (void)kick(K_NO_WAIT);
+    zassert_false(state_ble_sleep_period_end(), "holds sleep for a link that came back");
+
+    // A new wake gives the credit back.
+    state_ble_run();
+    connect();
+    (void)kick(K_NO_WAIT);
+    zassert_true(state_ble_sleep_period_end(), "does not hold sleep after a new wake");
+}
+
+ZTEST(uplink, test_sleep_period_releases_an_unsubscribed_peer)
+{
+    (void)put_good();
+
+    // ble_send() returns -EACCES while the peer is not subscribed.
+    send_err = -EACCES;
+    connect();
+    (void)kick(K_NO_WAIT);
+    zassert_true(state_ble_sleep_period_end(), "does not hold sleep after the connection");
+    zassert_false(state_ble_sleep_period_end(), "holds sleep for a peer that does not subscribe");
+
+    // The peer subscribes late. The Record still goes out.
+    send_err = 0;
+    zassert_true(state_ble_process_event(STATE_EVENT_BLE_SUBSCRIBED, false));
+    pump(K_NO_WAIT);
+    zassert_equal(sends, 1, "%zu Records sent, want 1", sends);
+    zassert_equal(record_unsent(), 0);
 }

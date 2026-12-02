@@ -180,9 +180,12 @@ void state_machine_init(void)
  *  3. BUTTON_SHORT in SHUTDOWN shows red FAST for 2 s and ends the routing. Only a SHUTDOWN
  *     entered from INIT_FAULT, with a level that is not CRITICAL, lets the press go on to rule 8.
  *  4. ACTIVE: while the BLE region is in PAIRING, BUTTON_SHORT goes to the BLE region only.
- *  5. ACTIVE: SLEEP_GUARD is dropped while the measurement region is not idle or the BLE region
- *     is in PAIRING. It starts the SLEEP_GUARD timer again only when the measurement region is
- *     idle.
+ *  5. ACTIVE: each SLEEP_GUARD ends a sleep period of the Uplink (state_ble_sleep_period_end()).
+ *     SLEEP_GUARD is dropped while the measurement region is not idle, the BLE region is in
+ *     PAIRING, or the Uplink to a CONNECTED peer holds sleep: a good unsent Record may be left,
+ *     and the Uplink made progress in the period that ended. SLEEP_GUARD starts its timer again
+ *     only when the measurement region is idle. Thus a laptop that stays connected does not keep
+ *     the board awake after the Uplink sends the last Record or stops making progress.
  *  6. ACTIVE: a BATTERY_CHANGED that rule 1 did not rewrite only sets the battery LED.
  *  7. ACTIVE: the measurement region gets the event first, then the BLE region. The BLE region
  *     gets measurement_busy as it was before the measurement region ran. The regions keep their

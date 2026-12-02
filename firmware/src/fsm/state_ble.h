@@ -44,4 +44,15 @@ bool state_ble_process_event(state_event_e event, bool measurement_busy);
  */
 bool state_ble_pairing(void);
 
+/**
+ * @brief End the current sleep period, and tell if the Uplink to a connected peer holds sleep.
+ *
+ * The function always calls uplink_sleep_period_end(), which starts a new period, also when BLE
+ * is not CONNECTED. Call the function exactly once for each SLEEP_GUARD in ACTIVE, from the
+ * thread that runs the state machine.
+ *
+ * @return true when BLE is CONNECTED and the Uplink holds sleep, and false otherwise.
+ */
+bool state_ble_sleep_period_end(void);
+
 #endif  // STATE_BLE_H

@@ -119,7 +119,9 @@ The laptop connects, pairs, subscribes, and prints each record that the board se
 
 Notes:
 
-- When the board is not pairing or measuring, it goes to sleep after `SLEEP_GUARD_MS` (10 s) and drops the link.
+- While a laptop is connected, the board stays awake until the Uplink has sent every good unsent Record, or until the Uplink makes no progress (no Record sent or stored) for one `SLEEP_GUARD_MS` period.
+  Then, when the board is not pairing or measuring, it goes to sleep within `SLEEP_GUARD_MS` (10 s) and drops the link, also while the laptop stays connected (see [ADR 0004](../docs/adr/0004-a-link-holds-sleep-while-the-uplink-delivers.md)).
+  After a stored measurement, the first sleep check comes 20 s later.
   Send the next press before that.
 - Do not send `hs press short` while the pairing window is open and nothing is connected.
   It closes the window.

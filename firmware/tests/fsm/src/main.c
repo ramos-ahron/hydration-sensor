@@ -303,7 +303,7 @@ ZTEST(fsm, test_rule4_pairing_button_short_goes_to_ble_only)
     zassert_equal(fake_calls()->pipeline_measure, 1, "no measurement outside PAIRING");
 }
 
-ZTEST(fsm, test_rule5_sleep_guard_waits_for_idle_measurement_and_pairing)
+ZTEST(fsm, test_rule5_sleep_guard_waits_for_idle_measurement_pairing_and_uplink)
 {
     // Measurement not idle: SLEEP_GUARD is dropped and the timer does not start again.
     go_to(STATE_ACTIVE);
@@ -329,6 +329,40 @@ ZTEST(fsm, test_rule5_sleep_guard_waits_for_idle_measurement_and_pairing)
                   state_machine_state());
     zassert_true(sleep_guard_posted_within(SLEEP_GUARD_MS + 500),
                  "the timer did not start again in PAIRING");
+
+    // Measurement idle and CONNECTED with a good unsent Record: the new connection is progress,
+    // so SLEEP_GUARD is dropped and the timer starts again. The fake ble_send() returns
+    // -ENOTCONN, so the Record stays unsent.
+    before(NULL);
+    go_to(STATE_ACTIVE);
+    fake_unsent_set(true);
+    process(STATE_EVENT_CONNECTION_COMPLETE);
+    process(STATE_EVENT_TX_KICK);
+    zassert_equal(fake_calls()->ble_send, 1, "the Uplink did not try to send");
+    fsm_timer_stop(FSM_TIMER_SLEEP_GUARD);
+    k_msgq_purge(&fsm_msgq);
+    process(STATE_EVENT_SLEEP_GUARD);
+    zassert_equal(state_machine_state(), STATE_ACTIVE,
+                  "SLEEP_GUARD while CONNECTED with an unsent Record: state %d",
+                  state_machine_state());
+    zassert_true(sleep_guard_posted_within(SLEEP_GUARD_MS + 500),
+                 "the timer did not start again while a Record is unsent");
+
+    // Nothing was sent since the last SLEEP_GUARD, so the stalled Uplink stops holding sleep.
+    process(STATE_EVENT_SLEEP_GUARD);
+    zassert_equal(state_machine_state(), STATE_SLEEP_PREP,
+                  "SLEEP_GUARD while CONNECTED with a stalled Uplink: state %d",
+                  state_machine_state());
+
+    // CONNECTED, and the search finds no unsent Record: SLEEP_GUARD leaves ACTIVE at once.
+    before(NULL);
+    go_to(STATE_ACTIVE);
+    process(STATE_EVENT_CONNECTION_COMPLETE);
+    process(STATE_EVENT_TX_KICK);
+    process(STATE_EVENT_SLEEP_GUARD);
+    zassert_equal(state_machine_state(), STATE_SLEEP_PREP,
+                  "SLEEP_GUARD while CONNECTED with no unsent Record: state %d",
+                  state_machine_state());
 }
 
 ZTEST(fsm, test_rule6_active_battery_changed_sets_the_battery_led_only)

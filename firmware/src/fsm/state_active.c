@@ -40,11 +40,16 @@ bool state_active_process_event(state_event_e event)
         return state_ble_process_event(event, state_measurement_busy());
     }
 
-    if (event == STATE_EVENT_SLEEP_GUARD && (!state_measurement_idle() || state_ble_pairing())) {
-        if (state_measurement_idle()) {
-            fsm_timer_start(FSM_TIMER_SLEEP_GUARD, STATE_EVENT_SLEEP_GUARD, SLEEP_GUARD_MS);
+    if (event == STATE_EVENT_SLEEP_GUARD) {
+        // Each SLEEP_GUARD ends a sleep period of the Uplink, so the call comes first and always.
+        const bool uplink_holds = state_ble_sleep_period_end();
+
+        if (!state_measurement_idle() || state_ble_pairing() || uplink_holds) {
+            if (state_measurement_idle()) {
+                fsm_timer_start(FSM_TIMER_SLEEP_GUARD, STATE_EVENT_SLEEP_GUARD, SLEEP_GUARD_MS);
+            }
+            return true;
         }
-        return true;
     }
 
     if (event == STATE_EVENT_BATTERY_CHANGED) {
