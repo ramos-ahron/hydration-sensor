@@ -71,7 +71,7 @@ ZTEST(sensor_io, test_overrides)
     float rms = 0.0f;
     int16_t t = 0;
     struct sensor_override o = {
-        .accel_active = true, .a_rms = 1.5f, .temp_active = true, .temp_centi_c = 3150
+        .accel_active = true, .a_rms_m_s2 = 1.5f, .temp_active = true, .temp_centi_c = 3150
     };
 
     sensor_set_override(&o);
@@ -92,10 +92,10 @@ ZTEST(sensor_io, test_overrides)
 ZTEST(sensor_io, test_override_is_copied)
 {
     float rms = 0.0f;
-    struct sensor_override o = { .accel_active = true, .a_rms = 2.0f };
+    struct sensor_override o = { .accel_active = true, .a_rms_m_s2 = 2.0f };
 
     sensor_set_override(&o);
-    o.a_rms = 9.0f; /* a change to the caller's copy has no effect */
+    o.a_rms_m_s2 = 9.0f; /* a change to the caller's copy has no effect */
     zassert_equal(sensor_get_motion(&rms), 0);
     zassert_within(rms, 2.0f, 1e-6f);
 }

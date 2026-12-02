@@ -66,14 +66,14 @@ int sensor_init(void)
     return 0;
 }
 
-int sensor_get_motion(float *rms)
+int sensor_get_motion(float *rms_m_s2)
 {
 #ifdef CONFIG_SENSOR_TEST_OVERRIDE
     if (ovr.accel_active) {
         if (ovr.accel_fault) {
             return -EIO;
         }
-        *rms = ovr.a_rms;
+        *rms_m_s2 = ovr.a_rms_m_s2;
         return 0;
     }
 #endif  // CONFIG_SENSOR_TEST_OVERRIDE
@@ -103,7 +103,7 @@ int sensor_get_motion(float *rms)
         stuck = memcmp(window[i], window[0], sizeof(window[0])) == 0;
     }
     if (!stuck) {
-        *rms = sensor_a_rms(window, ACCEL_WINDOW_SAMPLES);
+        *rms_m_s2 = sensor_a_rms(window, ACCEL_WINDOW_SAMPLES);
     }
     k_mutex_unlock(&window_lock);
     return stuck ? -EIO : 0;
@@ -170,12 +170,12 @@ static int cmd_ctx(const struct shell *sh, size_t argc, char **argv)
 {
     ARG_UNUSED(argc);
     ARG_UNUSED(argv);
-    float rms = 0.0f;
+    float rms_m_s2 = 0.0f;
     int16_t centi_c;
-    int rm = sensor_get_motion(&rms);
+    int rm = sensor_get_motion(&rms_m_s2);
     int rt = sensor_get_temp(&centi_c);
 
-    shell_print(sh, "motion rc=%d a_rms=%d mm/s^2", rm, rm == 0 ? (int)(rms * 1000.0f) : 0);
+    shell_print(sh, "motion rc=%d a_rms=%d mm/s^2", rm, rm == 0 ? (int)(rms_m_s2 * 1000.0f) : 0);
     shell_print(sh, "temp rc=%d centi_c=%d", rt, (int)centi_c);
     return 0;
 }

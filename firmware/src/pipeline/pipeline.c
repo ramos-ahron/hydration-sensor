@@ -97,12 +97,13 @@ static void measure_handler(struct k_work *work)
 
     // sensor_get_temp() sets INT16_MIN on failure. sensor_get_motion() blocks for the motion
     // window.
-    float rms;
+    float rms_m_s2;
     const int mv = battery_mv();
 
     (void)sensor_get_temp(&result.temp_centi_c);
-    result.a_rms_mm_s2 =
-        sensor_get_motion(&rms) == 0 ? (int16_t)MIN(rms * 1000.0f + 0.5f, INT16_MAX) : INT16_MIN;
+    result.a_rms_mm_s2 = sensor_get_motion(&rms_m_s2) == 0
+                             ? (int16_t)MIN(rms_m_s2 * 1000.0f + 0.5f, INT16_MAX)
+                             : INT16_MIN;
     result.battery_mv = mv < 0 ? INT16_MIN : (int16_t)MIN(mv, INT16_MAX);
     fsm_post(STATE_EVENT_ACQUIRED_SAMPLES);
 }

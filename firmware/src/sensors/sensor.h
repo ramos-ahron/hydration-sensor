@@ -46,7 +46,7 @@ int sensor_init(void);
  * @retval -EIO     A read failed, all samples are identical (stuck sensor), or the test
  *                  override sets a fault.
  */
-int sensor_get_motion(float *rms);
+int sensor_get_motion(float *rms_m_s2);
 
 /**
  * @brief Reads the fixture temperature from the temperature sensor.
@@ -74,7 +74,7 @@ int sensor_get_temp(int16_t *centi_c);
 struct sensor_override {
     bool accel_active;    /**< If true, sensor_get_motion() uses the two fields below. */
     bool accel_fault;     /**< If true, sensor_get_motion() returns -EIO. */
-    float a_rms;          /**< Value that sensor_get_motion() returns, in m/s^2. */
+    float a_rms_m_s2;     /**< Value that sensor_get_motion() returns, in m/s^2. */
     bool temp_active;     /**< If true, sensor_get_temp() uses the two fields below. */
     bool temp_fault;      /**< If true, sensor_get_temp() returns -EIO. */
     int16_t temp_centi_c; /**< Value that sensor_get_temp() returns, in 0.01 C. */

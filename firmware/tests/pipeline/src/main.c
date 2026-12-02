@@ -194,9 +194,9 @@ int sensor_get_temp(int16_t *centi_c)
  *
  * @return 0.
  */
-int sensor_get_motion(float *rms)
+int sensor_get_motion(float *rms_m_s2)
 {
-    *rms = FAKE_A_RMS;
+    *rms_m_s2 = FAKE_A_RMS;
     return 0;
 }
 

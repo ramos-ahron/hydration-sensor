@@ -742,7 +742,9 @@ def main():
         SystemExit: The --hex input is not a valid record (exit code 1), an argument is not
             valid (exit code 2), or the selected mode stopped with an error.
     """
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description="Connect to the hydration sensor over BLE and decode its records (packet v3)."
+    )
     parser.add_argument("--name", default=DEVICE_NAME)
     parser.add_argument("--count", type=int, default=0, help="stop after N records (0 = forever)")
     parser.add_argument("--hex", help="decode one serialized record given as hex")

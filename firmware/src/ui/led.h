@@ -10,11 +10,11 @@ typedef enum {
     LED_OFF = 0,
     LED_RED = 1,
     LED_GREEN = 2,
-    LED_YELLOW = 3, /**< Red + green. */
+    LED_YELLOW = LED_RED | LED_GREEN, /**< Red + green. */
     LED_BLUE = 4,
-    LED_MAGENTA = 5, /**< Red + blue. */
-    LED_CYAN = 6,    /**< Green + blue. */
-    LED_WHITE = 7,   /**< Red + green + blue. */
+    LED_MAGENTA = LED_RED | LED_BLUE,           /**< Red + blue. */
+    LED_CYAN = LED_GREEN | LED_BLUE,            /**< Green + blue. */
+    LED_WHITE = LED_RED | LED_GREEN | LED_BLUE, /**< Red + green + blue. */
 } led_color_e;
 
 /**
