@@ -44,11 +44,11 @@ List files with `git ls-files`, not a plain grep, because ignored build folders 
    - Other files: read the diff.
 8. Run `python firmware/tools/comment_ratchet.py --update` to lower the baseline, and then `python firmware/tools/comment_ratchet.py` to check it.
    `--update` refuses a count that is higher than the baseline. Never edit the baseline by hand to raise it.
-9. Run the checks that `.coding-standards.md` section 12 lists: the app build with `west build`, the ztest suites with `west twister -T firmware/tests`, and the clang-format check from `.github/workflows/format.yml`.
+9. Run the checks that `.claude/rules/testing.md` lists: the app build with `west build`, the ztest suites with `west twister -T firmware/tests`, and the clang-format check from `.github/workflows/format.yml`.
    A change that removes only comments does not change the image, so the FLASH and RAM sizes must match the build of the base branch.
-10. Commit the ADRs, the code changes and the deletion as separate commits.
+10. Commit the rule changes, the code changes and the deletion as separate commits.
     The deletion commit says, for each kind of comment, why it existed (the Chesterton note).
 
 ## Report
 
-Give the count per category, the ADRs created or changed, the issues filed and closed, the comments kept as open and why, and what was not verified.
+Give the count per category, the rule files changed, the issues filed and closed, the comments kept as open and why, and what was not verified.
