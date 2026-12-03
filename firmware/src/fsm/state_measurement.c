@@ -38,13 +38,6 @@ static const struct measurement_transition measurement_transitions[] = {
 
 static measurement_state_e measurement_state;
 
-/**
- * @brief Stores the result as an unsent packet. The BLE region sends it later.
- *
- * A rejected result is stored too. Its packet holds the reject reason.
- *
- * @return 0 on success, or the error from record_put().
- */
 static int store_result(void)
 {
     struct packet pkt;
@@ -62,28 +55,6 @@ static int store_result(void)
     return record_put(buf, len, false, NULL);
 }
 
-/**
- * @brief Enter a measurement substate.
- *
- * The function first stores @p to as the current state. Then it asserts that the transition is
- * legal. Then it sets the LED requests and prepares for the new state:
- * - M_IDLE: Clears the measurement, fault and storage requests. A result request stays until its
- *   RESULT_DISPLAY_MS ends.
- * - MEASURING: Clears the result request. Magenta SLOW. The function calls pipeline_measure().
- * - PROCESSING: Magenta FAST. The function calls pipeline_process().
- * - SENSOR_ERROR: Red SLOW. The function stores the device-fault reject and posts TX_KICK. If
- *   the write fails, the function logs an error and the record is lost. The transition table
- *   handles the acknowledgement.
- * - RESULT_READY: The function posts RESULT_TO_STORE for every result, also for a reject. It shows
- *   no result color, because this build has no FTI category (detailed_design.md 4.5.3).
- * - STORE_LOCAL: The LED does not change. The function stores the result as unsent and posts
- *   TX_KICK, so the BLE region sends it when a phone is connected. A failed write posts
- *   WRITE_ERROR.
- * - STORAGE_ERROR: Yellow SLOW.
- *
- * @param[in] from  State that the machine leaves.
- * @param[in] to    State that the machine enters.
- */
 static void measurement_enter(measurement_state_e from, measurement_state_e to)
 {
     ARG_UNUSED(from);
@@ -102,7 +73,6 @@ static void measurement_enter(measurement_state_e from, measurement_state_e to)
             led_clear(LED_PRIO_FAULT);
             led_clear(LED_PRIO_STORAGE);
 
-            // Start the timers of the next transitions.
             if (IS_ENABLED(CONFIG_FSM_MEASURE_MODE_TIMER)) {
                 fsm_timer_start(FSM_TIMER_MEASURE, STATE_EVENT_TIMER_TRIGGER,
                                 CONFIG_MEASURE_INTERVAL_S * MSEC_PER_SEC);
@@ -111,14 +81,9 @@ static void measurement_enter(measurement_state_e from, measurement_state_e to)
                                 CONFIG_MEASURE_INTERVAL_S * MSEC_PER_SEC);
             }
 
-            // SLEEP stops FSM_TIMER_MEASURE and only a button press wakes it. Thus only a
-            // MANUAL build can sleep. A TIMER or CONTINUOUS build stays awake for its next
-            // measurement.
             if (IS_ENABLED(CONFIG_FSM_MEASURE_MODE_MANUAL)) {
                 uint32_t guard_ms = SLEEP_GUARD_MS;
 
-                // After a stored measurement, count from the end of the result display time
-                // (detailed_design.md 4.5.1).
                 if (from == MEASUREMENT_STATE_STORE_LOCAL) {
                     guard_ms += RESULT_DISPLAY_MS;
                 }

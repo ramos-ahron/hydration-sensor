@@ -8,13 +8,6 @@
 
 static int batt_events;
 
-/**
- * @brief Sets the battery override and checks the level and the number of events it posted.
- *
- * @param[in] mv           Battery voltage in mV.
- * @param[in] want         Level that battery_level() must return.
- * @param[in] want_events  Number of BATTERY_CHANGED events that the override must post.
- */
 static void step(int mv, battery_level_e want, int want_events)
 {
     const int before = batt_events;
@@ -25,37 +18,21 @@ static void step(int mv, battery_level_e want, int want_events)
     zassert_equal(battery_mv(), mv);
 }
 
-/**
- * @brief Starts the safety module one time before the suite.
- *
- * @return NULL. The suite has no fixture.
- */
 static void *setup(void)
 {
     zassert_equal(safety_init(), 0);
     return NULL;
 }
 
-/**
- * @brief Sets the battery to OK and the VBUS to absent before each test.
- *
- * @param[in] f  Test fixture. The function does not use this value.
- */
 static void before(void *f)
 {
     ARG_UNUSED(f);
-    /* Go back to OK from any level. Set VBUS to absent, because the bench has no hardware VBUS. */
     safety_set_batt_override(BATT_LOW_MV + BATT_MARGIN_MV);
     safety_set_vbus_override(0);
 }
 
 ZTEST_SUITE(safety, NULL, setup, before, NULL, NULL);
 
-/**
- * @brief Stand-in for the state machine. It counts battery events only.
- *
- * @param[in] event  Event that the safety module posts.
- */
 void fsm_post(state_event_e event)
 {
     if (event == STATE_EVENT_BATTERY_CHANGED) {
@@ -99,7 +76,6 @@ ZTEST(safety, test_auto_restores_unknown)
     const int before = batt_events;
 
     safety_set_batt_override(-1);
-    /* The test boards have no battery ADC channel. An unknown reading keeps the level. */
     zassert_true(battery_mv() < 0);
     zassert_equal(battery_level(), BATTERY_LEVEL_LOW);
     zassert_equal(batt_events, before);
@@ -120,7 +96,6 @@ ZTEST(safety, test_drive_watchdog_smoke)
 {
     safety_drive_feed();
     safety_drive_end();
-    /* Loop two times the channel count. If a call leaks a channel, the loop uses all channels. */
     for (int i = 0; i < 2 * CONFIG_TASK_WDT_CHANNELS; i++) {
         int err = safety_drive_begin();
 

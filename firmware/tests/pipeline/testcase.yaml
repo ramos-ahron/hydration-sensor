@@ -6,7 +6,6 @@ tests:
     integration_platforms:
       - native_sim/native/64
     tags: hs
-  # The fake task watchdog in src/main.c replaces the real one, and its init fails.
   hs.pipeline.wdt_init_fault:
     extra_configs:
       - CONFIG_TASK_WDT=n

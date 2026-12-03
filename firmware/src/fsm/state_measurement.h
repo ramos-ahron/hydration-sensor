@@ -5,9 +5,6 @@
 
 #include <stdbool.h>
 
-/**
- * @brief Substates of the measurement state machine.
- */
 typedef enum {
     MEASUREMENT_STATE_M_IDLE,
     MEASUREMENT_STATE_MEASURING,
@@ -18,32 +15,12 @@ typedef enum {
     MEASUREMENT_STATE_STORAGE_ERROR,
 } measurement_state_e;
 
-/**
- * @brief Enter the initial substate of the measurement state machine.
- */
 void state_measurement_run(void);
 
-/**
- * @brief Process an event in the measurement state machine.
- *
- * @param[in] event  Event to process.
- *
- * @return true when the event caused a transition, and false when it did not.
- */
 bool state_measurement_process_event(state_event_e event);
 
-/**
- * @brief Check if a measurement is in progress.
- *
- * @return true when the measurement state machine is busy, and false when it is not.
- */
 bool state_measurement_busy(void);
 
-/**
- * @brief Check if the measurement state machine is in M_IDLE.
- *
- * @return true when the measurement state machine is idle, and false when it is not.
- */
 bool state_measurement_idle(void);
 
-#endif  // STATE_MEASUREMENT_H
+#endif

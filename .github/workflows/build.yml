@@ -72,9 +72,6 @@ jobs:
         working-directory: ncs
         run: west build -p always -b "$BOARD" ../app/firmware -d ../build
 
-      # The bench hooks can bypass the battery and VBUS lockouts and fail every record write.
-      # prj_bench.conf turns them on; the default image must not have them. The test hook
-      # sensor_set_override (tests/Kconfig.faults) must not be in it either.
       - name: Check the default build has no bench hooks
         working-directory: build
         run: |
@@ -92,18 +89,12 @@ jobs:
             echo "::error::nm -l output has no safety_init in safety.c, so the check cannot see the image"
             exit 1
           fi
-          # cmd_fault ("hs store fault") inlines record_inject_fault and --gc-sections drops the
-          # copy, so that name never reaches the image. cmd_fault itself does. The match is tied
-          # to record.c, so a cmd_fault in another module cannot match.
           hooks='\b(safety_set_batt_override|safety_set_vbus_override|record_inject_fault|sensor_set_override)\b'
           store_fault='^[0-9a-f]+ [tT] cmd_fault(\.[^[:space:]]+)?[[:space:]].*/storage/record\.c:'
           if grep -E "$hooks|$store_fault" <<<"$syms"; then
             echo "::error::a bench or test hook is in the default image"
             exit 1
           fi
-          # Second leg, by string. A rename of a handler or inlining of a setter hides a name from
-          # nm, but not the text of the bench-only shell strings (safety.c batt and vbus usage and
-          # help, record.c fault help). Each string is the exact literal from the source.
           bench_strings=(
             'usage: hs batt [<mv>|auto]'
             'usage: hs vbus [0|1|auto]'
@@ -118,8 +109,6 @@ jobs:
             fi
           done
 
-      # CONFIG_FSM_ENUM_STRINGS=n replaces the enum name functions with a stub (ADR 0003).
-      # No other build uses it, so this build stops that path from breaking unnoticed.
       - name: Build with enum names off
         working-directory: ncs
         run: west build -p always -b "$BOARD" ../app/firmware -d ../build-enum-off -- -DCONFIG_FSM_ENUM_STRINGS=n

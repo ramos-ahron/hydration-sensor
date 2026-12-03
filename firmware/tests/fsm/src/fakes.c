@@ -1,13 +1,3 @@
-/*
- * Recorder fakes for the leaf modules that the state machine calls: led, ble_service, pipeline,
- * record, sensor, afe and the safety functions. Each fake counts its calls and does no work. A
- * fake that can fail returns success, so INIT ends with INIT_OK. battery_level() returns the level
- * that the test sets with fake_battery_level_set(). record_next_unsent() returns -ENOENT, or one
- * fixed good Record after fake_unsent_set(true).
- *
- * Only the ztest thread calls these functions, so they do not lock.
- */
-
 #include "ble/ble_service.h"
 #include "ble/packet.h"
 #include "fakes.h"
