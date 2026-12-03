@@ -18,8 +18,6 @@ target_include_directories(
     ../../src
 )
 
-# The real state machine: state_machine.c and every state_*.c file. src/fakes.c replaces the leaf
-# modules that the states call.
 file(GLOB fsm_sources CONFIGURE_DEPENDS ../../src/fsm/*.c)
 target_sources(
     app

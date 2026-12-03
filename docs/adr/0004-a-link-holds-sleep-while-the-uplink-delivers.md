@@ -1,6 +1,6 @@
 # A link holds sleep while the Uplink delivers
 
-While the BLE region is CONNECTED, ACTIVE drops SLEEP_GUARD and starts the timer again when the **Uplink** holds sleep (rule 5 in `state_machine.c`, `uplink_sleep_period_end()`).
+While the BLE region is CONNECTED, ACTIVE drops SLEEP_GUARD and starts the timer again when the **Uplink** holds sleep (rule 5 in ADR 0008, `uplink_sleep_period_end()`).
 Each SLEEP_GUARD in ACTIVE ends a sleep period.
 The **Uplink** holds sleep when a good unsent **Record** may be left and it made progress in the period that ended.
 Progress is a **Record** marked sent, a new **Record** stored, or a connection that has the credit.

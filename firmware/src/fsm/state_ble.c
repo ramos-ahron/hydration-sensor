@@ -30,15 +30,6 @@ static const struct ble_transition ble_transitions[] = {
 
 static ble_state_e ble_state;
 
-/**
- * @brief Enter a BLE substate.
- *
- * The function asserts that the transition is legal. Then it stores @p to as the current BLE
- * state.
- *
- * @param[in] from  State that the BLE region leaves. Only the assertions use this value.
- * @param[in] to    State that the BLE region enters.
- */
 static void ble_enter(ble_state_e from, ble_state_e to)
 {
     ARG_UNUSED(from);
@@ -120,14 +111,6 @@ bool state_ble_sleep_period_end(void)
     return ble_state == BLE_STATE_CONNECTED && holds;
 }
 
-/**
- * @brief Count the Unsendable records that the Uplink skipped since boot. This is a test hook.
- *
- * tests/uplink declares this function. It forwards to uplink_skip_count(), which owns the count.
- * Call the function from the thread that runs the state machine.
- *
- * @return Number of skips since boot.
- */
 uint32_t state_ble_skip_count(void)
 {
     return uplink_skip_count();

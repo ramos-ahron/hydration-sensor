@@ -31,3 +31,8 @@ jobs:
         run: |
           git ls-files '*.c' '*.cpp' '*.h' '*.hpp' \
             | xargs -r clang-format --dry-run --Werror --style=file --fallback-style=none
+
+      - name: Check that the comment count does not go up
+        run: |
+          python3 firmware/tools/comment_ratchet.py --selftest
+          python3 firmware/tools/comment_ratchet.py

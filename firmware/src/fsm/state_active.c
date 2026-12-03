@@ -9,12 +9,6 @@
 #include <zephyr/sys/__assert.h>
 #include <zephyr/sys/util.h>
 
-/**
- * @brief Sets the battery LED request from the battery level.
- *
- * When the level is LOW, the function requests a yellow BEAT pattern with a 5 s period. For any
- * other level, the function clears the request.
- */
 static void battery_led(void)
 {
     if (battery_level() == BATTERY_LEVEL_LOW) {
@@ -41,7 +35,6 @@ bool state_active_process_event(state_event_e event)
     }
 
     if (event == STATE_EVENT_SLEEP_GUARD) {
-        // Each SLEEP_GUARD ends a sleep period of the Uplink, so the call comes first and always.
         const bool uplink_holds = state_ble_sleep_period_end();
 
         if (!state_measurement_idle() || state_ble_pairing() || uplink_holds) {
@@ -57,14 +50,8 @@ bool state_active_process_event(state_event_e event)
         return true;
     }
 
-    /**
-     * Every region gets the event, in this order:
-     *  1. Measurement
-     *  2. BLE
-     */
     const bool measurement_busy = state_measurement_busy();
     bool consumed = false;
-    // TODO: Also check if BLE is busy with pairing.
     consumed |= state_measurement_process_event(event);
     consumed |= state_ble_process_event(event, measurement_busy);
     return consumed;

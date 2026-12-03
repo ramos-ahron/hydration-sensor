@@ -22,35 +22,18 @@ static size_t tx_frag;
 static uint16_t tx_id;
 static struct packet tx_rec;
 
-/*
- * Uplink skip state, in RAM only. The FSM thread owns tx_from, read_fail_id, read_fails and
- * skip_count. read_wait is set by the FSM thread and cleared by tx_retry_fn() on the system work
- * queue, so it is atomic.
- */
-static uint16_t tx_from;       // ID where the next search for an unsent record starts.
-static uint16_t read_fail_id;  // Record whose reads failed last.
-static uint8_t read_fails;     // Failed reads of read_fail_id in a row.
-static uint32_t skip_count;    // Unsendable records skipped since boot. Only a test reads it.
-static atomic_t read_wait;     // A read retry waits for tx_retry.
+static uint16_t tx_from;
+static uint16_t read_fail_id;
+static uint8_t read_fails;
+static uint32_t skip_count;
+static atomic_t read_wait;
 
-/*
- * Sleep period state, in RAM only. The FSM thread owns it. uplink_sleep_period_end() reads it and
- * starts a new period.
- */
-static bool drained;           // The last search found no unsent record.
-static uint16_t drained_next;  // record_next_id() when drained was set.
-static bool progressed;        // Progress in this period, other than a stored record.
-static uint16_t period_next;   // record_next_id() at the start of this period.
-static bool connect_credit;    // The next connection counts as progress.
+static bool drained;
+static uint16_t drained_next;
+static bool progressed;
+static uint16_t period_next;
+static bool connect_credit;
 
-/**
- * @brief Post TX_KICK to the state machine when the tx_retry delay expires.
- *
- * The system work queue calls this function. The function ends the wait of a read retry and posts
- * the event, so the TX_KICK reads again.
- *
- * @param[in] work  Work item. The function does not use this value.
- */
 static void tx_retry_fn(struct k_work *work)
 {
     ARG_UNUSED(work);
@@ -59,14 +42,6 @@ static void tx_retry_fn(struct k_work *work)
 }
 static K_WORK_DELAYABLE_DEFINE(tx_retry, tx_retry_fn);
 
-/**
- * @brief Queue the fragments of the record in flight.
- *
- * The function sends from fragment tx_frag. If ble_send() returns -ENOMEM, the function sets
- * tx_stalled and posts TX_KICK again after TX_RETRY_MS. If ble_send() returns a different error,
- * the function clears in_flight. The next TX_KICK then starts again from the record in
- * flight, which is still unsent.
- */
 static void send_frags(void)
 {
     const int err = ble_send(tx_buf, tx_len, tx_rec.session_id, tx_rec.sequence, &tx_frag);
@@ -75,45 +50,18 @@ static void send_frags(void)
     if (tx_stalled) {
         (void)k_work_reschedule(&tx_retry, K_MSEC(TX_RETRY_MS));
     } else if (err) {
-        in_flight = false;  // No link, not subscribed, or a send error. The next kick tries again.
+        in_flight = false;
     }
 }
 
-/**
- * @brief Step past an Unsendable record.
- *
- * The function logs a warning with the record ID and the cause, adds 1 to skip_count, ends the
- * read attempts and moves tx_from after the record. The record stays unsent in the log.
- *
- * @param[in] id     ID of the Unsendable record.
- * @param[in] cause  "read" or "parse".
- * @param[in] err    Error from record_next_unsent() or packet_parse().
- */
 static void skip_record(uint16_t id, const char *cause, int err)
 {
     LOG_WRN("record %u skipped: %s error %d", id, cause, err);
     skip_count++;
-    // A read error is transient (GLOSSARY.md "Unsendable record"), so after the next connection the
-    // record gets READ_ATTEMPTS new reads.
     read_fails = 0;
     tx_from = (uint16_t)(id + 1);
 }
 
-/**
- * @brief Send the oldest unsent record at or after tx_from (capstone 4.5.1 "Local copy").
- *
- * Only one record is in flight at a time. The function steps past an Unsendable record
- * (see skip_record()) and goes on with the next one:
- * - A record that does not parse is skipped at once. Old packet formats are not converted
- *   (docs/adr/0002).
- * - A read error is tried READ_ATTEMPTS times in total, READ_RETRY_MS apart, through tx_retry.
- *   Then the record is skipped. The attempt count is per record ID. A successful read and a
- *   new ID set it to 0.
- *
- * When no unsent record is left, the function clears in_flight, sets drained and sends nothing.
- * The record in flight stays unsent in the log until the TX_DONE handler marks it sent. Thus if
- * the link goes down, the BLE region sends the record again after the next connection.
- */
 static void send_next_unsent(void)
 {
     int err;
@@ -134,7 +82,6 @@ static void send_next_unsent(void)
             }
             skip_record(tx_id, "read", err);
         } else if (err) {
-            // -ENOENT: no unsent record is left.
             drained = true;
             drained_next = record_next_id();
             return;
@@ -165,15 +112,11 @@ void uplink_reset(void)
     drained = false;
     (void)k_work_cancel_delayable(&tx_retry);
     atomic_clear(&read_wait);
-    // Each connection searches from the oldest record. A read error is transient (GLOSSARY.md
-    // "Unsendable record"), so a record skipped after a read error gets a new chance.
     tx_from = (uint16_t)(record_next_id() - record_count());
 }
 
 void uplink_connected(void)
 {
-    // A link that drops and comes back without a delivery gets no new credit, so it cannot hold
-    // sleep without end.
     if (connect_credit) {
         connect_credit = false;
         progressed = true;
@@ -183,7 +126,6 @@ void uplink_connected(void)
 bool uplink_process_event(state_event_e event)
 {
     if ((event == STATE_EVENT_TX_KICK || event == STATE_EVENT_BLE_SUBSCRIBED) && !in_flight) {
-        // While a read retry waits, only the TX_KICK from tx_retry_fn() reads again.
         if (!atomic_get(&read_wait)) {
             send_next_unsent();
         }
@@ -209,7 +151,6 @@ bool uplink_process_event(state_event_e event)
 bool uplink_sleep_period_end(void)
 {
     const uint16_t next = record_next_id();
-    // A record stored after the last search is unsent, also before its TX_KICK arrives.
     const bool unsent = !drained || next != drained_next;
     const bool moved = progressed || next != period_next;
 

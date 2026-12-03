@@ -14,7 +14,7 @@
 
 #if defined(CONFIG_HAS_NRFX)
 #include <hal/nrf_power.h>
-#endif  // defined(CONFIG_HAS_NRFX)
+#endif
 
 #define BATT_UNKNOWN (-1)
 
@@ -24,7 +24,7 @@ LOG_MODULE_REGISTER(safety, LOG_LEVEL_INF);
 #define HAS_BATT_ADC 1
 static const struct adc_dt_spec batt_adc = ADC_DT_SPEC_GET(DT_PATH(zephyr_user));
 static bool batt_adc_ok;
-#endif  // DT_NODE_HAS_PROP(DT_PATH(zephyr_user), io_channels)
+#endif
 
 static bool inited;
 static bool reset_read;
@@ -33,20 +33,14 @@ static bool wdt_ok;
 static int wdt_id = -1;
 
 static int batt_mv_last = BATT_UNKNOWN;
-/* Only the bench hooks write the overrides. Without CONFIG_BENCH_HOOKS they keep these values. */
 static int batt_override = BATT_UNKNOWN;
-static int vbus_override = -1; /* -1 auto, 0 absent, 1 present */
+static int vbus_override = -1;
 static battery_level_e batt_lvl = BATTERY_LEVEL_OK;
 static K_MUTEX_DEFINE(batt_lock);
 
 static void batt_work_fn(struct k_work *work);
 static K_WORK_DELAYABLE_DEFINE(batt_work, batt_work_fn);
 
-/**
- * @brief Read the reset cause one time and clear it.
- *
- * The function can run before safety_init(). A second call does nothing.
- */
 static void reset_cause_read(void)
 {
     uint32_t cause = 0;
@@ -61,12 +55,6 @@ static void reset_cause_read(void)
     }
 }
 
-/**
- * @brief Read the supply voltage with the ADC.
- *
- * @return Voltage in mV. The value is BATT_UNKNOWN if the build has no ADC channel, the ADC is
- *         not ready, or a read fails.
- */
 static int batt_read_hw(void)
 {
 #ifdef HAS_BATT_ADC
@@ -84,16 +72,9 @@ static int batt_read_hw(void)
     return mv < 0 ? 0 : mv;
 #else
     return BATT_UNKNOWN;
-#endif  // HAS_BATT_ADC
+#endif
 }
 
-/**
- * @brief Read the battery, find the level, and tell the state machine about a change.
- *
- * The function holds @c batt_lock while it reads, classifies and posts.
- *
- * @param[in] periodic  true when the periodic work item calls the function.
- */
 static void batt_evaluate(bool periodic)
 {
     k_mutex_lock(&batt_lock, K_FOREVER);
@@ -112,13 +93,6 @@ static void batt_evaluate(bool periodic)
     }
 }
 
-/**
- * @brief Work handler for @c batt_work. Check the battery, then schedule the next check.
- *
- * The system work queue thread runs this function every BATTERY_PERIOD_MS.
- *
- * @param[in] work  Work item that expired. The function does not use this argument.
- */
 static void batt_work_fn(struct k_work *work)
 {
     ARG_UNUSED(work);
@@ -137,7 +111,7 @@ void safety_set_vbus_override(int v)
 {
     vbus_override = v < 0 ? -1 : (v != 0);
 }
-#endif  // CONFIG_BENCH_HOOKS
+#endif
 
 int safety_init(void)
 {
@@ -155,7 +129,7 @@ int safety_init(void)
     if (hw_wdt != NULL && !device_is_ready(hw_wdt)) {
         hw_wdt = NULL;
     }
-#endif  // defined(CONFIG_TASK_WDT_HW_FALLBACK) && defined(CONFIG_WATCHDOG)
+#endif
 
     err = task_wdt_init(hw_wdt);
     wdt_ok = err == 0;
@@ -163,13 +137,6 @@ int safety_init(void)
         LOG_WRN("task watchdog init failed (err %d); the drive is refused", err);
     }
 
-    /*
-     * Arm the hardware fallback now. task_wdt starts the hardware watchdog only at the first
-     * task_wdt_add(). The nRF WDT continues to run after a soft reset (on the nRF52840 DK, WDT
-     * RUNSTATUS stays 1 after SYSRESETREQ), and nothing can stop it (it has no STOP task). Thus
-     * the firmware must feed it from boot, and not only from the first measurement.
-     * A failure is logged above or in safety_drive_begin(). The init still returns 0 (ADR 0001).
-     */
     (void)safety_drive_begin();
     safety_drive_end();
 
@@ -180,7 +147,7 @@ int safety_init(void)
     }
 #else
     LOG_WRN("no battery ADC channel");
-#endif  // HAS_BATT_ADC
+#endif
 
     batt_evaluate(false);
     (void)k_work_schedule(&batt_work, K_MSEC(BATTERY_PERIOD_MS));
@@ -196,7 +163,7 @@ bool safety_vbus_present(void)
     return nrf_power_usbregstatus_vbusdet_get(NRF_POWER);
 #else
     return false;
-#endif  // defined(NRF_POWER) && NRF_POWER_HAS_USBREG
+#endif
 }
 
 int safety_check(void)
@@ -250,9 +217,6 @@ bool safety_reset_was_watchdog(void)
     return reset_wdt;
 }
 
-// These getters do not lock batt_lock. Each one reads one aligned variable of 4 bytes or less, and
-// the Cortex-M4 reads it in one access. No caller needs the voltage and the level from the same
-// reading. "hs batt" can print the two from different readings.
 int battery_mv(void)
 {
     return batt_mv_last;
@@ -270,21 +234,6 @@ battery_level_e battery_level(void)
 
 #include <zephyr/shell/shell.h>
 
-/**
- * @brief Shell command "hs batt [<mv>|auto]". Show the battery, and optionally set the override.
- *
- * The command prints the voltage, the level and the override. The argument exists only with
- * CONFIG_BENCH_HOOKS. It sets the override to a voltage, or to the ADC with "auto", before the
- * print. Without CONFIG_BENCH_HOOKS the command takes no argument, and the shell rejects one.
- *
- * @param[in] sh    Shell that received the command.
- * @param[in] argc  Number of arguments.
- * @param[in] argv  Arguments. The optional @c argv[1] is a voltage in mV or "auto".
- *
- * @retval 0        The function printed the state.
- * @retval -EINVAL  (CONFIG_BENCH_HOOKS only) @c argv[1] is not "auto" or a number that is zero
- *                  or more. The function prints the usage.
- */
 static int cmd_batt(const struct shell *sh, size_t argc, char **argv)
 {
 #ifdef CONFIG_BENCH_HOOKS
@@ -303,7 +252,7 @@ static int cmd_batt(const struct shell *sh, size_t argc, char **argv)
             safety_set_batt_override((int)mv);
         }
     }
-#endif  // CONFIG_BENCH_HOOKS
+#endif
     if (batt_override >= 0) {
         shell_print(sh, "batt mv=%d level=%s override=%d", battery_mv(),
                     battery_level_to_string(battery_level()), batt_override);
@@ -314,21 +263,6 @@ static int cmd_batt(const struct shell *sh, size_t argc, char **argv)
     return 0;
 }
 
-/**
- * @brief Shell command "hs vbus [0|1|auto]". Show VBUS, and optionally set the override.
- *
- * The command prints the VBUS state, the override and the setting of CONFIG_BENCH_ALLOW_USB.
- * The argument exists only with CONFIG_BENCH_HOOKS. It sets the override before the print.
- * Without CONFIG_BENCH_HOOKS the command takes no argument, and the shell rejects one.
- *
- * @param[in] sh    Shell that received the command.
- * @param[in] argc  Number of arguments.
- * @param[in] argv  Arguments. The optional @c argv[1] is "0", "1" or "auto".
- *
- * @retval 0        The function printed the state.
- * @retval -EINVAL  (CONFIG_BENCH_HOOKS only) @c argv[1] is not "0", "1" or "auto". The function
- *                  prints the usage.
- */
 static int cmd_vbus(const struct shell *sh, size_t argc, char **argv)
 {
 #ifdef CONFIG_BENCH_HOOKS
@@ -342,7 +276,7 @@ static int cmd_vbus(const struct shell *sh, size_t argc, char **argv)
             return -EINVAL;
         }
     }
-#endif  // CONFIG_BENCH_HOOKS
+#endif
     const int bench = IS_ENABLED(CONFIG_BENCH_ALLOW_USB);
 
     if (vbus_override >= 0) {
@@ -361,5 +295,5 @@ SHELL_SUBCMD_ADD((hs), vbus, NULL, "VBUS: hs vbus [0|1|auto]", cmd_vbus, 1, 1);
 #else
 SHELL_SUBCMD_ADD((hs), batt, NULL, "Battery: hs batt", cmd_batt, 1, 0);
 SHELL_SUBCMD_ADD((hs), vbus, NULL, "VBUS: hs vbus", cmd_vbus, 1, 0);
-#endif  // CONFIG_BENCH_HOOKS
-#endif  // CONFIG_SHELL
+#endif
+#endif

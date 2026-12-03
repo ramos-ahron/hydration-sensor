@@ -1,6 +1,3 @@
-# Test-only fault hooks. A test suite's Kconfig sources this file with rsource "../Kconfig.faults".
-# The app's Kconfig tree does not source it, so an app build cannot turn a hook on.
-
 config RECORD_TEST_READ_FAULT
 	bool "Test hook: reads of one record fail"
 	help

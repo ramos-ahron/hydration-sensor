@@ -13,13 +13,6 @@
 
 ZTEST_SUITE(battery, NULL, NULL, NULL, NULL, NULL);
 
-/**
- * @brief Feeds a voltage many times and checks that the level settles and stays.
- *
- * @param[in] prev  Level before the first reading.
- * @param[in] mv    Battery voltage in mV.
- * @param[in] want  Level that batt_classify() must return for every reading.
- */
 static void hold(battery_level_e prev, int mv, battery_level_e want)
 {
     battery_level_e lvl = prev;
@@ -33,12 +26,12 @@ static void hold(battery_level_e prev, int mv, battery_level_e want)
 
 ZTEST(battery, test_transitions)
 {
-    zassert_equal(batt_classify(OK, L - 1), LOW);   /* OK -> LOW */
-    zassert_equal(batt_classify(OK, C - 1), CRIT);  /* OK -> CRITICAL in one reading */
-    zassert_equal(batt_classify(LOW, C - 1), CRIT); /* LOW -> CRITICAL */
-    zassert_equal(batt_classify(LOW, L + H), OK);   /* LOW -> OK needs low + margin */
-    zassert_equal(batt_classify(CRIT, C + H), LOW); /* CRITICAL -> LOW needs critical + margin */
-    zassert_equal(batt_classify(CRIT, L + H), OK);  /* CRITICAL -> OK in one reading */
+    zassert_equal(batt_classify(OK, L - 1), LOW);
+    zassert_equal(batt_classify(OK, C - 1), CRIT);
+    zassert_equal(batt_classify(LOW, C - 1), CRIT);
+    zassert_equal(batt_classify(LOW, L + H), OK);
+    zassert_equal(batt_classify(CRIT, C + H), LOW);
+    zassert_equal(batt_classify(CRIT, L + H), OK);
 }
 
 ZTEST(battery, test_unknown_reading_keeps_level)
@@ -50,8 +43,8 @@ ZTEST(battery, test_unknown_reading_keeps_level)
 
 ZTEST(battery, test_no_chatter_low)
 {
-    hold(OK, L, OK);   /* at LOW threshold: not below it */
-    hold(LOW, L, LOW); /* inside the band: stays LOW */
+    hold(OK, L, OK);
+    hold(LOW, L, LOW);
     hold(LOW, L + H - 1, LOW);
     hold(LOW, L + H, OK);
     hold(OK, L + H - 1, OK);
@@ -61,7 +54,7 @@ ZTEST(battery, test_no_chatter_low)
 
 ZTEST(battery, test_no_chatter_critical)
 {
-    hold(LOW, C, LOW); /* at CRITICAL threshold: not below it */
+    hold(LOW, C, LOW);
     hold(CRIT, C, CRIT);
     hold(CRIT, C + H - 1, CRIT);
     hold(CRIT, C + H, LOW);

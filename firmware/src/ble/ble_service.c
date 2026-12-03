@@ -14,19 +14,11 @@
 #include <zephyr/settings/settings.h>
 #include <zephyr/sys/util.h>
 
-// FRAG_MAX is the largest notification payload that the stack can send: the largest ATT MTU
-// (CONFIG_BT_L2CAP_TX_MTU) minus the 3-byte notification header. RECORD_ATTR is the
-// characteristic declaration of the record. bt_gatt_notify_cb() sends on its value handle.
 #define FRAG_MAX        (CONFIG_BT_L2CAP_TX_MTU - 3)
 #define SVC_UUID_VAL    BT_UUID_128_ENCODE(0x3f6c0001, 0x8a4e, 0x4b5d, 0x9c2a, 0x6e1f0b7d4a21)
 #define RECORD_UUID_VAL BT_UUID_128_ENCODE(0x3f6c0002, 0x8a4e, 0x4b5d, 0x9c2a, 0x6e1f0b7d4a21)
 #define RECORD_ATTR     (&hydration_svc.attrs[1])
 
-/**
- * @brief Advertising mode that the FSM requested.
- *
- * recycled() starts this advertising again when the stack frees a connection object.
- */
 typedef enum {
     ADV_OFF,
     ADV_BONDED,
@@ -37,7 +29,6 @@ LOG_MODULE_REGISTER(ble, LOG_LEVEL_INF);
 
 static ssize_t ccc_write(struct bt_conn *conn, const struct bt_gatt_attr *attr, uint16_t value);
 
-/* A write to the CCC needs an encrypted link. Thus a central must pair before it subscribes. */
 BT_GATT_SERVICE_DEFINE(hydration_svc, BT_GATT_PRIMARY_SERVICE(BT_UUID_DECLARE_128(SVC_UUID_VAL)),
                        BT_GATT_CHARACTERISTIC(BT_UUID_DECLARE_128(RECORD_UUID_VAL),
                                               BT_GATT_CHRC_NOTIFY, BT_GATT_PERM_NONE, NULL, NULL,
@@ -61,12 +52,6 @@ static volatile ble_adv_mode_e adv_mode;
 static volatile bool pairing_open;
 static bool ready;
 
-/**
- * @brief Start the advertising that adv_mode selects.
- *
- * For ADV_BONDED, the filter accept list must already hold the bonded peers. For ADV_OFF, the
- * function does nothing.
- */
 static void adv_start(void)
 {
     int err;
@@ -86,7 +71,6 @@ static void adv_start(void)
             return;
     }
     if (err == -ENOMEM) {
-        // The object of the last link is not back in the pool yet. recycled() tries again.
         LOG_INF("Advertising deferred until the link is released");
     } else if (err && err != -EALREADY) {
         LOG_ERR("Advertising start failed (err %d)", err);
@@ -95,9 +79,6 @@ static void adv_start(void)
     }
 }
 
-/**
- * @brief Stop advertising and close the pairing window.
- */
 static void stop_adv(void)
 {
     adv_mode = ADV_OFF;
@@ -108,24 +89,12 @@ static void stop_adv(void)
     }
 }
 
-/**
- * @brief Add 1 to the bond counter. bt_foreach_bond() calls it for each bond.
- *
- * @param[in]     info       Bond. The function does not use this value.
- * @param[in,out] user_data  Counter, a size_t.
- */
 static void count_bond(const struct bt_bond_info *info, void *user_data)
 {
     ARG_UNUSED(info);
     (*(size_t *)user_data)++;
 }
 
-/**
- * @brief Add a bonded peer to the filter accept list. bt_foreach_bond() calls it for each bond.
- *
- * @param[in] info       Bond to add.
- * @param[in] user_data  The function does not use this value.
- */
 static void accept_bond(const struct bt_bond_info *info, void *user_data)
 {
     ARG_UNUSED(user_data);
@@ -135,11 +104,6 @@ static void accept_bond(const struct bt_bond_info *info, void *user_data)
     }
 }
 
-/**
- * @brief Count the stored bonds.
- *
- * @return Number of bonds on the default identity.
- */
 static size_t bond_count(void)
 {
     size_t n = 0;
@@ -148,18 +112,6 @@ static size_t bond_count(void)
     return n;
 }
 
-/**
- * @brief Post BLE_SUBSCRIBED when the central writes the record CCC with notify on.
- *
- * The stack calls this function for every CCC write, also when the value does not change. It
- * does not call it when it restores the stored CCC of a bonded peer.
- *
- * @param[in] conn   Link that wrote the CCC.
- * @param[in] attr   CCC attribute. The function does not use this value.
- * @param[in] value  Written CCC value.
- *
- * @return sizeof(value), to accept the write.
- */
 static ssize_t ccc_write(struct bt_conn *conn, const struct bt_gatt_attr *attr, uint16_t value)
 {
     ARG_UNUSED(attr);
@@ -173,28 +125,17 @@ static ssize_t ccc_write(struct bt_conn *conn, const struct bt_gatt_attr *attr, 
     return sizeof(value);
 }
 
-/**
- * @brief Accept a new link and post CONNECTION_COMPLETE.
- *
- * When the pairing window is closed and the peer has no bond, the function disconnects the peer
- * and posts nothing.
- *
- * @param[in] conn  New link.
- * @param[in] err   HCI error code. 0 when the connection succeeded.
- */
 static void connected(struct bt_conn *conn, uint8_t err)
 {
     if (err) {
         LOG_WRN("Connection failed (err 0x%02x)", err);
         return;
     }
-    // A central can connect at the instant that the pairing window closes. This check stops it.
     if (!pairing_open && !bt_le_bond_exists(BT_ID_DEFAULT, bt_conn_get_dst(conn))) {
         LOG_WRN("Unbonded peer outside the pairing window, disconnecting");
         (void)bt_conn_disconnect(conn, BT_HCI_ERR_REMOTE_USER_TERM_CONN);
         return;
     }
-    // The stack stopped connectable advertising when the central connected.
     adv_mode = ADV_OFF;
     ccc_notify = false;
     current_conn = bt_conn_ref(conn);
@@ -202,14 +143,6 @@ static void connected(struct bt_conn *conn, uint8_t err)
     fsm_post(STATE_EVENT_CONNECTION_COMPLETE);
 }
 
-/**
- * @brief Release the current link and post LINK_LOST.
- *
- * For a link that connected() refused, the function posts nothing.
- *
- * @param[in] conn    Link that went down.
- * @param[in] reason  HCI reason code.
- */
 static void disconnected(struct bt_conn *conn, uint8_t reason)
 {
     LOG_INF("Disconnected (reason 0x%02x)", reason);
@@ -222,11 +155,6 @@ static void disconnected(struct bt_conn *conn, uint8_t reason)
     fsm_post(STATE_EVENT_LINK_LOST);
 }
 
-/**
- * @brief Start the advertising again when the stack frees a connection object.
- *
- * A connectable advertising start fails with -ENOMEM until the object of the old link is free.
- */
 static void recycled(void)
 {
     if (adv_mode != ADV_OFF && !current_conn) {
@@ -240,15 +168,6 @@ BT_CONN_CB_DEFINE(conn_cb) = {
     .recycled = recycled,
 };
 
-/**
- * @brief Refuse pairing when the pairing window is closed.
- *
- * @param[in] conn  Link that asks to pair. The function does not use this value.
- * @param[in] feat  Pairing features of the peer. The function does not use this value.
- *
- * @retval BT_SECURITY_ERR_SUCCESS           The pairing window is open.
- * @retval BT_SECURITY_ERR_PAIR_NOT_ALLOWED  The pairing window is closed.
- */
 static enum bt_security_err pairing_accept(struct bt_conn *conn,
                                            const struct bt_conn_pairing_feat *const feat)
 {
@@ -261,34 +180,19 @@ static enum bt_security_err pairing_accept(struct bt_conn *conn,
     return BT_SECURITY_ERR_SUCCESS;
 }
 
-/* There are no display or keyboard callbacks. Thus the device is NoInputNoOutput and LE Secure
- * Connections uses Just Works. */
 static const struct bt_conn_auth_cb auth_cb = {
     .pairing_accept = pairing_accept,
 };
 
-/**
- * @brief Log the end of a pairing.
- *
- * @param[in] conn    Link that paired. The function does not use this value.
- * @param[in] bonded  true when the stack stored a new bond.
- */
 static void pairing_complete(struct bt_conn *conn, bool bonded)
 {
     ARG_UNUSED(conn);
     LOG_INF("Pairing complete, %s", bonded ? "new bond stored" : "not bonded");
 }
 
-/**
- * @brief Log a failed pairing.
- *
- * @param[in] conn    Link that failed to pair. The function does not use this value.
- * @param[in] reason  Security error from the stack.
- */
 static void pairing_failed(struct bt_conn *conn, enum bt_security_err reason)
 {
     ARG_UNUSED(conn);
-    // bt_security_err_to_str() returns "" without CONFIG_BT_SECURITY_ERR_TO_STR. Log the code too.
     LOG_WRN("Pairing failed (err %d %s)", reason, bt_security_err_to_str(reason));
 }
 
@@ -297,17 +201,6 @@ static struct bt_conn_auth_info_cb auth_info_cb = {
     .pairing_failed = pairing_failed,
 };
 
-/**
- * @brief Check if a link can receive packets.
- *
- * A stored CCC of a bonded peer does not count. The central must write the CCC on this link
- * (ccc_notify). Packets go out on an encrypted link only.
- *
- * @param[in] conn  Link to check. Can be NULL.
- *
- * @return true when @p conn is the current link, the link is encrypted and its central turned
- *         notifications on, and false when one of these is not true.
- */
 static bool subscribed(struct bt_conn *conn)
 {
     return conn
@@ -316,14 +209,6 @@ static bool subscribed(struct bt_conn *conn)
            && bt_conn_get_security(conn) >= BT_SECURITY_L2;
 }
 
-/**
- * @brief Post TX_DONE when the stack sent the last fragment of a packet.
- *
- * The BT host calls this function. The function only posts the event.
- *
- * @param[in] conn       Link. The function does not use this value.
- * @param[in] user_data  The function does not use this value.
- */
 static void record_sent(struct bt_conn *conn, void *user_data)
 {
     ARG_UNUSED(conn);
@@ -341,7 +226,6 @@ int ble_init(void)
         LOG_ERR("bt_enable failed (err %d)", err);
         return err;
     }
-    // The record store owns the "hs" subtree. Load only the bonds and the CCC state of the stack.
     err = settings_subsys_init();
     err = err ? err : settings_load_subtree("bt");
     if (err) {
@@ -367,7 +251,7 @@ void ble_adv_bonded(void)
     }
     stop_adv();
     if (bond_count() == 0) {
-        return;  // BLE_IDLE without a bond does not advertise.
+        return;
     }
     int err = bt_le_filter_accept_list_clear();
     if (err) {
@@ -418,12 +302,6 @@ bool ble_subscribed(void)
 
 int ble_send(const uint8_t *rec, size_t len, uint16_t session_id, uint16_t sequence, size_t *frag)
 {
-    // This function does not take a reference. If the link drops during the loop,
-    // bt_gatt_notify_cb() returns -ENOTCONN (gatt.c). While adv_mode is ADV_OFF, which connected()
-    // sets, recycled() starts no advertising, so no new link can use this connection object.
-    // Exception: a stale CONNECTION_COMPLETE in fsm_msgq can enter CONNECTED with another adv_mode
-    // (state_ble.c). Then a new peer can take the object and get the remaining fragments. This is
-    // not a use-after-free, because the connection pool is static.
     struct bt_conn *conn = current_conn;
     uint8_t buf[FRAG_MAX];
 
@@ -445,7 +323,6 @@ int ble_send(const uint8_t *rec, size_t len, uint16_t session_id, uint16_t seque
     for (; *frag < n; (*frag)++) {
         size_t frag_len;
 
-        // packet_frag_count() accepted len and payload, and *frag < n, so this does not fail.
         err = packet_frag_build(rec, len, session_id, sequence, (uint8_t)*frag, payload, buf,
                                 &frag_len);
         if (err) {
@@ -475,15 +352,6 @@ int ble_send(const uint8_t *rec, size_t len, uint16_t session_id, uint16_t seque
 #ifdef CONFIG_SHELL
 #include <zephyr/shell/shell.h>
 
-/**
- * @brief Shell command "hs ble stat". Print the link and bond status.
- *
- * @param[in] sh    Shell that received the command.
- * @param[in] argc  Number of arguments. The function does not use this value.
- * @param[in] argv  Arguments. The function does not use these values.
- *
- * @retval 0  The function printed the status.
- */
 static int cmd_stat(const struct shell *sh, size_t argc, char **argv)
 {
     ARG_UNUSED(argc);
@@ -495,17 +363,6 @@ static int cmd_stat(const struct shell *sh, size_t argc, char **argv)
     return 0;
 }
 
-/**
- * @brief Shell command "hs ble unpair". Remove all bonds.
- *
- * When the device advertises to bonded peers, the command also stops the advertising.
- *
- * @param[in] sh    Shell that received the command.
- * @param[in] argc  Number of arguments. The function does not use this value.
- * @param[in] argv  Arguments. The function does not use these values.
- *
- * @retval 0  The function printed the result of bt_unpair().
- */
 static int cmd_unpair(const struct shell *sh, size_t argc, char **argv)
 {
     ARG_UNUSED(argc);
@@ -523,4 +380,4 @@ SHELL_STATIC_SUBCMD_SET_CREATE(sub, SHELL_CMD(stat, NULL, "Link and bond status"
                                SHELL_CMD(unpair, NULL, "Remove all bonds", cmd_unpair),
                                SHELL_SUBCMD_SET_END);
 SHELL_SUBCMD_ADD((hs), ble, &sub, "BLE", NULL, 1, 0);
-#endif  // CONFIG_SHELL
+#endif

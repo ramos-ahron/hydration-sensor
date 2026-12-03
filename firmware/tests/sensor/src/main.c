@@ -7,11 +7,6 @@
 #include <zephyr/ztest.h>
 ZTEST_SUITE(sensor_a_rms, NULL, NULL, NULL, NULL, NULL);
 
-/**
- * @brief Removes the sensor override before each test.
- *
- * @param[in] f  Test fixture. The function does not use this value.
- */
 static void before(void *f)
 {
     ARG_UNUSED(f);
@@ -44,14 +39,13 @@ ZTEST(sensor_a_rms, test_gravity_offset_cancels)
 {
     const float a[4][3] = { { 1, 0, 9.81f }, { -1, 0, 9.81f }, { 1, 0, 9.81f }, { -1, 0, 9.81f } };
 
-    zassert_within(sensor_a_rms(a, 4), 1.0f, 1e-4f); /* the constant z offset cancels */
+    zassert_within(sensor_a_rms(a, 4), 1.0f, 1e-4f);
 }
 
 ZTEST(sensor_a_rms, test_three_axis)
 {
     const float a[2][3] = { { 1, 1, 1 }, { 3, 5, 7 } };
 
-    /* mean (2, 3, 4), deviations +/-(1, 2, 3): sum of squares 28, / 2 = 14 */
     zassert_within(sensor_a_rms(a, 2), sqrtf(14.0f), 1e-5f);
 }
 
@@ -61,7 +55,7 @@ ZTEST(sensor_io, test_no_device)
     int16_t t = 0;
 
     zassert_equal(sensor_get_motion(&rms), -ENODEV);
-    zassert_within(rms, -1.0f, 0.0f); /* unchanged on failure */
+    zassert_within(rms, -1.0f, 0.0f);
     zassert_equal(sensor_get_temp(&t), -ENODEV);
     zassert_equal(t, INT16_MIN);
 }
@@ -71,7 +65,7 @@ ZTEST(sensor_io, test_overrides)
     float rms = 0.0f;
     int16_t t = 0;
     struct sensor_override o = {
-        .accel_active = true, .a_rms = 1.5f, .temp_active = true, .temp_centi_c = 3150
+        .accel_active = true, .a_rms_m_s2 = 1.5f, .temp_active = true, .temp_centi_c = 3150
     };
 
     sensor_set_override(&o);
@@ -84,7 +78,7 @@ ZTEST(sensor_io, test_overrides)
     o.temp_fault = true;
     sensor_set_override(&o);
     zassert_equal(sensor_get_motion(&rms), -EIO);
-    zassert_within(rms, 1.5f, 1e-6f); /* unchanged on failure */
+    zassert_within(rms, 1.5f, 1e-6f);
     zassert_equal(sensor_get_temp(&t), -EIO);
     zassert_equal(t, INT16_MIN);
 }
@@ -92,10 +86,10 @@ ZTEST(sensor_io, test_overrides)
 ZTEST(sensor_io, test_override_is_copied)
 {
     float rms = 0.0f;
-    struct sensor_override o = { .accel_active = true, .a_rms = 2.0f };
+    struct sensor_override o = { .accel_active = true, .a_rms_m_s2 = 2.0f };
 
     sensor_set_override(&o);
-    o.a_rms = 9.0f; /* a change to the caller's copy has no effect */
+    o.a_rms_m_s2 = 9.0f;
     zassert_equal(sensor_get_motion(&rms), 0);
     zassert_within(rms, 2.0f, 1e-6f);
 }

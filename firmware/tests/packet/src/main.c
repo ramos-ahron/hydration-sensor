@@ -9,13 +9,6 @@
 
 ZTEST_SUITE(packet, NULL, NULL, NULL, NULL, NULL);
 
-/**
- * @brief Fills a packet with fixed test values.
- *
- * @param[out] pkt  Receives the packet. The session ID is 0x0506, the timestamp is 0x090A0B0C,
- *                  the sequence is 0x0708, the temperature is -1234, a_rms is INT16_MIN, and the
- *                  battery voltage is 3000.
- */
 static void mk_pkt(struct packet *pkt)
 {
     packet_init(pkt, 0x0506, 0x090A0B0C, 0x0708);
@@ -24,16 +17,6 @@ static void mk_pkt(struct packet *pkt)
     pkt->battery_mv = 3000;
 }
 
-/**
- * @brief Builds every fragment, checks each header, and joins the payloads.
- *
- * @param[in]  pkt  Serialized packet.
- * @param[in]  len  Size of @p pkt in bytes.
- * @param[in]  att  ATT payload size for each fragment, in bytes.
- * @param[out] out  Receives the joined payloads. Must hold @p len bytes.
- *
- * @return Number of payload bytes in @p out.
- */
 static size_t reassemble(const uint8_t *pkt, size_t len, size_t att, uint8_t *out)
 {
     uint8_t f[244];
@@ -61,7 +44,6 @@ static size_t reassemble(const uint8_t *pkt, size_t len, size_t att, uint8_t *ou
 ZTEST(packet, test_size_and_crc_algo)
 {
     zassert_equal(PACKET_SIZE, 18);
-    // Standard check value for CRC-16/CCITT-FALSE.
     zassert_equal(crc16_itu_t(PACKET_CRC_INIT, (const uint8_t *)"123456789", 9), 0x29B1);
 }
 
@@ -141,7 +123,6 @@ ZTEST(packet, test_fragments)
     mk_pkt(&a);
     packet_serialize(&a, pkt);
 
-    // Default ATT MTU: 2 fragments of 14 and 4 packet bytes.
     zassert_ok(packet_frag_count(PACKET_SIZE, 20, &n));
     zassert_equal(n, 2);
     zassert_ok(packet_frag_build(pkt, PACKET_SIZE, 1, 2, 0, 20, f, &w));
@@ -152,7 +133,6 @@ ZTEST(packet, test_fragments)
     zassert_equal(reassemble(pkt, PACKET_SIZE, 20, out), PACKET_SIZE);
     zassert_mem_equal(out, pkt, PACKET_SIZE);
 
-    // 6 packet bytes per fragment: 3 fragments of 6 bytes each.
     zassert_ok(packet_frag_count(PACKET_SIZE, 12, &n));
     zassert_equal(n, 3);
     zassert_ok(packet_frag_build(pkt, PACKET_SIZE, 1, 2, 0, 12, f, &w));
@@ -169,8 +149,8 @@ ZTEST(packet, test_fragments)
     zassert_equal(packet_frag_count(PACKET_SIZE, 0, &n), -EMSGSIZE);
     zassert_equal(packet_frag_build(pkt, PACKET_SIZE, 1, 2, 0, PACKET_FRAG_HDR_LEN, f, &w),
                   -EMSGSIZE);
-    zassert_equal(packet_frag_count(300, 7, &n), -EMSGSIZE);  // 300 fragments > 255
-    zassert_equal(packet_frag_count(0, 20, &n), -EMSGSIZE);   // An empty packet cannot be sent.
+    zassert_equal(packet_frag_count(300, 7, &n), -EMSGSIZE);
+    zassert_equal(packet_frag_count(0, 20, &n), -EMSGSIZE);
     zassert_equal(n, 3, "count changed on a failed call");
     zassert_equal(w, 12, "out_len changed on a failed build");
 }
@@ -179,11 +159,9 @@ ZTEST(packet, test_frag_count_extreme_sizes)
 {
     size_t n = 7;
 
-    // A payload this large holds the whole packet: 1 fragment, not a wrapped 0.
     zassert_ok(packet_frag_count(PACKET_SIZE, SIZE_MAX, &n));
     zassert_equal(n, 1);
 
-    // A packet this large needs far more than 255 fragments and must not wrap either.
     n = 7;
     zassert_equal(packet_frag_count(SIZE_MAX, PACKET_FRAG_HDR_LEN + 1, &n), -EMSGSIZE);
     zassert_equal(n, 7, "count changed on a failed call");

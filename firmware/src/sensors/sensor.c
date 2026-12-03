@@ -18,18 +18,10 @@ static const struct device *const temp_dev = DEVICE_DT_GET_OR_NULL(DT_ALIAS(temp
 
 #ifdef CONFIG_SENSOR_TEST_OVERRIDE
 static struct sensor_override ovr;
-#endif  // CONFIG_SENSOR_TEST_OVERRIDE
+#endif
 static float window[ACCEL_WINDOW_SAMPLES][SENSOR_AXES];
-// The shell ("hs ctx") and the pipeline thread both call sensor_get_motion().
 static K_MUTEX_DEFINE(window_lock);
 
-/**
- * @brief Checks that a device can be used.
- *
- * @param[in] dev  Device to check. Can be NULL.
- *
- * @return true when @p dev is not NULL and is ready, and false when it is not.
- */
 static bool dev_usable(const struct device *dev)
 {
     return dev != NULL && device_is_ready(dev);
@@ -66,17 +58,17 @@ int sensor_init(void)
     return 0;
 }
 
-int sensor_get_motion(float *rms)
+int sensor_get_motion(float *rms_m_s2)
 {
 #ifdef CONFIG_SENSOR_TEST_OVERRIDE
     if (ovr.accel_active) {
         if (ovr.accel_fault) {
             return -EIO;
         }
-        *rms = ovr.a_rms;
+        *rms_m_s2 = ovr.a_rms_m_s2;
         return 0;
     }
-#endif  // CONFIG_SENSOR_TEST_OVERRIDE
+#endif
     if (!dev_usable(accel_dev)) {
         return -ENODEV;
     }
@@ -96,14 +88,12 @@ int sensor_get_motion(float *rms)
         }
     }
 
-    /* A stuck or disconnected sensor returns the same value for every sample. With real MEMS
-     * noise, the three axes do not stay bit-identical for a full window. */
     bool stuck = true;
     for (size_t i = 1; i < ACCEL_WINDOW_SAMPLES && stuck; i++) {
         stuck = memcmp(window[i], window[0], sizeof(window[0])) == 0;
     }
     if (!stuck) {
-        *rms = sensor_a_rms(window, ACCEL_WINDOW_SAMPLES);
+        *rms_m_s2 = sensor_a_rms(window, ACCEL_WINDOW_SAMPLES);
     }
     k_mutex_unlock(&window_lock);
     return stuck ? -EIO : 0;
@@ -120,7 +110,7 @@ int sensor_get_temp(int16_t *centi_c)
         *centi_c = ovr.temp_centi_c;
         return 0;
     }
-#endif  // CONFIG_SENSOR_TEST_OVERRIDE
+#endif
     if (!dev_usable(temp_dev)) {
         return -ENODEV;
     }
@@ -130,8 +120,6 @@ int sensor_get_temp(int16_t *centi_c)
         return -EIO;
     }
 
-    /* v.val1 is the integer part in C. v.val2 is the fraction in millionths of 1 C.
-     * The +/-5000 before the division rounds to the nearest 0.01 C. */
     int32_t cc = v.val1 * 100 + (v.val2 + (v.val2 >= 0 ? 5000 : -5000)) / 10000;
     if (cc <= INT16_MIN || cc > INT16_MAX) {
         return -EIO;
@@ -149,36 +137,24 @@ void sensor_set_override(const struct sensor_override *o)
         ovr = *o;
     }
 }
-#endif  // CONFIG_SENSOR_TEST_OVERRIDE
+#endif
 
 #ifdef CONFIG_SHELL
 #include <zephyr/shell/shell.h>
 
-/**
- * @brief Shell command "hs ctx". Read both context sensors one time and print the results.
- *
- * The command blocks for the motion window if the accelerometer override is not active.
- * It prints a_rms as an integer in mm/s^2, so the output needs no float support in printf.
- *
- * @param[in] sh    Shell that received the command.
- * @param[in] argc  Number of arguments. The function does not use this value.
- * @param[in] argv  Arguments. The function does not use these values.
- *
- * @retval 0  Always.
- */
 static int cmd_ctx(const struct shell *sh, size_t argc, char **argv)
 {
     ARG_UNUSED(argc);
     ARG_UNUSED(argv);
-    float rms = 0.0f;
+    float rms_m_s2 = 0.0f;
     int16_t centi_c;
-    int rm = sensor_get_motion(&rms);
+    int rm = sensor_get_motion(&rms_m_s2);
     int rt = sensor_get_temp(&centi_c);
 
-    shell_print(sh, "motion rc=%d a_rms=%d mm/s^2", rm, rm == 0 ? (int)(rms * 1000.0f) : 0);
+    shell_print(sh, "motion rc=%d a_rms=%d mm/s^2", rm, rm == 0 ? (int)(rms_m_s2 * 1000.0f) : 0);
     shell_print(sh, "temp rc=%d centi_c=%d", rt, (int)centi_c);
     return 0;
 }
 
 SHELL_SUBCMD_ADD((hs), ctx, NULL, "Read context sensors", cmd_ctx, 1, 0);
-#endif  // CONFIG_SHELL
+#endif

@@ -150,4 +150,4 @@ const char *battery_level_to_string(battery_level_e value)
     return "";
 }
 
-#endif  // CONFIG_FSM_ENUM_STRINGS
+#endif

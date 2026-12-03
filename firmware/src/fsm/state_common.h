@@ -1,9 +1,6 @@
 #ifndef STATE_COMMON_H
 #define STATE_COMMON_H
 
-/**
- * @brief Top-level states of the state machine.
- */
 typedef enum {
     STATE_INIT,
     STATE_INIT_FAULT,
@@ -13,15 +10,10 @@ typedef enum {
     STATE_SHUTDOWN,
 } state_top_e;
 
-/**
- * @brief Events that cause state machine transitions.
- */
 typedef enum {
-    // Buttons
     STATE_EVENT_BUTTON_SHORT,
     STATE_EVENT_BUTTON_LONG,
 
-    // Top level
     STATE_EVENT_INIT_OK,
     STATE_EVENT_INIT_FAIL,
     STATE_EVENT_PREP_COMPLETE,
@@ -29,7 +21,6 @@ typedef enum {
     STATE_EVENT_BATTERY_CRITICAL,
     STATE_EVENT_BATTERY_MARGIN_OK,
 
-    // Measurement
     STATE_EVENT_AUTO_TRIGGER,
     STATE_EVENT_TIMER_TRIGGER,
     STATE_EVENT_RETRY,
@@ -40,7 +31,6 @@ typedef enum {
     STATE_EVENT_STORE_DONE,
     STATE_EVENT_WRITE_ERROR,
 
-    // BLE
     STATE_EVENT_CONNECTION_COMPLETE,
     STATE_EVENT_PAIRING_TIMEOUT,
     STATE_EVENT_LINK_LOST,
@@ -49,8 +39,7 @@ typedef enum {
     STATE_EVENT_TX_KICK,
     STATE_EVENT_TX_DONE,
 
-    // Battery
     STATE_EVENT_BATTERY_CHANGED,
 } state_event_e;
 
-#endif  // STATE_COMMON_H
+#endif
