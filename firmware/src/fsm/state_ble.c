@@ -110,8 +110,3 @@ bool state_ble_sleep_period_end(void)
 
     return ble_state == BLE_STATE_CONNECTED && holds;
 }
-
-uint32_t state_ble_skip_count(void)
-{
-    return uplink_skip_count();
-}

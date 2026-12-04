@@ -2,6 +2,7 @@
 #include "ble/packet.h"
 #include "fsm/state_ble.h"
 #include "fsm/state_machine.h"
+#include "fsm/uplink.h"
 #include "storage/record.h"
 #include "ui/led.h"
 
@@ -134,8 +135,6 @@ static void after_all(void *f)
 }
 ZTEST_SUITE(uplink, NULL, NULL, before, after, after_all);
 
-extern uint32_t state_ble_skip_count(void);
-
 int ble_send(const uint8_t *rec, size_t len, uint16_t session_id, uint16_t sequence, size_t *frag)
 {
     if (send_err) {
@@ -206,7 +205,7 @@ ZTEST(uplink, test_delivers_oldest_first)
 
 ZTEST(uplink, test_unsendable_head)
 {
-    const uint32_t skips = state_ble_skip_count();
+    const uint32_t skips = uplink_skip_count();
     uint16_t bad, good[GOOD];
 
     zassert_ok(record_put(v2_rec, sizeof(v2_rec), false, &bad));
@@ -225,13 +224,13 @@ ZTEST(uplink, test_unsendable_head)
         zassert_equal(sent_seq[i], good[i], "send %d: sequence %u, want %u", i, sent_seq[i],
                       good[i]);
     }
-    zassert_equal(state_ble_skip_count() - skips, 1);
+    zassert_equal(uplink_skip_count() - skips, 1);
     zassert_equal(record_unsent(), 1);
 }
 
 ZTEST(uplink, test_read_error_skipped)
 {
-    const uint32_t skips = state_ble_skip_count();
+    const uint32_t skips = uplink_skip_count();
     int64_t at[READ_ATTEMPTS];
     uint16_t good[GOOD];
 
@@ -260,13 +259,13 @@ ZTEST(uplink, test_read_error_skipped)
         zassert_equal(sent_seq[i], good[i + 1], "send %d: sequence %u, want %u", i, sent_seq[i],
                       good[i + 1]);
     }
-    zassert_equal(state_ble_skip_count() - skips, 1);
+    zassert_equal(uplink_skip_count() - skips, 1);
     zassert_equal(record_unsent(), 1);
 }
 
 ZTEST(uplink, test_read_error_retried)
 {
-    const uint32_t skips = state_ble_skip_count();
+    const uint32_t skips = uplink_skip_count();
     uint16_t good[GOOD];
 
     for (int i = 0; i < GOOD; i++) {
@@ -282,13 +281,13 @@ ZTEST(uplink, test_read_error_retried)
         zassert_equal(sent_seq[i], good[i], "send %d: sequence %u, want %u", i, sent_seq[i],
                       good[i]);
     }
-    zassert_equal(state_ble_skip_count() - skips, 0);
+    zassert_equal(uplink_skip_count() - skips, 0);
     zassert_equal(record_unsent(), 0);
 }
 
 ZTEST(uplink, test_reconnect_searches_from_oldest)
 {
-    const uint32_t skips = state_ble_skip_count();
+    const uint32_t skips = uplink_skip_count();
     uint16_t good[GOOD];
 
     for (int i = 0; i < GOOD; i++) {
@@ -299,7 +298,7 @@ ZTEST(uplink, test_reconnect_searches_from_oldest)
     pump(K_MSEC(2 * READ_RETRY_MS));
     zassert_equal(sends, GOOD - 1, "%zu Records sent before the reconnect, want %d", sends,
                   GOOD - 1);
-    zassert_equal(state_ble_skip_count() - skips, 1);
+    zassert_equal(uplink_skip_count() - skips, 1);
 
     reconnect();
     pump(K_MSEC(2 * READ_RETRY_MS));
@@ -312,13 +311,13 @@ ZTEST(uplink, test_reconnect_searches_from_oldest)
     }
     zassert_equal(sent_seq[GOOD - 1], good[0], "last send: sequence %u, want %u",
                   sent_seq[GOOD - 1], good[0]);
-    zassert_equal(state_ble_skip_count() - skips, 1);
+    zassert_equal(uplink_skip_count() - skips, 1);
     zassert_equal(record_unsent(), 0);
 }
 
 ZTEST(uplink, test_reconnect_retries_read_error)
 {
-    const uint32_t skips = state_ble_skip_count();
+    const uint32_t skips = uplink_skip_count();
     uint16_t good[GOOD];
 
     for (int i = 0; i < GOOD; i++) {
@@ -334,14 +333,14 @@ ZTEST(uplink, test_reconnect_retries_read_error)
         zassert_equal(sent_seq[i], good[i], "send %d: sequence %u, want %u", i, sent_seq[i],
                       good[i]);
     }
-    zassert_equal(state_ble_skip_count() - skips, 1);
+    zassert_equal(uplink_skip_count() - skips, 1);
 
     reconnect();
     pump(K_MSEC(2 * READ_RETRY_MS));
 
     zassert_equal(record_test_failed_reads(), 2 * READ_ATTEMPTS);
     zassert_equal(sends, GOOD - 1, "%zu Records sent, want %d", sends, GOOD - 1);
-    zassert_equal(state_ble_skip_count() - skips, 2);
+    zassert_equal(uplink_skip_count() - skips, 2);
     zassert_equal(record_unsent(), 1);
 }
 
