@@ -1,6 +1,12 @@
+---
+name: github-issues
+description: How this repo uses GitHub Issues through the gh CLI - create, read, list, label, link sub-issues, set blocking, comment, close, triage PRs, and the wayfinder map. Use whenever a task reads or writes an issue or PR on ramos-ahron/hydration-sensor, or a skill says to publish to or fetch from the issue tracker.
+---
+
 # Issue tracker: GitHub
 
 Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all operations.
+Ask the user before any write: an issue, a comment, a label, a link, a close, or a PR.
 
 ## Conventions
 

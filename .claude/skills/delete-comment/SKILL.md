@@ -1,11 +1,11 @@
 ---
 name: delete-comment
-description: Review the code comments in this repository, sort each one into Tautology, Excuse, Stale or Decision Record, move every Decision Record into an ADR, file an issue for every Excuse, delete the comments and lower the comment ratchet baseline. Use for /delete-comment, when comment_ratchet.py fails in CI, or when a change adds a comment.
+description: Review the code comments in this repository, sort each one into Tautology, Excuse, Stale or Decision Record, move every Decision Record into the deletion commit message or a rule file, file an issue for every Excuse, delete the comments and lower the comment ratchet baseline. Use for /delete-comment, when comment_ratchet.py fails in CI, or when a change adds a comment.
 ---
 
 # Delete comments
 
-The code in this repository has no comments (`docs/adr/0018-the-code-has-no-comments.md`).
+The code in this repository has no comments (`.claude/rules/comments.md`).
 The only exception is Kconfig `help` text.
 `firmware/tools/comment_ratchet.py` defines what a comment is, and CI fails when a file has more comments than `firmware/tools/comment_baseline.json` allows.
 This skill removes comments without losing a reason that a reader needs.
@@ -26,15 +26,15 @@ List files with `git ls-files`, not a plain grep, because ignored build folders 
    - **Excuse**: it lets hacky or unfinished code through, for example a TODO, a magic value explained only in prose, or a workaround that names a ticket as its reason.
    - **Stale**: it refers to code, values or behaviour that no longer exist. Check each named symbol and number against the code.
    - **Decision Record**: it holds a reason that a reader cannot see in the code, for example a hardware fact, a stack behaviour, a thread rule or an accepted trade-off.
-   When a comment mixes categories, act on each part.
+     When a comment mixes categories, act on each part.
 3. Apply the Chesterton rule to every comment before you delete it.
    Run `git log -S '<distinctive words>' --oneline -- <file>` or `git blame` to find why it was added.
    If you cannot say why it exists, do not delete it. Report it as open.
 4. Act on each category:
    - Tautology and Stale: delete.
    - Excuse: delete, and draft a GitHub issue that names the file, the line on the base branch and the code to fix. Search the open and closed issues first, and reuse an existing issue instead of a duplicate.
-   - Decision Record: add the reason to an ADR in `docs/adr/`. Extend the ADR of the same area when one exists, else write the next number. Follow `docs/agents/domain.md` and the existing ADRs: a title that states the decision, one sentence per line, glossary terms in bold, and a "Revisit this decision if" line. Check each fact against the current code first, and fix or drop a fact that is wrong.
-   - If a fact fits in the code, put it there instead of in an ADR: a unit in a name, an enum value as an expression, a `BUILD_ASSERT`, a test.
+   - Decision Record: check each fact against the current code first, and fix or drop a fact that is wrong. A rule that later changes must follow (a thread rule, a driver contract) goes into the matching file in `.claude/rules/`. Any other reason goes into the body of the deletion commit, under the file it came from, so `git log -S` and `git blame` find it. The repository has no ADRs.
+   - If a fact fits in the code, put it there instead: a unit in a name, an enum value as an expression, a `BUILD_ASSERT`, a test.
 5. Ask the user before you file, close or comment on any GitHub issue. Show the list first.
 6. Delete the comments with `python firmware/tools/comment_ratchet.py --strip <files>`, then run `git ls-files '*.c' '*.h' | xargs clang-format -i --style=file`.
 7. Check that only comments changed:

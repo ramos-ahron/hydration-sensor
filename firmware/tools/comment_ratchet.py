@@ -197,7 +197,7 @@ def check():
     for path, (old, new) in sorted(up.items()):
         print(
             f"::error file={path}::{new} comments, the baseline allows {old}."
-            " Move the reason to docs/adr (ADR 0018)."
+            " Delete it: a reason goes in the commit message, a fact in a name or a test."
         )
     for path, (old, new) in sorted(down.items()):
         print(
