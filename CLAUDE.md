@@ -1,6 +1,94 @@
+# Hydration sensor
+
+A wearable that measures hydration by bio-impedance, keeps each result on the device as a **Record**, and delivers the Records to a bonded laptop over BLE.
+The firmware is in `firmware/`. `analysis/` holds only an empty README so far.
+
+## Tech stack
+
+- nRF Connect SDK v3.2.4 (Zephyr), C11, on the nRF52840 DK (`nrf52840dk/nrf52840`).
+- ztest suites in `firmware/tests/`, run by twister on `native_sim/native/64` in CI and on the DK on Windows.
+- clang-format 23.1.3, pinned in `.github/workflows/format.yml`.
+- Python host tools in `firmware/tools/`, run with `uv`: `ble_decode.py` (BLE central and decoder, uses bleak) and `comment_ratchet.py`.
+- GitHub Actions: `build.yml` (app build, bench-hook check, enum-names-off build, twister) and `format.yml` (clang-format, comment ratchet, hook selftests).
+
+## Commands
+
+```bash
+west build -p always -b nrf52840dk/nrf52840 firmware
+west build -p always -b nrf52840dk/nrf52840 firmware -- -DEXTRA_CONF_FILE=prj_bench.conf
+west twister -T firmware/tests -p native_sim/native/64 --inline-logs
+git ls-files '*.c' '*.cpp' '*.h' '*.hpp' | xargs -r clang-format --dry-run --Werror --style=file --fallback-style=none
+python firmware/tools/comment_ratchet.py
+python firmware/tools/ble_decode.py --selftest
+```
+
+On Windows with a DK, `.claude/skills/dk-bench/verify.ps1` runs the app build, every suite on the DK and the format check in one command (see the `dk-bench` skill).
+Machine paths and personal preferences belong in `CLAUDE.local.md`.
+
+## Architecture
+
+- `main.c` starts the modules and runs the state machine loop on the main thread.
+  Only that thread changes state machine data; other contexts post events with `fsm_post()`.
+- `fsm/` has one file pair per state: INIT, INIT_FAULT, ACTIVE, MEASUREMENT, the BLE region, SLEEP_PREP, SLEEP and SHUTDOWN.
+  `docs/state_machine.puml` is the diagram.
+- `fsm/uplink.c` is the **Uplink**: it sends unsent Records from the **Log** one at a time, at least once, oldest first.
+- `pipeline/` runs a measurement on its own work queue and produces a Record or a **Reject** through `bioz/` and `sensors/`.
+- `storage/record.c` is the **Log**, a ring of Records in flash.
+- `ble/` is the GATT service and the packet format; `PACKET_FIELDS` in `ble/packet.h` is the only layout definition.
+- `safety/` owns the watchdog (fed from boot), the battery level and the VBUS measurement lockout.
+- Bench and test hooks are kept out of the device image by Kconfig, and CI checks the image with `nm`.
+
+The repository has no ADRs.
+The reason for a change is in its commit message (`git log -S`, `git blame`), and rules that later changes must follow are in `.claude/rules/`.
+
+Use the words in the glossary below.
+
+@GLOSSARY.md
+
+## Conventions
+
+The coding standards are the rule files in `.claude/rules/`.
+Each loads when you work on a matching path, and people read the same files.
+
+| File | Topic |
+|---|---|
+| `principles.md` | Correctness, failures as values, ownership and context, small interfaces, evidence |
+| `code-style.md` | Formatting, files and layout, includes, order in a `.c` file, naming, control flow |
+| `api-design.md` | Types, enums, return values, assertions, init, logging |
+| `concurrency-and-memory.md` | Thread rules, ISR context, locks, the watchdog, memory and integers |
+| `ble-wire-format.md` | The packet layout and the decoder |
+| `kconfig-and-devicetree.md` | Preprocessor, Kconfig, devicetree, bench and test hooks |
+| `comments.md` | No comments, and where reasons and facts go instead |
+| `testing.md` | ztest suites, test-first, mutation |
+| `commits-and-review.md` | Commits, the checklist before you submit, review order |
+
+**MUST** is a rule. **SHOULD** is the default; a deviation needs a stated reason in the commit or PR. **MAY** is an allowed option.
+A deviation from a MUST rule needs agreement in review and a reason in the commit message.
+
+When sources disagree, this order wins:
+
+1. Correctness and safety of the device (watchdog, battery, measurement lockout).
+2. The checked-in tool configuration: `.clang-format`, `.gitattributes`, and the CI workflows.
+3. The rule files.
+4. Existing code nearby. Existing code is not a precedent.
+
+If a rule and a tool setting disagree, fix one of them in its own commit.
+Legacy code that breaks a rule MAY stay until you touch it; code you add or change MUST follow the rules.
+Change a rule by PR, and change the tool setting it maps to in the same PR.
+When a pattern shows up in several places and works, add it to a rule file.
+
+Design test: can a new team member tell what this code owns, which context it runs in, how it fails, and what must stay true, without reading other files? If not, fix the names or the interface.
+
+Three rules apply everywhere:
+
+- The code has no comments. A reason goes into the commit message, a fact into a name or a test, open work into an issue. CI and the `after_edit.py` hook count comments.
+- A function that can fail returns `0` or a negative errno. Units go in names (`_ms`, `_mv`).
+- Never report a check as passed unless you ran it. Say what ran on the DK and what did not.
+
 ## AI SDLC
 
 Before any coding task, use the `ai-sdlc` skill: tier the work (Light / Medium / Hard / Critical) and follow its phase and review table. Where installed skills disagree, `ai-sdlc` section 4 decides.
+Where a skill says to write an ADR, put the reason in the commit message or the rule in `.claude/rules/`.
 
 ## Change-safety rules (override any skill that disagrees)
 - Hyrum: before changing anything observable outside this module, list who can observe it. If anyone outside this repo can, stop and treat it as Hard tier.
