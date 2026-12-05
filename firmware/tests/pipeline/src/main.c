@@ -1,3 +1,4 @@
+#include "bioz/bioz.h"
 #include "fsm/state_machine.h"
 #include "pipeline/pipeline.h"
 #include "safety/safety.h"
@@ -16,8 +17,13 @@
 #define FAKE_A_RMS        1.0f
 #define FAKE_A_RMS_MM_S2  1000
 #define FAKE_BATTERY_MV   3700
+#define BIOZ_STEPS        4
 
 static int afe_measure_calls;
+static int afe_measure_err;
+static int afe_stop_calls;
+static int bioz_calls;
+static int bioz_fit_err;
 static int pipeline_events;
 static state_event_e pipeline_event;
 static K_SEM_DEFINE(pipeline_done, 0, 1);
@@ -44,6 +50,11 @@ static void step_and_wait(void (*step)(void), const char *name)
 static void measure_and_wait(void)
 {
     step_and_wait(pipeline_measure, "the measurement step");
+}
+
+static void process_and_wait(void)
+{
+    step_and_wait(pipeline_process, "the processing step");
 }
 
 static void assert_reject_without_values(pipeline_reject_e reject, state_event_e event)
@@ -94,6 +105,10 @@ static void before(void *f)
 {
     ARG_UNUSED(f);
     afe_measure_calls = 0;
+    afe_measure_err = 0;
+    afe_stop_calls = 0;
+    bioz_calls = 0;
+    bioz_fit_err = 0;
     pipeline_events = 0;
     k_sem_reset(&pipeline_done);
 #ifndef CONFIG_TASK_WDT
@@ -121,11 +136,12 @@ ZTEST_SUITE(pipeline, NULL, setup, before, after, NULL);
 int afe_measure(void)
 {
     afe_measure_calls++;
-    return 0;
+    return afe_measure_err;
 }
 
 int afe_stop(void)
 {
+    afe_stop_calls++;
     return 0;
 }
 
@@ -138,6 +154,30 @@ int sensor_get_temp(int16_t *centi_c)
 int sensor_get_motion(float *rms_m_s2)
 {
     *rms_m_s2 = FAKE_A_RMS;
+    return 0;
+}
+
+int bioz_calibrate(void)
+{
+    bioz_calls++;
+    return 0;
+}
+
+int bioz_fit(void)
+{
+    bioz_calls++;
+    return bioz_fit_err;
+}
+
+int bioz_quality(void)
+{
+    bioz_calls++;
+    return 0;
+}
+
+int bioz_score(void)
+{
+    bioz_calls++;
     return 0;
 }
 
@@ -180,6 +220,27 @@ int task_wdt_feed(int channel_id)
 }
 #endif
 
+ZTEST(pipeline, test_measure_while_charging_is_a_charging_reject)
+{
+    safety_set_vbus_override(1);
+    measure_and_wait();
+    assert_reject_without_values(PIPELINE_REJECT_CHARGING, STATE_EVENT_ACQUIRED_SAMPLES);
+}
+
+ZTEST(pipeline, test_process_keeps_an_earlier_reject)
+{
+    safety_set_vbus_override(1);
+    measure_and_wait();
+    process_and_wait();
+
+    zassert_equal(pipeline_event, STATE_EVENT_COMPUTE_DONE, "event %d, want COMPUTE_DONE",
+                  pipeline_event);
+    zassert_equal(pipeline_result()->reject, PIPELINE_REJECT_CHARGING,
+                  "reject %d after processing a charging Reject, want PIPELINE_REJECT_CHARGING",
+                  pipeline_result()->reject);
+    zassert_equal(bioz_calls, 0, "%d bioz steps ran on a Reject, want 0", bioz_calls);
+}
+
 #ifdef CONFIG_TASK_WDT
 ZTEST(pipeline, test_drive_with_watchdog)
 {
@@ -214,6 +275,65 @@ ZTEST(pipeline, test_drive_without_free_channel)
     assert_reject_without_values(PIPELINE_REJECT_AFE, STATE_EVENT_SENSOR_FAULT);
 }
 
+ZTEST(pipeline, test_afe_failure_stops_the_afe_and_rejects)
+{
+    const struct pipeline_result *r = pipeline_result();
+
+    afe_measure_err = -EIO;
+    measure_and_wait();
+
+    zassert_equal(afe_measure_calls, 1, "afe_measure called %d times, want 1", afe_measure_calls);
+    zassert_equal(afe_stop_calls, 1, "afe_stop called %d times after a failed measure, want 1",
+                  afe_stop_calls);
+    zassert_equal(pipeline_event, STATE_EVENT_SENSOR_FAULT, "event %d, want SENSOR_FAULT",
+                  pipeline_event);
+    zassert_equal(r->reject, PIPELINE_REJECT_AFE, "reject %d, want PIPELINE_REJECT_AFE", r->reject);
+    zassert_equal(r->temp_centi_c, INT16_MIN, "temp %d on an AFE Reject, want INT16_MIN",
+                  r->temp_centi_c);
+    zassert_equal(r->a_rms_mm_s2, INT16_MIN, "a_rms %d on an AFE Reject, want INT16_MIN",
+                  r->a_rms_mm_s2);
+    zassert_equal(r->battery_mv, INT16_MIN, "battery %d mV on an AFE Reject, want INT16_MIN",
+                  r->battery_mv);
+    take_all_channels();
+}
+
+ZTEST(pipeline, test_math_success_keeps_no_reject)
+{
+    measure_and_wait();
+    process_and_wait();
+
+    zassert_equal(pipeline_event, STATE_EVENT_COMPUTE_DONE, "event %d, want COMPUTE_DONE",
+                  pipeline_event);
+    zassert_equal(pipeline_result()->reject, PIPELINE_REJECT_NONE, "reject %d, want none",
+                  pipeline_result()->reject);
+    zassert_equal(bioz_calls, BIOZ_STEPS, "%d bioz steps ran, want %d", bioz_calls, BIOZ_STEPS);
+}
+
+ZTEST(pipeline, test_math_failure_is_a_math_reject)
+{
+    bioz_fit_err = -EDOM;
+    measure_and_wait();
+    process_and_wait();
+
+    zassert_equal(pipeline_event, STATE_EVENT_COMPUTE_DONE, "event %d, want COMPUTE_DONE",
+                  pipeline_event);
+    zassert_equal(pipeline_result()->reject, PIPELINE_REJECT_MATH,
+                  "reject %d after bioz_fit returned -EDOM, want PIPELINE_REJECT_MATH",
+                  pipeline_result()->reject);
+    zassert_equal(bioz_calls, 2, "%d bioz steps ran after bioz_fit failed, want 2", bioz_calls);
+}
+
+ZTEST(pipeline, test_math_step_without_support_is_not_a_reject)
+{
+    bioz_fit_err = -ENOTSUP;
+    measure_and_wait();
+    process_and_wait();
+
+    zassert_equal(pipeline_result()->reject, PIPELINE_REJECT_NONE,
+                  "reject %d after bioz_fit returned -ENOTSUP, want none",
+                  pipeline_result()->reject);
+    zassert_equal(bioz_calls, BIOZ_STEPS, "%d bioz steps ran, want %d", bioz_calls, BIOZ_STEPS);
+}
 #else
 ZTEST(pipeline, test_drive_without_watchdog_init)
 {

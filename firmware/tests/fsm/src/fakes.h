@@ -1,10 +1,13 @@
 #ifndef FAKES_H
 #define FAKES_H
 
+#include "ble/packet.h"
+#include "pipeline/pipeline.h"
 #include "safety/safety.h"
 #include "ui/led.h"
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 struct fake_led_request {
@@ -15,9 +18,16 @@ struct fake_led_request {
     uint32_t duration_ms;
 };
 
+struct fake_record_put {
+    uint8_t rec[PACKET_SIZE];
+    size_t len;
+    bool sent;
+};
+
 struct fake_calls {
     int led_request;
     int led_clear;
+    int led_clear_prio[LED_PRIO_COUNT];
     int ble_adv_bonded;
     int ble_adv_pairing;
     int ble_adv_stop;
@@ -27,6 +37,7 @@ struct fake_calls {
     int pipeline_stop;
     int record_put;
     struct fake_led_request led_last;
+    struct fake_record_put record_put_last;
 };
 
 void fake_reset(void);
@@ -36,5 +47,13 @@ const struct fake_calls *fake_calls(void);
 void fake_battery_level_set(battery_level_e level);
 
 void fake_unsent_set(bool value);
+
+void fake_pipeline_result_set(const struct pipeline_result *result);
+
+void fake_record_put_return_set(int err);
+
+void fake_record_init_return_set(int err);
+
+void fake_afe_init_return_set(int err);
 
 #endif

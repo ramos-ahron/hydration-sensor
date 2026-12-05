@@ -307,6 +307,22 @@ ZTEST(record, test_reload)
                   SLOTS / 2);
 }
 
+ZTEST(record, test_clear_keeps_the_next_id)
+{
+    uint16_t next;
+
+    put_n(1, false);
+    put_n(2, false);
+    next = record_next_id();
+    zassert_ok(record_clear(), "clear failed");
+    zassert_equal(record_count(), 0, "count %u after clear, want 0", record_count());
+    zassert_equal(record_unsent(), 0, "unsent %u after clear, want 0", record_unsent());
+    zassert_equal(record_lost(), 0, "lost %u after clear, want 0", record_lost());
+    zassert_equal(record_next_id(), next, "next ID %u after clear, want %u", record_next_id(),
+                  next);
+    zassert_equal(put_n(3, false), next, "the first put after clear did not get ID %u", next);
+}
+
 ZTEST(record, test_missing_slot)
 {
     uint8_t out[RECORD_MAX_LEN];

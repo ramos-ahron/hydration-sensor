@@ -16,13 +16,20 @@
 static struct fake_calls calls;
 static battery_level_e battery = BATTERY_LEVEL_OK;
 static bool unsent;
-static const struct pipeline_result no_result;
+static struct pipeline_result result;
+static int record_put_err;
+static int record_init_err;
+static int afe_init_err;
 
 void fake_reset(void)
 {
     memset(&calls, 0, sizeof(calls));
     battery = BATTERY_LEVEL_OK;
     unsent = false;
+    memset(&result, 0, sizeof(result));
+    record_put_err = 0;
+    record_init_err = 0;
+    afe_init_err = 0;
 }
 
 const struct fake_calls *fake_calls(void)
@@ -40,6 +47,26 @@ void fake_unsent_set(bool value)
     unsent = value;
 }
 
+void fake_pipeline_result_set(const struct pipeline_result *r)
+{
+    result = *r;
+}
+
+void fake_record_put_return_set(int err)
+{
+    record_put_err = err;
+}
+
+void fake_record_init_return_set(int err)
+{
+    record_init_err = err;
+}
+
+void fake_afe_init_return_set(int err)
+{
+    afe_init_err = err;
+}
+
 void led_request(led_prio_e prio, led_color_e color, led_pattern_e pattern, uint32_t period_ms,
                  uint32_t duration_ms)
 {
@@ -55,8 +82,10 @@ void led_request(led_prio_e prio, led_color_e color, led_pattern_e pattern, uint
 
 void led_clear(led_prio_e prio)
 {
-    ARG_UNUSED(prio);
     calls.led_clear++;
+    if ((unsigned int)prio < LED_PRIO_COUNT) {
+        calls.led_clear_prio[prio]++;
+    }
 }
 
 void led_clear_all(void)
@@ -110,7 +139,7 @@ void pipeline_process(void)
 
 const struct pipeline_result *pipeline_result(void)
 {
-    return &no_result;
+    return &result;
 }
 
 void pipeline_stop(void)
@@ -120,17 +149,17 @@ void pipeline_stop(void)
 
 int record_init(void)
 {
-    return 0;
+    return record_init_err;
 }
 
 int record_put(const uint8_t *rec, size_t len, bool sent, uint16_t *id)
 {
-    ARG_UNUSED(rec);
-    ARG_UNUSED(len);
-    ARG_UNUSED(sent);
     ARG_UNUSED(id);
     calls.record_put++;
-    return 0;
+    calls.record_put_last.len = len;
+    calls.record_put_last.sent = sent;
+    memcpy(calls.record_put_last.rec, rec, MIN(len, sizeof(calls.record_put_last.rec)));
+    return record_put_err;
 }
 
 uint16_t record_next_id(void)
@@ -175,7 +204,7 @@ int sensor_init(void)
 
 int afe_init(void)
 {
-    return 0;
+    return afe_init_err;
 }
 
 int afe_stop(void)

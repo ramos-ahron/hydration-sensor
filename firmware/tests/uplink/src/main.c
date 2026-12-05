@@ -82,6 +82,11 @@ static void reconnect(void)
     connect();
 }
 
+static void lose_the_pending_tx_done(void)
+{
+    tx_dones = sends;
+}
+
 static int64_t kick(k_timeout_t wait)
 {
     state_event_e ev;
@@ -338,6 +343,31 @@ ZTEST(uplink, test_reconnect_retries_read_error)
     zassert_equal(sends, GOOD - 1, "%zu Records sent, want %d", sends, GOOD - 1);
     zassert_equal(uplink_skip_count() - skips, 2);
     zassert_equal(record_unsent(), 1);
+}
+
+ZTEST(uplink, test_link_lost_in_flight_sends_the_record_again)
+{
+    uint16_t good[GOOD];
+
+    for (int i = 0; i < GOOD; i++) {
+        good[i] = put_good();
+    }
+    connect();
+    (void)kick(K_NO_WAIT);
+    zassert_equal(sends, 1, "%zu Records sent before the link was lost, want 1", sends);
+    lose_the_pending_tx_done();
+
+    reconnect();
+    pump(K_NO_WAIT);
+
+    zassert_equal(sends, GOOD + 1, "%zu Records sent, want %d", sends, GOOD + 1);
+    zassert_equal(sent_seq[1], good[0], "first send after the reconnect: sequence %u, want %u",
+                  sent_seq[1], good[0]);
+    for (int i = 1; i < GOOD; i++) {
+        zassert_equal(sent_seq[i + 1], good[i], "send %d: sequence %u, want %u", i + 1,
+                      sent_seq[i + 1], good[i]);
+    }
+    zassert_equal(record_unsent(), 0, "%u Records unsent, want 0", record_unsent());
 }
 
 ZTEST(uplink, test_sleep_period_holds_until_the_last_record_is_sent)

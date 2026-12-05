@@ -1,17 +1,22 @@
+#include "ble/packet.h"
 #include "fakes.h"
 #include "fsm/state_common.h"
 #include "fsm/state_machine.h"
+#include "fsm/state_measurement.h"
 #include "hs/thresholds.h"
+#include "pipeline/pipeline.h"
 #include "safety/safety.h"
 #include "ui/led.h"
 
+#include <errno.h>
 #include <stdio.h>
 
 #include <zephyr/kernel.h>
 #include <zephyr/ztest.h>
 
-#define GUARD_WAIT_MS (SLEEP_GUARD_MS + 500)
-#define MAX_POSTED    64
+#define GUARD_WAIT_MS      (SLEEP_GUARD_MS + 500)
+#define INIT_EVENT_WAIT_MS 2000
+#define MAX_POSTED         64
 
 static void process(state_event_e event)
 {
@@ -117,6 +122,36 @@ static void shut_down_from(state_top_e from)
     zassert_equal(state_machine_state(), STATE_SHUTDOWN, "CRITICAL in %d: state %d, want SHUTDOWN",
                   from, state_machine_state());
     assert_stopped_since(&was, where);
+}
+
+static void measure_until_result_ready(void)
+{
+    go_to(STATE_ACTIVE);
+    process(STATE_EVENT_BUTTON_SHORT);
+    process(STATE_EVENT_ACQUIRED_SAMPLES);
+    process(STATE_EVENT_COMPUTE_DONE);
+    zassert_equal(fake_calls()->record_put, 0, "a Record was stored before RESULT_TO_STORE");
+}
+
+static void assert_stored(const struct pipeline_result *want)
+{
+    const struct fake_record_put *put = &fake_calls()->record_put_last;
+    struct packet pkt;
+
+    zassert_equal(fake_calls()->record_put, 1, "record_put called %d times, want 1",
+                  fake_calls()->record_put);
+    zassert_false(put->sent, "the Record was stored as sent");
+
+    const int err = packet_parse(put->rec, put->len, &pkt);
+
+    zassert_ok(err, "the stored %zu bytes do not parse: %d", put->len, err);
+    zassert_equal(pkt.reject, want->reject, "reject %u, want %d", pkt.reject, want->reject);
+    zassert_equal(pkt.temp_centi_c, want->temp_centi_c, "temp %d, want %d", pkt.temp_centi_c,
+                  want->temp_centi_c);
+    zassert_equal(pkt.a_rms_mm_s2, want->a_rms_mm_s2, "a_rms %d, want %d", pkt.a_rms_mm_s2,
+                  want->a_rms_mm_s2);
+    zassert_equal(pkt.battery_mv, want->battery_mv, "battery %d mV, want %d", pkt.battery_mv,
+                  want->battery_mv);
 }
 
 static void assert_led_last(led_prio_e prio, led_color_e color, led_pattern_e pattern)
@@ -371,4 +406,83 @@ ZTEST(fsm, test_init_ok_in_active_is_ignored)
     process(STATE_EVENT_INIT_OK);
     zassert_equal(state_machine_state(), STATE_ACTIVE, "INIT_OK in ACTIVE: state %d",
                   state_machine_state());
+}
+
+ZTEST(fsm, test_stored_result_is_an_unsent_record_and_kicks_the_uplink)
+{
+    const struct pipeline_result r = {
+        .reject = PIPELINE_REJECT_NONE,
+        .temp_centi_c = 2150,
+        .a_rms_mm_s2 = 1200,
+        .battery_mv = 3700,
+    };
+
+    fake_pipeline_result_set(&r);
+    measure_until_result_ready();
+    zassert_true(process_posted(STATE_EVENT_TX_KICK), "no TX_KICK after the Record was stored");
+    assert_stored(&r);
+    zassert_true(state_measurement_idle(), "the measurement did not return to M_IDLE");
+}
+
+ZTEST(fsm, test_sensor_fault_stores_a_reject_and_kicks_the_uplink)
+{
+    const struct pipeline_result r = {
+        .reject = PIPELINE_REJECT_AFE,
+        .temp_centi_c = INT16_MIN,
+        .a_rms_mm_s2 = INT16_MIN,
+        .battery_mv = INT16_MIN,
+    };
+
+    fake_pipeline_result_set(&r);
+    go_to(STATE_ACTIVE);
+    process(STATE_EVENT_BUTTON_SHORT);
+    process(STATE_EVENT_SENSOR_FAULT);
+    assert_led_last(LED_PRIO_FAULT, LED_RED, LED_PAT_SLOW);
+    zassert_true(process_posted(STATE_EVENT_TX_KICK), "no TX_KICK after the Reject was stored");
+    assert_stored(&r);
+}
+
+ZTEST(fsm, test_write_error_shows_the_storage_led_until_a_press)
+{
+    fake_record_put_return_set(-EIO);
+    measure_until_result_ready();
+    zassert_false(process_posted(STATE_EVENT_TX_KICK), "TX_KICK for a Record that was not stored");
+    zassert_equal(fake_calls()->record_put, 1, "record_put called %d times, want 1",
+                  fake_calls()->record_put);
+    assert_led_last(LED_PRIO_STORAGE, LED_YELLOW, LED_PAT_SLOW);
+    zassert_false(state_measurement_idle(), "M_IDLE after a write error");
+
+    const int storage_clears = fake_calls()->led_clear_prio[LED_PRIO_STORAGE];
+
+    process(STATE_EVENT_BUTTON_SHORT);
+    zassert_true(state_measurement_idle(), "the press did not leave STORAGE_ERROR");
+    zassert_equal(fake_calls()->led_clear_prio[LED_PRIO_STORAGE], storage_clears + 1,
+                  "the press did not clear the storage LED");
+    zassert_equal(fake_calls()->pipeline_measure, 1, "the press also started a measurement");
+}
+
+ZTEST(fsm, test_init_posts_init_fail_when_a_module_fails)
+{
+    const struct {
+        int record_init_err;
+        int afe_init_err;
+    } cases[] = { { -EIO, 0 }, { 0, -EIO } };
+
+    for (size_t i = 0; i < ARRAY_SIZE(cases); i++) {
+        fake_reset();
+        fake_record_init_return_set(cases[i].record_init_err);
+        fake_afe_init_return_set(cases[i].afe_init_err);
+        restart_init();
+        zassert_true(event_posted_within(STATE_EVENT_INIT_FAIL, INIT_EVENT_WAIT_MS),
+                     "record_init %d, afe_init %d: no INIT_FAIL within %d ms",
+                     cases[i].record_init_err, cases[i].afe_init_err, INIT_EVENT_WAIT_MS);
+    }
+}
+
+ZTEST(fsm, test_init_treats_an_afe_without_support_as_ok)
+{
+    fake_afe_init_return_set(-ENOTSUP);
+    restart_init();
+    zassert_true(event_posted_within(STATE_EVENT_INIT_OK, INIT_EVENT_WAIT_MS),
+                 "afe_init returned -ENOTSUP: no INIT_OK within %d ms", INIT_EVENT_WAIT_MS);
 }
