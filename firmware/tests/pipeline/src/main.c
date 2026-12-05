@@ -14,6 +14,8 @@
 #define PIPELINE_WAIT_MS  5000
 #define FAKE_TEMP_CENTI_C 2150
 #define FAKE_A_RMS        1.0f
+#define FAKE_A_RMS_MM_S2  1000
+#define FAKE_BATTERY_MV   3700
 
 static int afe_measure_calls;
 static int pipeline_events;
@@ -29,25 +31,31 @@ static size_t held_count;
 static int wdt_add_calls;
 #endif
 
-static void measure_and_wait(void)
+static void step_and_wait(void (*step)(void), const char *name)
 {
-    pipeline_measure();
-    zassert_ok(k_sem_take(&pipeline_done, K_MSEC(PIPELINE_WAIT_MS)),
-               "the measurement step posted no event in %d ms", PIPELINE_WAIT_MS);
-    zassert_equal(pipeline_events, 1, "the measurement step posted %d events, want 1",
-                  pipeline_events);
+    pipeline_events = 0;
+    k_sem_reset(&pipeline_done);
+    step();
+    zassert_ok(k_sem_take(&pipeline_done, K_MSEC(PIPELINE_WAIT_MS)), "%s posted no event in %d ms",
+               name, PIPELINE_WAIT_MS);
+    zassert_equal(pipeline_events, 1, "%s posted %d events, want 1", name, pipeline_events);
 }
 
-static void assert_drive_refused(void)
+static void measure_and_wait(void)
+{
+    step_and_wait(pipeline_measure, "the measurement step");
+}
+
+static void assert_reject_without_values(pipeline_reject_e reject, state_event_e event)
 {
     const struct pipeline_result *r = pipeline_result();
 
     zassert_equal(afe_measure_calls, 0, "afe_measure called %d times, want 0", afe_measure_calls);
-    zassert_equal(pipeline_event, STATE_EVENT_SENSOR_FAULT, "event %d, want SENSOR_FAULT",
-                  pipeline_event);
-    zassert_equal(r->reject, PIPELINE_REJECT_AFE, "reject %d, want PIPELINE_REJECT_AFE", r->reject);
+    zassert_equal(pipeline_event, event, "event %d, want %d", pipeline_event, event);
+    zassert_equal(r->reject, reject, "reject %d, want %d", r->reject, reject);
     zassert_equal(r->temp_centi_c, INT16_MIN, "temp %d, want INT16_MIN", r->temp_centi_c);
     zassert_equal(r->a_rms_mm_s2, INT16_MIN, "a_rms %d, want INT16_MIN", r->a_rms_mm_s2);
+    zassert_equal(r->battery_mv, INT16_MIN, "battery %d mV, want INT16_MIN", r->battery_mv);
 }
 
 #ifdef CONFIG_TASK_WDT
@@ -92,6 +100,7 @@ static void before(void *f)
     wdt_add_calls = 0;
 #endif
     safety_set_vbus_override(0);
+    safety_set_batt_override(FAKE_BATTERY_MV);
 }
 
 static void after(void *f)
@@ -174,6 +183,7 @@ int task_wdt_feed(int channel_id)
 #ifdef CONFIG_TASK_WDT
 ZTEST(pipeline, test_drive_with_watchdog)
 {
+    const struct pipeline_result *r = pipeline_result();
     const int err = safety_drive_begin();
 
     zassert_equal(err, 0, "begin returned %d, want 0", err);
@@ -181,11 +191,15 @@ ZTEST(pipeline, test_drive_with_watchdog)
     measure_and_wait();
 
     zassert_equal(afe_measure_calls, 1, "afe_measure called %d times, want 1", afe_measure_calls);
-    zassert_equal(pipeline_event, STATE_EVENT_ACQUIRED_SAMPLES, "event %d", pipeline_event);
-    zassert_equal(pipeline_result()->reject, PIPELINE_REJECT_NONE, "reject %d",
-                  pipeline_result()->reject);
-    zassert_equal(pipeline_result()->temp_centi_c, FAKE_TEMP_CENTI_C, "temp %d",
-                  pipeline_result()->temp_centi_c);
+    zassert_equal(pipeline_event, STATE_EVENT_ACQUIRED_SAMPLES, "event %d, want ACQUIRED_SAMPLES",
+                  pipeline_event);
+    zassert_equal(r->reject, PIPELINE_REJECT_NONE, "reject %d, want none", r->reject);
+    zassert_equal(r->temp_centi_c, FAKE_TEMP_CENTI_C, "temp %d, want %d", r->temp_centi_c,
+                  FAKE_TEMP_CENTI_C);
+    zassert_equal(r->a_rms_mm_s2, FAKE_A_RMS_MM_S2, "a_rms %d mm/s^2 from 1.0 m/s^2, want %d",
+                  r->a_rms_mm_s2, FAKE_A_RMS_MM_S2);
+    zassert_equal(r->battery_mv, FAKE_BATTERY_MV, "battery %d mV, want %d", r->battery_mv,
+                  FAKE_BATTERY_MV);
     take_all_channels();
 }
 
@@ -197,8 +211,9 @@ ZTEST(pipeline, test_drive_without_free_channel)
 
     zassert_equal(err, -ENOMEM, "begin with no free channel returned %d, want -ENOMEM", err);
     measure_and_wait();
-    assert_drive_refused();
+    assert_reject_without_values(PIPELINE_REJECT_AFE, STATE_EVENT_SENSOR_FAULT);
 }
+
 #else
 ZTEST(pipeline, test_drive_without_watchdog_init)
 {
@@ -206,7 +221,7 @@ ZTEST(pipeline, test_drive_without_watchdog_init)
 
     zassert_equal(err, -ENODEV, "begin after a failed init returned %d, want -ENODEV", err);
     measure_and_wait();
-    assert_drive_refused();
+    assert_reject_without_values(PIPELINE_REJECT_AFE, STATE_EVENT_SENSOR_FAULT);
     zassert_equal(wdt_add_calls, 0, "task_wdt_add called %d times after a failed init",
                   wdt_add_calls);
 }

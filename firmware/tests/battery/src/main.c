@@ -26,19 +26,27 @@ static void hold(battery_level_e prev, int mv, battery_level_e want)
 
 ZTEST(battery, test_transitions)
 {
-    zassert_equal(batt_classify(OK, L - 1), LOW);
-    zassert_equal(batt_classify(OK, C - 1), CRIT);
-    zassert_equal(batt_classify(LOW, C - 1), CRIT);
-    zassert_equal(batt_classify(LOW, L + H), OK);
-    zassert_equal(batt_classify(CRIT, C + H), LOW);
-    zassert_equal(batt_classify(CRIT, L + H), OK);
+    zassert_equal(batt_classify(OK, L - 1), LOW, "OK at L - 1 mV: got %d, want LOW",
+                  batt_classify(OK, L - 1));
+    zassert_equal(batt_classify(OK, C - 1), CRIT, "OK at C - 1 mV: got %d, want CRIT",
+                  batt_classify(OK, C - 1));
+    zassert_equal(batt_classify(LOW, C - 1), CRIT, "LOW at C - 1 mV: got %d, want CRIT",
+                  batt_classify(LOW, C - 1));
+    zassert_equal(batt_classify(LOW, L + H), OK, "LOW at L + H mV: got %d, want OK",
+                  batt_classify(LOW, L + H));
+    zassert_equal(batt_classify(CRIT, C + H), LOW, "CRIT at C + H mV: got %d, want LOW",
+                  batt_classify(CRIT, C + H));
+    zassert_equal(batt_classify(CRIT, L + H), OK, "CRIT at L + H mV: got %d, want OK",
+                  batt_classify(CRIT, L + H));
 }
 
 ZTEST(battery, test_unknown_reading_keeps_level)
 {
-    zassert_equal(batt_classify(OK, -1), OK);
-    zassert_equal(batt_classify(LOW, -1), LOW);
-    zassert_equal(batt_classify(CRIT, -1), CRIT);
+    zassert_equal(batt_classify(OK, -1), OK, "OK at -1 mV: got %d, want OK", batt_classify(OK, -1));
+    zassert_equal(batt_classify(LOW, -1), LOW, "LOW at -1 mV: got %d, want LOW",
+                  batt_classify(LOW, -1));
+    zassert_equal(batt_classify(CRIT, -1), CRIT, "CRIT at -1 mV: got %d, want CRIT",
+                  batt_classify(CRIT, -1));
 }
 
 ZTEST(battery, test_no_chatter_low)

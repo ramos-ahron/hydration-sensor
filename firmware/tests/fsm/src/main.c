@@ -5,14 +5,33 @@
 #include "safety/safety.h"
 #include "ui/led.h"
 
+#include <stdio.h>
+
 #include <zephyr/kernel.h>
 #include <zephyr/ztest.h>
 
 #define GUARD_WAIT_MS (SLEEP_GUARD_MS + 500)
+#define MAX_POSTED    64
 
 static void process(state_event_e event)
 {
     state_machine_process_event(event);
+}
+
+static bool process_posted(state_event_e want)
+{
+    state_event_e event;
+    bool seen = false;
+
+    for (int i = 0; i < MAX_POSTED; i++) {
+        if (k_msgq_get(&fsm_msgq, &event, K_NO_WAIT) != 0) {
+            return seen;
+        }
+        seen = seen || event == want;
+        process(event);
+    }
+    zassert_unreachable("more than %d posted events", MAX_POSTED);
+    return seen;
 }
 
 static bool event_posted_within(state_event_e want, int32_t ms)
@@ -71,12 +90,33 @@ static void go_to(state_top_e target)
                   state_machine_state());
 }
 
+static void assert_stopped_since(const struct fake_calls *was, const char *where)
+{
+    const struct fake_calls *now = fake_calls();
+
+    zassert_equal(now->pipeline_stop, was->pipeline_stop + 1,
+                  "%s: pipeline_stop called %d times, want 1", where,
+                  now->pipeline_stop - was->pipeline_stop);
+    zassert_equal(now->ble_adv_stop, was->ble_adv_stop + 1,
+                  "%s: ble_adv_stop called %d times, want 1", where,
+                  now->ble_adv_stop - was->ble_adv_stop);
+    zassert_equal(now->ble_disconnect, was->ble_disconnect + 1,
+                  "%s: ble_disconnect called %d times, want 1", where,
+                  now->ble_disconnect - was->ble_disconnect);
+}
+
 static void shut_down_from(state_top_e from)
 {
+    struct fake_calls was;
+    char where[32];
+
+    snprintf(where, sizeof(where), "CRITICAL in %d", from);
     go_to(from);
+    was = *fake_calls();
     battery_changes_to(BATTERY_LEVEL_CRITICAL);
     zassert_equal(state_machine_state(), STATE_SHUTDOWN, "CRITICAL in %d: state %d, want SHUTDOWN",
                   from, state_machine_state());
+    assert_stopped_since(&was, where);
 }
 
 static void assert_led_last(led_prio_e prio, led_color_e color, led_pattern_e pattern)
@@ -259,13 +299,17 @@ ZTEST(fsm, test_sleep_guard_sleeps_when_connected_with_nothing_unsent)
                   state_machine_state());
 }
 
-ZTEST(fsm, test_sleep_guard_in_active_goes_to_sleep)
+ZTEST(fsm, test_sleep_prep_stops_the_pipeline_and_ble_then_sleeps)
 {
+    struct fake_calls was;
+
     go_to(STATE_ACTIVE);
+    was = *fake_calls();
     process(STATE_EVENT_SLEEP_GUARD);
     zassert_equal(state_machine_state(), STATE_SLEEP_PREP, "SLEEP_GUARD in ACTIVE: state %d",
                   state_machine_state());
-    process(STATE_EVENT_PREP_COMPLETE);
+    assert_stopped_since(&was, "SLEEP_GUARD to SLEEP_PREP");
+    zassert_true(process_posted(STATE_EVENT_PREP_COMPLETE), "SLEEP_PREP posted no PREP_COMPLETE");
     zassert_equal(state_machine_state(), STATE_SLEEP, "PREP_COMPLETE: state %d",
                   state_machine_state());
 }

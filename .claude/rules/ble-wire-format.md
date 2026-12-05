@@ -18,8 +18,9 @@ paths:
 - `PACKET_FIELDS` is the only definition of the layout. Each row is
   `X(name, wire type, scale, unit)`, in wire order, and it generates the struct, `PACKET_SIZE`,
   the serializer and the parser.
-  A change to it also changes the packet table in `firmware/README.md` and the `GOLDEN` packet
-  of the decoder selftest, in the same commit.
+  A change to it also changes the packet table in `firmware/README.md`, the golden bytes of
+  `test_golden_offsets` in `tests/packet`, and the `GOLDEN` packet of the decoder selftest, in
+  the same commit.
 - The Uplink skips a Record in an older packet format and does not convert it. Change that before
   a device ships that holds Records in an older format.
 - The Uplink sends each Record at least once, oldest first, one in flight at a time. The laptop

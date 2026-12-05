@@ -15,12 +15,12 @@ static void step(int mv, battery_level_e want, int want_events)
     safety_set_batt_override(mv);
     zassert_equal(battery_level(), want, "mv %d: level %d, want %d", mv, battery_level(), want);
     zassert_equal(batt_events - before, want_events, "mv %d: %d events", mv, batt_events - before);
-    zassert_equal(battery_mv(), mv);
+    zassert_equal(battery_mv(), mv, "mv %d: battery_mv() %d", mv, battery_mv());
 }
 
 static void *setup(void)
 {
-    zassert_equal(safety_init(), 0);
+    zassert_equal(safety_init(), 0, "safety_init() failed");
     return NULL;
 }
 
@@ -42,8 +42,8 @@ void fsm_post(state_event_e event)
 
 ZTEST(safety, test_init_idempotent)
 {
-    zassert_equal(safety_init(), 0);
-    zassert_equal(safety_init(), 0);
+    zassert_equal(safety_init(), 0, "a second safety_init() failed");
+    zassert_equal(safety_init(), 0, "a third safety_init() failed");
 }
 
 ZTEST(safety, test_low_hysteresis)
@@ -76,23 +76,25 @@ ZTEST(safety, test_auto_restores_unknown)
     const int before = batt_events;
 
     safety_set_batt_override(-1);
-    zassert_true(battery_mv() < 0);
-    zassert_equal(battery_level(), BATTERY_LEVEL_LOW);
-    zassert_equal(batt_events, before);
+    zassert_true(battery_mv() < 0, "auto with no ADC: battery_mv() %d, want unknown", battery_mv());
+    zassert_equal(battery_level(), BATTERY_LEVEL_LOW, "unknown reading changed the level to %d",
+                  battery_level());
+    zassert_equal(batt_events, before, "unknown reading posted %d events", batt_events - before);
 }
 
 ZTEST(safety, test_charging_lockout)
 {
-    zassert_false(safety_vbus_present());
-    zassert_equal(safety_check(), 0);
+    zassert_false(safety_vbus_present(), "VBUS present with the override at 0");
+    zassert_equal(safety_check(), 0, "check without VBUS returned %d, want 0", safety_check());
     safety_set_vbus_override(1);
-    zassert_true(safety_vbus_present());
-    zassert_equal(safety_check(), -EPERM);
+    zassert_true(safety_vbus_present(), "VBUS absent with the override at 1");
+    zassert_equal(safety_check(), -EPERM, "check with VBUS returned %d, want -EPERM",
+                  safety_check());
     safety_set_vbus_override(0);
-    zassert_equal(safety_check(), 0);
+    zassert_equal(safety_check(), 0, "check after VBUS left returned %d, want 0", safety_check());
 }
 
-ZTEST(safety, test_drive_watchdog_smoke)
+ZTEST(safety, test_drive_begin_twice_uses_one_channel)
 {
     safety_drive_feed();
     safety_drive_end();
@@ -106,5 +108,4 @@ ZTEST(safety, test_drive_watchdog_smoke)
         safety_drive_end();
         safety_drive_end();
     }
-    (void)safety_reset_was_watchdog();
 }
