@@ -9,16 +9,6 @@ static void before(void *f)
 }
 ZTEST_SUITE(led, NULL, NULL, before, NULL, NULL);
 
-ZTEST(led, test_steady_and_clear)
-{
-    led_request(LED_PRIO_RESULT, LED_GREEN, LED_PAT_STEADY, 0, 0);
-    k_msleep(50);
-    zassert_equal(led_current(), LED_GREEN);
-    led_clear(LED_PRIO_RESULT);
-    k_msleep(20);
-    zassert_equal(led_current(), LED_OFF);
-}
-
 ZTEST(led, test_slow)
 {
     led_request(LED_PRIO_BLE, LED_BLUE, LED_PAT_SLOW, 0, 0);

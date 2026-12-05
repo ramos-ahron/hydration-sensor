@@ -49,17 +49,6 @@ ZTEST(sensor_a_rms, test_three_axis)
     zassert_within(sensor_a_rms(a, 2), sqrtf(14.0f), 1e-5f);
 }
 
-ZTEST(sensor_io, test_no_device)
-{
-    float rms = -1.0f;
-    int16_t t = 0;
-
-    zassert_equal(sensor_get_motion(&rms), -ENODEV);
-    zassert_within(rms, -1.0f, 0.0f);
-    zassert_equal(sensor_get_temp(&t), -ENODEV);
-    zassert_equal(t, INT16_MIN);
-}
-
 ZTEST(sensor_io, test_overrides)
 {
     float rms = 0.0f;
@@ -96,12 +85,18 @@ ZTEST(sensor_io, test_override_is_copied)
 
 ZTEST(sensor_io, test_clear_restores_device)
 {
-    float rms = 0.0f;
+    float rms = -1.0f;
     int16_t t = 0;
+    int err;
     struct sensor_override o = { .accel_active = true, .temp_active = true };
 
     sensor_set_override(&o);
     sensor_set_override(NULL);
-    zassert_equal(sensor_get_motion(&rms), -ENODEV);
-    zassert_equal(sensor_get_temp(&t), -ENODEV);
+    err = sensor_get_motion(&rms);
+    zassert_equal(err, -ENODEV, "motion with no device returned %d, want -ENODEV", err);
+    zassert_within(rms, -1.0f, 0.0f, "motion with no device wrote %f, want the output untouched",
+                   (double)rms);
+    err = sensor_get_temp(&t);
+    zassert_equal(err, -ENODEV, "temp with no device returned %d, want -ENODEV", err);
+    zassert_equal(t, INT16_MIN, "temp with no device wrote %d, want INT16_MIN", t);
 }

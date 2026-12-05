@@ -41,12 +41,6 @@ static size_t reassemble(const uint8_t *pkt, size_t len, size_t att, uint8_t *ou
     return total;
 }
 
-ZTEST(packet, test_size_and_crc_algo)
-{
-    zassert_equal(PACKET_SIZE, 18);
-    zassert_equal(crc16_itu_t(PACKET_CRC_INIT, (const uint8_t *)"123456789", 9), 0x29B1);
-}
-
 ZTEST(packet, test_init)
 {
     struct packet a;

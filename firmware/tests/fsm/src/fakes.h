@@ -18,24 +18,14 @@ struct fake_led_request {
 struct fake_calls {
     int led_request;
     int led_clear;
-    int led_clear_all;
-    int ble_init;
     int ble_adv_bonded;
     int ble_adv_pairing;
     int ble_adv_stop;
     int ble_disconnect;
     int ble_send;
     int pipeline_measure;
-    int pipeline_process;
     int pipeline_stop;
-    int record_init;
     int record_put;
-    int record_mark_sent;
-    int record_next_unsent;
-    int sensor_init;
-    int afe_init;
-    int afe_stop;
-    int safety_init;
     struct fake_led_request led_last;
 };
 

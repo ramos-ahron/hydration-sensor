@@ -61,12 +61,10 @@ void led_clear(led_prio_e prio)
 
 void led_clear_all(void)
 {
-    calls.led_clear_all++;
 }
 
 int ble_init(void)
 {
-    calls.ble_init++;
     return 0;
 }
 
@@ -108,7 +106,6 @@ void pipeline_measure(void)
 
 void pipeline_process(void)
 {
-    calls.pipeline_process++;
 }
 
 const struct pipeline_result *pipeline_result(void)
@@ -123,7 +120,6 @@ void pipeline_stop(void)
 
 int record_init(void)
 {
-    calls.record_init++;
     return 0;
 }
 
@@ -145,7 +141,6 @@ uint16_t record_next_id(void)
 int record_mark_sent(uint16_t id)
 {
     ARG_UNUSED(id);
-    calls.record_mark_sent++;
     return 0;
 }
 
@@ -154,7 +149,6 @@ int record_next_unsent(uint16_t from, uint8_t *rec, size_t *len, uint16_t *id)
     struct packet pkt;
 
     ARG_UNUSED(from);
-    calls.record_next_unsent++;
     if (!unsent) {
         return -ENOENT;
     }
@@ -176,25 +170,21 @@ uint16_t record_session_id(void)
 
 int sensor_init(void)
 {
-    calls.sensor_init++;
     return 0;
 }
 
 int afe_init(void)
 {
-    calls.afe_init++;
     return 0;
 }
 
 int afe_stop(void)
 {
-    calls.afe_stop++;
     return 0;
 }
 
 int safety_init(void)
 {
-    calls.safety_init++;
     return 0;
 }
 

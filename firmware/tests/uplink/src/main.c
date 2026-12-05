@@ -31,8 +31,6 @@ static uint16_t sent_seq[MAX_SENDS];
 static size_t sends;
 static int send_err;
 static size_t tx_dones;
-static size_t led_requests;
-static size_t timer_starts;
 static atomic_t posts_dropped;
 K_MSGQ_DEFINE(posted, sizeof(state_event_e), 16, 4);
 
@@ -157,12 +155,10 @@ void fsm_post(state_event_e event)
 void led_request(led_prio_e prio, led_color_e color, led_pattern_e pattern, uint32_t period_ms,
                  uint32_t duration_ms)
 {
-    led_requests++;
 }
 
 void fsm_timer_start(fsm_timer_e timer, state_event_e event, uint32_t ms)
 {
-    timer_starts++;
 }
 
 void fsm_timer_stop(fsm_timer_e timer)
