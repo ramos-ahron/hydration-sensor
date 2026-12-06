@@ -12,11 +12,12 @@ _Avoid_: entry, sample, packet (a packet is the wire form of a **Record**)
 
 **Reject**:
 A **Record** whose measurement the device refused.
-It holds a **Reject reason** in place of measured values.
+It holds a **Reject reason**.
+A motion or math **Reject** keeps its measured values; a charging or AFE **Reject** holds none.
 _Avoid_: error record, failed measurement
 
 **Reject reason**:
-Why the device refused a measurement: charging, AFE fault, or math failure.
+Why the device refused a measurement: charging, AFE fault, math failure, or motion during the sweep.
 The value "none" means the **Record** is not a **Reject**.
 _Avoid_: error code, fault code
 

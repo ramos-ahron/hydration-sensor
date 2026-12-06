@@ -1,5 +1,6 @@
 #include "bioz/bioz.h"
 #include "fsm/state_machine.h"
+#include "hs/thresholds.h"
 #include "pipeline/pipeline.h"
 #include "safety/safety.h"
 #include "sensors/afe.h"
@@ -14,8 +15,8 @@
 
 #define PIPELINE_WAIT_MS  5000
 #define FAKE_TEMP_CENTI_C 2150
-#define FAKE_A_RMS        1.0f
-#define FAKE_A_RMS_MM_S2  1000
+#define FAKE_A_RMS        0.25f
+#define FAKE_A_RMS_MM_S2  250
 #define FAKE_BATTERY_MV   3700
 #define BIOZ_STEPS        4
 
@@ -24,6 +25,11 @@ static int afe_measure_err;
 static int afe_stop_calls;
 static int bioz_calls;
 static int bioz_fit_err;
+static int sampling_begins;
+static int sampling_ends;
+static bool sampling_during_sweep;
+static float fake_rms_m_s2;
+static int fake_motion_err;
 static int pipeline_events;
 static state_event_e pipeline_event;
 static K_SEM_DEFINE(pipeline_done, 0, 1);
@@ -62,6 +68,8 @@ static void assert_reject_without_values(pipeline_reject_e reject, state_event_e
     const struct pipeline_result *r = pipeline_result();
 
     zassert_equal(afe_measure_calls, 0, "afe_measure called %d times, want 0", afe_measure_calls);
+    zassert_equal(sampling_begins, 0, "motion sampling started %d times without a sweep, want 0",
+                  sampling_begins);
     zassert_equal(pipeline_event, event, "event %d, want %d", pipeline_event, event);
     zassert_equal(r->reject, reject, "reject %d, want %d", r->reject, reject);
     zassert_equal(r->temp_centi_c, INT16_MIN, "temp %d, want INT16_MIN", r->temp_centi_c);
@@ -109,6 +117,11 @@ static void before(void *f)
     afe_stop_calls = 0;
     bioz_calls = 0;
     bioz_fit_err = 0;
+    sampling_begins = 0;
+    sampling_ends = 0;
+    sampling_during_sweep = false;
+    fake_rms_m_s2 = FAKE_A_RMS;
+    fake_motion_err = 0;
     pipeline_events = 0;
     k_sem_reset(&pipeline_done);
 #ifndef CONFIG_TASK_WDT
@@ -136,6 +149,7 @@ ZTEST_SUITE(pipeline, NULL, setup, before, after, NULL);
 int afe_measure(void)
 {
     afe_measure_calls++;
+    sampling_during_sweep = sampling_begins == 1 && sampling_ends == 0;
     return afe_measure_err;
 }
 
@@ -151,9 +165,20 @@ int sensor_get_temp(int16_t *centi_c)
     return 0;
 }
 
-int sensor_get_motion(float *rms_m_s2)
+int sensor_sampling_begin(k_timeout_t timeout)
 {
-    *rms_m_s2 = FAKE_A_RMS;
+    ARG_UNUSED(timeout);
+    sampling_begins++;
+    return 0;
+}
+
+int sensor_sampling_end_wait(float *rms_m_s2)
+{
+    sampling_ends++;
+    if (fake_motion_err != 0) {
+        return fake_motion_err;
+    }
+    *rms_m_s2 = fake_rms_m_s2;
     return 0;
 }
 
@@ -257,7 +282,7 @@ ZTEST(pipeline, test_drive_with_watchdog)
     zassert_equal(r->reject, PIPELINE_REJECT_NONE, "reject %d, want none", r->reject);
     zassert_equal(r->temp_centi_c, FAKE_TEMP_CENTI_C, "temp %d, want %d", r->temp_centi_c,
                   FAKE_TEMP_CENTI_C);
-    zassert_equal(r->a_rms_mm_s2, FAKE_A_RMS_MM_S2, "a_rms %d mm/s^2 from 1.0 m/s^2, want %d",
+    zassert_equal(r->a_rms_mm_s2, FAKE_A_RMS_MM_S2, "a_rms %d mm/s^2 from 0.25 m/s^2, want %d",
                   r->a_rms_mm_s2, FAKE_A_RMS_MM_S2);
     zassert_equal(r->battery_mv, FAKE_BATTERY_MV, "battery %d mV, want %d", r->battery_mv,
                   FAKE_BATTERY_MV);
@@ -285,6 +310,9 @@ ZTEST(pipeline, test_afe_failure_stops_the_afe_and_rejects)
     zassert_equal(afe_measure_calls, 1, "afe_measure called %d times, want 1", afe_measure_calls);
     zassert_equal(afe_stop_calls, 1, "afe_stop called %d times after a failed measure, want 1",
                   afe_stop_calls);
+    zassert_true(sampling_begins == 1 && sampling_ends == 1,
+                 "motion sampling began %d and ended %d times around a failed sweep, want 1 and 1",
+                 sampling_begins, sampling_ends);
     zassert_equal(pipeline_event, STATE_EVENT_SENSOR_FAULT, "event %d, want SENSOR_FAULT",
                   pipeline_event);
     zassert_equal(r->reject, PIPELINE_REJECT_AFE, "reject %d, want PIPELINE_REJECT_AFE", r->reject);
@@ -333,6 +361,78 @@ ZTEST(pipeline, test_math_step_without_support_is_not_a_reject)
                   "reject %d after bioz_fit returned -ENOTSUP, want none",
                   pipeline_result()->reject);
     zassert_equal(bioz_calls, BIOZ_STEPS, "%d bioz steps ran, want %d", bioz_calls, BIOZ_STEPS);
+}
+ZTEST(pipeline, test_motion_sampling_covers_the_sweep)
+{
+    measure_and_wait();
+
+    zassert_true(sampling_during_sweep, "motion sampling was not running during afe_measure");
+    zassert_equal(sampling_ends, 1, "motion sampling ended %d times, want 1", sampling_ends);
+    take_all_channels();
+}
+
+ZTEST(pipeline, test_motion_at_the_limit_is_accepted)
+{
+    const struct pipeline_result *r = pipeline_result();
+
+    fake_rms_m_s2 = MOTION_REJECT_MM_S2 / 1000.0f;
+    measure_and_wait();
+
+    zassert_equal(r->reject, PIPELINE_REJECT_NONE, "reject %d at a_rms %d mm/s^2, want none",
+                  r->reject, r->a_rms_mm_s2);
+    zassert_equal(r->a_rms_mm_s2, MOTION_REJECT_MM_S2, "a_rms %d mm/s^2, want %d", r->a_rms_mm_s2,
+                  MOTION_REJECT_MM_S2);
+    take_all_channels();
+}
+
+ZTEST(pipeline, test_motion_above_the_limit_is_a_motion_reject)
+{
+    const struct pipeline_result *r = pipeline_result();
+
+    fake_rms_m_s2 = (MOTION_REJECT_MM_S2 + 1) / 1000.0f;
+    measure_and_wait();
+
+    zassert_equal(pipeline_event, STATE_EVENT_ACQUIRED_SAMPLES, "event %d, want ACQUIRED_SAMPLES",
+                  pipeline_event);
+    zassert_equal(r->reject, PIPELINE_REJECT_MOTION,
+                  "reject %d at a_rms %d mm/s^2, want PIPELINE_REJECT_MOTION", r->reject,
+                  r->a_rms_mm_s2);
+    zassert_equal(r->a_rms_mm_s2, MOTION_REJECT_MM_S2 + 1, "a_rms %d mm/s^2, want %d",
+                  r->a_rms_mm_s2, MOTION_REJECT_MM_S2 + 1);
+    zassert_equal(r->temp_centi_c, FAKE_TEMP_CENTI_C, "temp %d on a motion Reject, want %d",
+                  r->temp_centi_c, FAKE_TEMP_CENTI_C);
+    zassert_equal(r->battery_mv, FAKE_BATTERY_MV, "battery %d mV on a motion Reject, want %d",
+                  r->battery_mv, FAKE_BATTERY_MV);
+    take_all_channels();
+}
+
+ZTEST(pipeline, test_process_keeps_a_motion_reject)
+{
+    fake_rms_m_s2 = (MOTION_REJECT_MM_S2 + 1) / 1000.0f;
+    measure_and_wait();
+    process_and_wait();
+
+    zassert_equal(pipeline_result()->reject, PIPELINE_REJECT_MOTION,
+                  "reject %d after processing a motion Reject, want PIPELINE_REJECT_MOTION",
+                  pipeline_result()->reject);
+    zassert_equal(bioz_calls, 0, "%d bioz steps ran on a motion Reject, want 0", bioz_calls);
+    take_all_channels();
+}
+
+ZTEST(pipeline, test_motion_without_a_reading_is_not_a_reject)
+{
+    const struct pipeline_result *r = pipeline_result();
+
+    fake_motion_err = -ENODEV;
+    measure_and_wait();
+
+    zassert_equal(r->reject, PIPELINE_REJECT_NONE, "reject %d with no accelerometer, want none",
+                  r->reject);
+    zassert_equal(r->a_rms_mm_s2, INT16_MIN, "a_rms %d with no accelerometer, want INT16_MIN",
+                  r->a_rms_mm_s2);
+    zassert_equal(r->temp_centi_c, FAKE_TEMP_CENTI_C, "temp %d, want %d", r->temp_centi_c,
+                  FAKE_TEMP_CENTI_C);
+    take_all_channels();
 }
 #else
 ZTEST(pipeline, test_drive_without_watchdog_init)

@@ -8,7 +8,8 @@ paths:
 ## Concurrency and execution context
 
 This firmware runs code in several contexts: the main thread (FSM loop), the system work queue,
-kernel timer expiry functions (ISR context), GPIO and input callbacks, and the shell thread.
+the pipeline work queue, the sensor thread, kernel timer expiry functions (ISR context), GPIO and
+input callbacks, and the shell thread.
 
 - Each public function that is not safe from every context MUST have the contexts it may be
   called from in the thread rules below.
@@ -22,7 +23,17 @@ kernel timer expiry functions (ISR context), GPIO and input callbacks, and the s
   the event with a warning when the queue is full. Only `fsm_post()` writes to `fsm_msgq`.
 - Call the functions in `uplink.h` and `state_ble.h`, and `pipeline_stop()`, only from the state
   machine thread. `pipeline_stop()` blocks until a running step ends.
-- The Uplink's `read_wait` is the one shared flag: the state machine thread sets it and
+- The sensor thread (`sensor_sampler`, priority `SENSOR_THREAD_PRIORITY`) samples the
+  accelerometer between `sensor_sampling_begin()` and `sensor_sampling_end_wait()`. Its priority
+  is above the pipeline queue's (a `BUILD_ASSERT` in `pipeline.c`), so the sample period holds
+  during a sweep. Call both functions from one thread, begin first; `begin` takes
+  `sampling_lock` and `end_wait` releases it. The pipeline waits for the lock (`K_FOREVER`);
+  the shell's `hs ctx` does not (`K_NO_WAIT`), so it never blocks the shell and its log output
+  for a sweep. `end_wait` blocks until the sampler stops: after at least
+  `ACCEL_WINDOW_SAMPLES` samples, or at once when the accelerometer is missing or fails. The
+  pipeline calls `end_wait` on every path that called `begin`, so sampling never outlives a
+  measurement.
+- The Uplink's `read_wait` is a shared flag: the state machine thread sets it and
   `tx_retry_fn()` on the system work queue clears it, so it is atomic.
 - The LED module has its own spinlock, because the system work queue runs `led_work` and other
   threads set the LED. `led_update()` takes the lock itself, and a Zephyr spinlock is not

@@ -10,8 +10,15 @@
 #include <zephyr/drivers/sensor.h>
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
+#include <zephyr/sys/__assert.h>
+#include <zephyr/sys/atomic.h>
+
+#define SENSOR_STACK_SIZE 1024
 
 LOG_MODULE_REGISTER(sensor, LOG_LEVEL_INF);
+
+BUILD_ASSERT(ACCEL_MAX_SAMPLES >= ACCEL_WINDOW_SAMPLES,
+             "the sampling bound must allow the minimum motion window");
 
 static const struct device *const accel_dev = DEVICE_DT_GET_OR_NULL(DT_ALIAS(accel0));
 static const struct device *const temp_dev = DEVICE_DT_GET_OR_NULL(DT_ALIAS(temp0));
@@ -19,36 +26,130 @@ static const struct device *const temp_dev = DEVICE_DT_GET_OR_NULL(DT_ALIAS(temp
 #ifdef CONFIG_SENSOR_TEST_OVERRIDE
 static struct sensor_override ovr;
 #endif
-static float window[ACCEL_WINDOW_SAMPLES][SENSOR_AXES];
-static K_MUTEX_DEFINE(window_lock);
+static atomic_t sampling_stop;
+static bool sampling_open;
+static bool sampling_overridden;
+static int sampled_err;
+static float sampled_rms_m_s2;
+static K_MUTEX_DEFINE(sampling_lock);
+static K_SEM_DEFINE(sampling_start, 0, 1);
+static K_SEM_DEFINE(sampling_done, 0, 1);
 
 static bool dev_usable(const struct device *dev)
 {
     return dev != NULL && device_is_ready(dev);
 }
 
-float sensor_a_rms(const float (*a)[SENSOR_AXES], size_t n)
+#ifdef CONFIG_SENSOR_TEST_OVERRIDE
+static bool accel_overridden(void)
 {
-    if (n == 0) {
-        return NAN;
+    return ovr.accel_active;
+}
+
+static int accel_override(float *rms_m_s2)
+{
+    if (ovr.accel_fault) {
+        return -EIO;
     }
-    float mean[SENSOR_AXES] = { 0 };
-    for (size_t i = 0; i < n; i++) {
-        for (int k = 0; k < SENSOR_AXES; k++) {
-            mean[k] += a[i][k];
+    *rms_m_s2 = ovr.a_rms_m_s2;
+    return 0;
+}
+#else
+static bool accel_overridden(void)
+{
+    return false;
+}
+
+static int accel_override(float *rms_m_s2)
+{
+    ARG_UNUSED(rms_m_s2);
+    return -ENODEV;
+}
+#endif
+
+static int sample_until_stopped(float *rms_m_s2)
+{
+    struct sensor_motion m;
+
+    sensor_motion_reset(&m);
+    if (!dev_usable(accel_dev)) {
+        return -ENODEV;
+    }
+    while (!sensor_sampling_done(m.samples, atomic_get(&sampling_stop) != 0)) {
+        struct sensor_value v[SENSOR_AXES];
+        float a[SENSOR_AXES];
+
+        if (m.samples > 0) {
+            k_msleep(ACCEL_SAMPLE_PERIOD_MS);
         }
+        if (sensor_sample_fetch(accel_dev) != 0
+            || sensor_channel_get(accel_dev, SENSOR_CHAN_ACCEL_XYZ, v) != 0) {
+            return -EIO;
+        }
+        for (int k = 0; k < SENSOR_AXES; k++) {
+            a[k] = sensor_value_to_float(&v[k]);
+        }
+        sensor_motion_add(&m, a);
+    }
+    if (sensor_motion_stuck(&m)) {
+        return -EIO;
+    }
+    *rms_m_s2 = sensor_motion_rms(&m);
+    return 0;
+}
+
+static void sampler_fn(void *p1, void *p2, void *p3)
+{
+    ARG_UNUSED(p1);
+    ARG_UNUSED(p2);
+    ARG_UNUSED(p3);
+
+    for (;;) {
+        (void)k_sem_take(&sampling_start, K_FOREVER);
+        sampled_err = sample_until_stopped(&sampled_rms_m_s2);
+        k_sem_give(&sampling_done);
+    }
+}
+K_THREAD_DEFINE(sensor_sampler, SENSOR_STACK_SIZE, sampler_fn, NULL, NULL, NULL,
+                SENSOR_THREAD_PRIORITY, 0, 0);
+
+void sensor_motion_reset(struct sensor_motion *m)
+{
+    *m = (struct sensor_motion){ 0 };
+}
+
+void sensor_motion_add(struct sensor_motion *m, const float a[SENSOR_AXES])
+{
+    m->samples++;
+    if (m->samples == 1) {
+        memcpy(m->first, a, sizeof(m->first));
+    } else if (memcmp(a, m->first, sizeof(m->first)) != 0) {
+        m->moved = true;
     }
     for (int k = 0; k < SENSOR_AXES; k++) {
-        mean[k] /= (float)n;
+        const float d = a[k] - m->mean[k];
+
+        m->mean[k] += d / (float)m->samples;
+        m->sum_sq_dev += d * (a[k] - m->mean[k]);
     }
-    float sum = 0.0f;
-    for (size_t i = 0; i < n; i++) {
-        for (int k = 0; k < SENSOR_AXES; k++) {
-            float d = a[i][k] - mean[k];
-            sum += d * d;
-        }
+}
+
+float sensor_motion_rms(const struct sensor_motion *m)
+{
+    if (m->samples == 0) {
+        return NAN;
     }
-    return sqrtf(sum / (float)n);
+    return sqrtf(m->sum_sq_dev / (float)m->samples);
+}
+
+bool sensor_motion_stuck(const struct sensor_motion *m)
+{
+    return m->samples > 0 && !m->moved;
+}
+
+bool sensor_sampling_done(uint32_t samples, bool stop_requested)
+{
+    return samples >= ACCEL_MAX_SAMPLES || (samples >= ACCEL_WINDOW_SAMPLES && stop_requested);
 }
 
 int sensor_init(void)
@@ -58,45 +159,43 @@ int sensor_init(void)
     return 0;
 }
 
-int sensor_get_motion(float *rms_m_s2)
+int sensor_sampling_begin(k_timeout_t timeout)
 {
-#ifdef CONFIG_SENSOR_TEST_OVERRIDE
-    if (ovr.accel_active) {
-        if (ovr.accel_fault) {
-            return -EIO;
-        }
-        *rms_m_s2 = ovr.a_rms_m_s2;
-        return 0;
-    }
-#endif
-    if (!dev_usable(accel_dev)) {
-        return -ENODEV;
-    }
-    k_mutex_lock(&window_lock, K_FOREVER);
-    for (size_t i = 0; i < ACCEL_WINDOW_SAMPLES; i++) {
-        struct sensor_value v[SENSOR_AXES];
-        if (i > 0) {
-            k_msleep(ACCEL_SAMPLE_PERIOD_MS);
-        }
-        if (sensor_sample_fetch(accel_dev) != 0
-            || sensor_channel_get(accel_dev, SENSOR_CHAN_ACCEL_XYZ, v) != 0) {
-            k_mutex_unlock(&window_lock);
-            return -EIO;
-        }
-        for (int k = 0; k < SENSOR_AXES; k++) {
-            window[i][k] = sensor_value_to_float(&v[k]);
-        }
-    }
+    const int err = k_mutex_lock(&sampling_lock, timeout);
 
-    bool stuck = true;
-    for (size_t i = 1; i < ACCEL_WINDOW_SAMPLES && stuck; i++) {
-        stuck = memcmp(window[i], window[0], sizeof(window[0])) == 0;
+    if (err != 0) {
+        return err;
     }
-    if (!stuck) {
-        *rms_m_s2 = sensor_a_rms(window, ACCEL_WINDOW_SAMPLES);
+    sampling_open = true;
+    sampling_overridden = accel_overridden();
+    if (!sampling_overridden) {
+        atomic_clear(&sampling_stop);
+        k_sem_give(&sampling_start);
     }
-    k_mutex_unlock(&window_lock);
-    return stuck ? -EIO : 0;
+    return 0;
+}
+
+int sensor_sampling_end_wait(float *rms_m_s2)
+{
+    float rms = 0.0f;
+    int err;
+
+    __ASSERT(sampling_open, "sampling ended without a begin");
+
+    if (sampling_overridden) {
+        err = accel_override(&rms);
+    } else {
+        atomic_set(&sampling_stop, 1);
+        (void)k_sem_take(&sampling_done, K_FOREVER);
+        err = sampled_err;
+        rms = sampled_rms_m_s2;
+    }
+    sampling_open = false;
+    (void)k_mutex_unlock(&sampling_lock);
+    if (err == 0) {
+        *rms_m_s2 = rms;
+    }
+    return err;
 }
 
 int sensor_get_temp(int16_t *centi_c)
@@ -148,8 +247,14 @@ static int cmd_ctx(const struct shell *sh, size_t argc, char **argv)
     ARG_UNUSED(argv);
     float rms_m_s2 = 0.0f;
     int16_t centi_c;
-    int rm = sensor_get_motion(&rms_m_s2);
-    int rt = sensor_get_temp(&centi_c);
+    int rm;
+    int rt;
+
+    rm = sensor_sampling_begin(K_NO_WAIT);
+    if (rm == 0) {
+        rm = sensor_sampling_end_wait(&rms_m_s2);
+    }
+    rt = sensor_get_temp(&centi_c);
 
     shell_print(sh, "motion rc=%d a_rms=%d mm/s^2", rm, rm == 0 ? (int)(rms_m_s2 * 1000.0f) : 0);
     shell_print(sh, "temp rc=%d centi_c=%d", rt, (int)centi_c);

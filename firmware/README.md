@@ -23,7 +23,7 @@ The UART console has a shell. Every command starts with `hs`.
 | `hs vbus [0\|1\|auto]`                               | Shows charger detection. The argument overrides it and needs the [bench build](#bench-build).                                             |
 | `hs store list [n]`, `stat`, `clear`, `fault <0\|1>` | Shows records as hex, shows counters, erases the log, or fails all writes until `fault 0`. `fault` needs the [bench build](#bench-build). |
 | `hs ble stat`, `hs ble unpair`                       | Shows the link state, or removes the bond.                                                                                                |
-| `hs ctx`                                             | Reads the accelerometer and the temperature sensor.                                                                                       |
+| `hs ctx`                                             | Reads the accelerometer and the temperature sensor. Prints motion rc=-16 (busy) while a measurement samples.                              |
 
 ## Bonds
 
@@ -157,8 +157,13 @@ The names below are the ones in `src/pipeline/pipeline.h`:
 |     1 | `PIPELINE_REJECT_CHARGING` | The VBUS lockout stopped the measurement. The AFE did not run, and the computation is skipped.               | No error LED. The Record is stored. |
 |     2 | `PIPELINE_REJECT_AFE`      | The AFE measurement failed, or the board did not drive the AFE because the drive watchdog is unavailable.    | Red SLOW (SENSOR_ERROR)             |
 |     3 | `PIPELINE_REJECT_MATH`     | A computation step (`bioz_calibrate`, `bioz_fit`, `bioz_quality`, `bioz_score`) failed.                      | No error LED. The Record is stored. |
+|     4 | `PIPELINE_REJECT_MOTION`   | The board moved during the sweep: `a_rms_mm_s2` is above `MOTION_REJECT_MM_S2`. The computation is skipped. | No error LED. The Record is stored. |
 
 A rejected result is stored and sent like any other Record.
+A motion or math Reject keeps its temperature, `a_rms_mm_s2` and battery values; a charging or AFE Reject has none.
+The sensor thread samples the accelerometer every `ACCEL_SAMPLE_PERIOD_MS` for the whole sweep, for at least `ACCEL_WINDOW_SAMPLES` and at most `ACCEL_MAX_SAMPLES` samples.
+With no accelerometer reading (none fitted, or a stuck sensor), `a_rms_mm_s2` is n/a and the Record is not a motion Reject.
+`MOTION_REJECT_MM_S2` in `src/hs/thresholds.h` is a placeholder until it is tuned on the bench.
 Reject reason 2 has two causes, and the packet does not tell them apart.
 The log tells them apart: the second cause logs `drive refused: watchdog unavailable`.
 

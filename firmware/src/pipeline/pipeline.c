@@ -1,5 +1,6 @@
 #include "bioz/bioz.h"
 #include "fsm/state_machine.h"
+#include "hs/thresholds.h"
 #include "pipeline/pipeline.h"
 #include "safety/safety.h"
 #include "sensors/afe.h"
@@ -15,6 +16,9 @@
 #define PIPELINE_PRIORITY   5
 
 LOG_MODULE_REGISTER(pipeline, LOG_LEVEL_INF);
+
+BUILD_ASSERT(SENSOR_THREAD_PRIORITY < PIPELINE_PRIORITY,
+             "motion sampling must preempt the sweep to keep its sample period");
 
 static struct pipeline_result result;
 
@@ -56,8 +60,11 @@ static void measure_handler(struct k_work *work)
         return;
     }
 
+    (void)sensor_sampling_begin(K_FOREVER);
     const int err = afe_measure();
     safety_drive_end();
+    float rms_m_s2 = 0.0f;
+    const int motion_err = sensor_sampling_end_wait(&rms_m_s2);
 
     if (failed(err, "afe_measure")) {
         (void)afe_stop();
@@ -66,14 +73,15 @@ static void measure_handler(struct k_work *work)
         return;
     }
 
-    float rms_m_s2;
     const int mv = battery_mv();
 
     (void)sensor_get_temp(&result.temp_centi_c);
-    result.a_rms_mm_s2 = sensor_get_motion(&rms_m_s2) == 0
-                             ? (int16_t)MIN(rms_m_s2 * 1000.0f + 0.5f, INT16_MAX)
-                             : INT16_MIN;
+    result.a_rms_mm_s2 =
+        motion_err == 0 ? (int16_t)MIN(rms_m_s2 * 1000.0f + 0.5f, INT16_MAX) : INT16_MIN;
     result.battery_mv = mv < 0 ? INT16_MIN : (int16_t)MIN(mv, INT16_MAX);
+    if (motion_err == 0 && result.a_rms_mm_s2 > MOTION_REJECT_MM_S2) {
+        result.reject = PIPELINE_REJECT_MOTION;
+    }
     fsm_post(STATE_EVENT_ACQUIRED_SAMPLES);
 }
 

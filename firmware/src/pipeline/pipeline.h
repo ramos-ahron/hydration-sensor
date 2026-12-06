@@ -8,6 +8,7 @@ typedef enum {
     PIPELINE_REJECT_CHARGING,
     PIPELINE_REJECT_AFE,
     PIPELINE_REJECT_MATH,
+    PIPELINE_REJECT_MOTION,
 } pipeline_reject_e;
 
 struct pipeline_result {

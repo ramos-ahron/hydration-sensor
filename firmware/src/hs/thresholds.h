@@ -12,6 +12,8 @@
 #define BATT_MARGIN_MV   100
 
 #define ACCEL_WINDOW_SAMPLES   32
+#define ACCEL_MAX_SAMPLES      6000
 #define ACCEL_SAMPLE_PERIOD_MS 10
+#define MOTION_REJECT_MM_S2    500
 
 #endif

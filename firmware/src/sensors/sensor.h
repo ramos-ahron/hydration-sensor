@@ -2,16 +2,36 @@
 #define SENSOR_H
 
 #include <stdbool.h>
-#include <stddef.h>
 #include <stdint.h>
 
-#define SENSOR_AXES 3
+#include <zephyr/sys_clock.h>
 
-float sensor_a_rms(const float (*a)[SENSOR_AXES], size_t n);
+#define SENSOR_AXES            3
+#define SENSOR_THREAD_PRIORITY 4
+
+struct sensor_motion {
+    uint32_t samples;
+    bool moved;
+    float first[SENSOR_AXES];
+    float mean[SENSOR_AXES];
+    float sum_sq_dev;
+};
+
+void sensor_motion_reset(struct sensor_motion *m);
+
+void sensor_motion_add(struct sensor_motion *m, const float a[SENSOR_AXES]);
+
+float sensor_motion_rms(const struct sensor_motion *m);
+
+bool sensor_motion_stuck(const struct sensor_motion *m);
+
+bool sensor_sampling_done(uint32_t samples, bool stop_requested);
 
 int sensor_init(void);
 
-int sensor_get_motion(float *rms_m_s2);
+int sensor_sampling_begin(k_timeout_t timeout);
+
+int sensor_sampling_end_wait(float *rms_m_s2);
 
 int sensor_get_temp(int16_t *centi_c);
 

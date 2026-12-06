@@ -17,6 +17,6 @@ config SENSOR_TEST_OVERRIDE
 	bool "Test hook: sensor overrides"
 	help
 	  Adds struct sensor_override and sensor_set_override() to the sensor module.
-	  While an override is set, sensor_get_motion() or sensor_get_temp() returns the override
+	  While an override is set, sensor_sampling_end_wait() or sensor_get_temp() returns the override
 	  value or its fault and does not read the device.
 	  For test builds only.
