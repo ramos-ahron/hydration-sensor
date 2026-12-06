@@ -38,6 +38,9 @@ Machine paths and personal preferences belong in `CLAUDE.local.md`.
 - `safety/` owns the watchdog (fed from boot), the battery level and the VBUS measurement lockout.
 - Bench and test hooks are kept out of the device image by Kconfig, and CI checks the image with `nm`.
 
+`docs/OPERATIONS.md` records every performance measurement and what the team decided from it: the time before, the proposal, the time after, and whether it was kept.
+Read it before you propose an optimization, and add an entry when you measure one.
+
 The repository has no ADRs.
 The reason for a change is in its commit message (`git log -S`, `git blame`), and rules that later changes must follow are in `.claude/rules/`.
 

@@ -61,3 +61,6 @@ thread rules in `concurrency-and-memory.md`).
 - Battery life is the main performance budget. Prefer designs that let the CPU and peripherals
   sleep over designs that poll.
 - Write down any non-obvious optimization and the measurement behind it.
+- Before you propose an optimization (a thread, a queue, a cache, a config option), read
+  `docs/OPERATIONS.md`. Record each measurement there with its setup, the proposal, the number
+  after the change, and whether it was kept, removed or rejected.
