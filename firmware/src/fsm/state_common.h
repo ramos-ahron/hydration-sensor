@@ -2,8 +2,8 @@
 #define STATE_COMMON_H
 
 typedef enum {
-    STATE_INIT,
-    STATE_INIT_FAULT,
+    STATE_BOOT,
+    STATE_FAULT,
     STATE_IDLE,
     STATE_MEASURING,
     STATE_PROCESSING,

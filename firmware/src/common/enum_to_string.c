@@ -5,10 +5,10 @@
 const char *state_to_string(state_top_e value)
 {
     switch (value) {
-        case STATE_INIT:
-            return "INIT";
-        case STATE_INIT_FAULT:
-            return "INIT_FAULT";
+        case STATE_BOOT:
+            return "BOOT";
+        case STATE_FAULT:
+            return "FAULT";
         case STATE_IDLE:
             return "IDLE";
         case STATE_MEASURING:

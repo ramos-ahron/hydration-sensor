@@ -58,7 +58,7 @@ static void restart_init(void)
     }
     k_msgq_purge(&fsm_msgq);
     state_machine_init();
-    zassert_equal(state_machine_state(), STATE_INIT);
+    zassert_equal(state_machine_state(), STATE_BOOT);
 }
 
 static void battery_changes_to(battery_level_e level)
@@ -89,8 +89,8 @@ static void walk_from_idle(state_top_e target)
         case STATE_SLEEP:
             process(STATE_EVENT_SLEEP_GUARD);
             break;
-        case STATE_INIT:
-        case STATE_INIT_FAULT:
+        case STATE_BOOT:
+        case STATE_FAULT:
         case STATE_SHUTDOWN:
             zassert_unreachable("%d is not reached from IDLE", target);
             break;
@@ -100,9 +100,9 @@ static void walk_from_idle(state_top_e target)
 static void go_to(state_top_e target)
 {
     switch (target) {
-        case STATE_INIT:
+        case STATE_BOOT:
             break;
-        case STATE_INIT_FAULT:
+        case STATE_FAULT:
             process(STATE_EVENT_INIT_FAIL);
             break;
         case STATE_IDLE:
@@ -223,9 +223,8 @@ ZTEST_SUITE(fsm, NULL, NULL, before, NULL, NULL);
 
 ZTEST(fsm, test_battery_critical_shuts_down_from_every_state)
 {
-    const state_top_e states[] = { STATE_INIT,      STATE_INIT_FAULT, STATE_IDLE,
-                                   STATE_MEASURING, STATE_PROCESSING, STATE_ERROR,
-                                   STATE_PAIRING,   STATE_SLEEP };
+    const state_top_e states[] = { STATE_BOOT,       STATE_FAULT, STATE_IDLE,    STATE_MEASURING,
+                                   STATE_PROCESSING, STATE_ERROR, STATE_PAIRING, STATE_SLEEP };
 
     for (size_t i = 0; i < ARRAY_SIZE(states); i++) {
         before(NULL);
@@ -235,7 +234,7 @@ ZTEST(fsm, test_battery_critical_shuts_down_from_every_state)
 
 ZTEST(fsm, test_shutdown_recovers_at_low_by_itself)
 {
-    const state_top_e states[] = { STATE_INIT, STATE_IDLE, STATE_SLEEP };
+    const state_top_e states[] = { STATE_BOOT, STATE_IDLE, STATE_SLEEP };
 
     for (size_t i = 0; i < ARRAY_SIZE(states); i++) {
         before(NULL);
@@ -245,51 +244,50 @@ ZTEST(fsm, test_shutdown_recovers_at_low_by_itself)
                       "CRITICAL again in SHUTDOWN from %d: state %d", states[i],
                       state_machine_state());
         battery_changes_to(BATTERY_LEVEL_LOW);
-        zassert_equal(state_machine_state(), STATE_INIT, "LOW in SHUTDOWN from %d: state %d",
+        zassert_equal(state_machine_state(), STATE_BOOT, "LOW in SHUTDOWN from %d: state %d",
                       states[i], state_machine_state());
     }
 }
 
-ZTEST(fsm, test_shutdown_from_init_fault_ignores_margin_ok)
+ZTEST(fsm, test_shutdown_from_fault_ignores_margin_ok)
 {
-    shut_down_from(STATE_INIT_FAULT);
+    shut_down_from(STATE_FAULT);
     battery_changes_to(BATTERY_LEVEL_LOW);
-    zassert_equal(state_machine_state(), STATE_SHUTDOWN,
-                  "LOW in SHUTDOWN from INIT_FAULT: state %d", state_machine_state());
+    zassert_equal(state_machine_state(), STATE_SHUTDOWN, "LOW in SHUTDOWN from FAULT: state %d",
+                  state_machine_state());
     battery_changes_to(BATTERY_LEVEL_OK);
-    zassert_equal(state_machine_state(), STATE_SHUTDOWN, "OK in SHUTDOWN from INIT_FAULT: state %d",
+    zassert_equal(state_machine_state(), STATE_SHUTDOWN, "OK in SHUTDOWN from FAULT: state %d",
                   state_machine_state());
 }
 
-ZTEST(fsm, test_shutdown_from_init_fault_leaves_on_press)
+ZTEST(fsm, test_shutdown_from_fault_leaves_on_press)
 {
-    shut_down_from(STATE_INIT_FAULT);
+    shut_down_from(STATE_FAULT);
     battery_changes_to(BATTERY_LEVEL_LOW);
     zassert_equal(state_machine_state(), STATE_SHUTDOWN, "LOW before the press: state %d",
                   state_machine_state());
     process(STATE_EVENT_BUTTON_SHORT);
-    zassert_equal(state_machine_state(), STATE_INIT, "short press at LOW: state %d",
+    zassert_equal(state_machine_state(), STATE_BOOT, "short press at LOW: state %d",
                   state_machine_state());
 }
 
-ZTEST(fsm, test_shutdown_from_idle_after_init_fault_recovers_by_itself)
+ZTEST(fsm, test_shutdown_from_idle_after_fault_recovers_by_itself)
 {
-    shut_down_from(STATE_INIT_FAULT);
+    shut_down_from(STATE_FAULT);
     battery_changes_to(BATTERY_LEVEL_LOW);
     process(STATE_EVENT_BUTTON_SHORT);
-    zassert_equal(state_machine_state(), STATE_INIT, "short press at LOW: state %d",
+    zassert_equal(state_machine_state(), STATE_BOOT, "short press at LOW: state %d",
                   state_machine_state());
     shut_down_from(STATE_IDLE);
     battery_changes_to(BATTERY_LEVEL_LOW);
-    zassert_equal(state_machine_state(), STATE_INIT, "LOW in SHUTDOWN from IDLE: state %d",
+    zassert_equal(state_machine_state(), STATE_BOOT, "LOW in SHUTDOWN from IDLE: state %d",
                   state_machine_state());
 }
 
 ZTEST(fsm, test_shutdown_press_at_critical_flashes_red)
 {
-    const state_top_e states[] = { STATE_INIT,      STATE_INIT_FAULT, STATE_IDLE,
-                                   STATE_MEASURING, STATE_PROCESSING, STATE_ERROR,
-                                   STATE_PAIRING,   STATE_SLEEP };
+    const state_top_e states[] = { STATE_BOOT,       STATE_FAULT, STATE_IDLE,    STATE_MEASURING,
+                                   STATE_PROCESSING, STATE_ERROR, STATE_PAIRING, STATE_SLEEP };
 
     for (size_t i = 0; i < ARRAY_SIZE(states); i++) {
         before(NULL);
@@ -399,7 +397,7 @@ ZTEST(fsm, test_sleep_stops_the_pipeline_and_the_radio_until_a_short_press)
     assert_state(STATE_SLEEP, "SLEEP_GUARD in IDLE");
     assert_stopped_since(&was, "SLEEP_GUARD to SLEEP");
     process(STATE_EVENT_BUTTON_SHORT);
-    assert_state(STATE_INIT, "short press in SLEEP");
+    assert_state(STATE_BOOT, "short press in SLEEP");
 }
 
 ZTEST(fsm, test_battery_changed_in_idle_sets_the_battery_led_only)
@@ -546,11 +544,11 @@ ZTEST(fsm, test_link_lost_in_pairing_keeps_pairing_advertising)
     zassert_equal(fake_calls()->pipeline_measure, 0, "the press in PAIRING started a measurement");
 }
 
-ZTEST(fsm, test_press_in_init_fault_restarts_init)
+ZTEST(fsm, test_press_in_fault_restarts_boot)
 {
-    go_to(STATE_INIT_FAULT);
+    go_to(STATE_FAULT);
     process(STATE_EVENT_BUTTON_SHORT);
-    assert_state(STATE_INIT, "press in INIT_FAULT");
+    assert_state(STATE_BOOT, "press in FAULT");
 }
 
 ZTEST(fsm, test_init_ok_in_idle_is_ignored)

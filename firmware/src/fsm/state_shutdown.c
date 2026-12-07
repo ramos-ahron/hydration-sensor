@@ -9,8 +9,8 @@
 
 void state_shutdown_run(state_top_e from)
 {
-    __ASSERT(from == STATE_INIT
-                 || from == STATE_INIT_FAULT
+    __ASSERT(from == STATE_BOOT
+                 || from == STATE_FAULT
                  || from == STATE_IDLE
                  || from == STATE_MEASURING
                  || from == STATE_PROCESSING

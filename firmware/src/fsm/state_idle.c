@@ -10,13 +10,13 @@
 
 void state_idle_run(state_top_e from)
 {
-    __ASSERT(from == STATE_INIT
+    __ASSERT(from == STATE_BOOT
                  || from == STATE_PROCESSING
                  || from == STATE_ERROR
                  || from == STATE_PAIRING,
              "IDLE entered from %d", from);
 
-    if (from == STATE_INIT) {
+    if (from == STATE_BOOT) {
         uplink_wake();
     }
     if (!uplink_link_up()) {

@@ -1,10 +1,10 @@
 #include "ble/ble_service.h"
 #include "common/enum_to_string.h"
+#include "fsm/state_boot.h"
 #include "fsm/state_common.h"
 #include "fsm/state_error.h"
+#include "fsm/state_fault.h"
 #include "fsm/state_idle.h"
-#include "fsm/state_init.h"
-#include "fsm/state_init_fault.h"
 #include "fsm/state_machine.h"
 #include "fsm/state_measuring.h"
 #include "fsm/state_pairing.h"
@@ -38,11 +38,11 @@ LOG_MODULE_REGISTER(fsm, LOG_LEVEL_INF);
 K_MSGQ_DEFINE(fsm_msgq, sizeof(state_event_e), 16, 4);
 
 static const struct state_transition state_transitions[] = {
-    { STATE_INIT, STATE_EVENT_INIT_OK, STATE_IDLE },
-    { STATE_INIT, STATE_EVENT_INIT_FAIL, STATE_INIT_FAULT },
-    { STATE_INIT, STATE_EVENT_BATTERY_CRITICAL, STATE_SHUTDOWN },
-    { STATE_INIT_FAULT, STATE_EVENT_BUTTON_SHORT, STATE_INIT },
-    { STATE_INIT_FAULT, STATE_EVENT_BATTERY_CRITICAL, STATE_SHUTDOWN },
+    { STATE_BOOT, STATE_EVENT_INIT_OK, STATE_IDLE },
+    { STATE_BOOT, STATE_EVENT_INIT_FAIL, STATE_FAULT },
+    { STATE_BOOT, STATE_EVENT_BATTERY_CRITICAL, STATE_SHUTDOWN },
+    { STATE_FAULT, STATE_EVENT_BUTTON_SHORT, STATE_BOOT },
+    { STATE_FAULT, STATE_EVENT_BATTERY_CRITICAL, STATE_SHUTDOWN },
     { STATE_IDLE, STATE_EVENT_BUTTON_SHORT, STATE_MEASURING },
     { STATE_IDLE, STATE_EVENT_AUTO_TRIGGER, STATE_MEASURING },
     { STATE_IDLE, STATE_EVENT_TIMER_TRIGGER, STATE_MEASURING },
@@ -61,10 +61,10 @@ static const struct state_transition state_transitions[] = {
     { STATE_PAIRING, STATE_EVENT_BUTTON_SHORT, STATE_IDLE },
     { STATE_PAIRING, STATE_EVENT_PAIRING_TIMEOUT, STATE_IDLE },
     { STATE_PAIRING, STATE_EVENT_BATTERY_CRITICAL, STATE_SHUTDOWN },
-    { STATE_SLEEP, STATE_EVENT_BUTTON_SHORT, STATE_INIT },
+    { STATE_SLEEP, STATE_EVENT_BUTTON_SHORT, STATE_BOOT },
     { STATE_SLEEP, STATE_EVENT_BATTERY_CRITICAL, STATE_SHUTDOWN },
-    { STATE_SHUTDOWN, STATE_EVENT_BATTERY_MARGIN_OK, STATE_INIT },
-    { STATE_SHUTDOWN, STATE_EVENT_BUTTON_SHORT, STATE_INIT },
+    { STATE_SHUTDOWN, STATE_EVENT_BATTERY_MARGIN_OK, STATE_BOOT },
+    { STATE_SHUTDOWN, STATE_EVENT_BUTTON_SHORT, STATE_BOOT },
 };
 
 static state_top_e state;
@@ -90,8 +90,8 @@ static bool radio_on(void)
         case STATE_ERROR:
         case STATE_PAIRING:
             return true;
-        case STATE_INIT:
-        case STATE_INIT_FAULT:
+        case STATE_BOOT:
+        case STATE_FAULT:
         case STATE_SLEEP:
         case STATE_SHUTDOWN:
             return false;
@@ -120,12 +120,12 @@ static void state_enter(state_top_e from, state_event_e event, state_top_e to)
     led_clear_all();
 
     switch (to) {
-        case STATE_INIT:
-            state_init_run(from);
+        case STATE_BOOT:
+            state_boot_run(from);
             break;
 
-        case STATE_INIT_FAULT:
-            state_init_fault_run(from);
+        case STATE_FAULT:
+            state_fault_run(from);
             break;
 
         case STATE_IDLE:
@@ -153,7 +153,7 @@ static void state_enter(state_top_e from, state_event_e event, state_top_e to)
             break;
 
         case STATE_SHUTDOWN:
-            shutdown_needs_press = from == STATE_INIT_FAULT;
+            shutdown_needs_press = from == STATE_FAULT;
             state_shutdown_run(from);
             break;
     }
@@ -206,8 +206,8 @@ static bool internal_event(state_event_e event)
             return state_idle_process_event(event);
         case STATE_PROCESSING:
             return state_processing_process_event(event);
-        case STATE_INIT:
-        case STATE_INIT_FAULT:
+        case STATE_BOOT:
+        case STATE_FAULT:
         case STATE_MEASURING:
         case STATE_ERROR:
         case STATE_PAIRING:
@@ -230,9 +230,9 @@ void state_machine_init(void)
     for (int i = 0; i < FSM_TIMER_COUNT; i++) {
         k_work_init_delayable(&timers[i].dwork, timer_handler);
     }
-    state = STATE_INIT;
+    state = STATE_BOOT;
     LOG_INF("start -> %s", state_to_string(state));
-    state_init_run(STATE_INIT);
+    state_boot_run(STATE_BOOT);
 }
 
 void state_machine_process_event(state_event_e event)

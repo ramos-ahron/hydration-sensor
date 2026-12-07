@@ -8,7 +8,7 @@
 extern struct k_msgq fsm_msgq;
 
 typedef enum {
-    FSM_TIMER_INIT,
+    FSM_TIMER_BOOT,
     FSM_TIMER_SLEEP_GUARD,
     FSM_TIMER_MEASURE,
     FSM_TIMER_PAIRING,
