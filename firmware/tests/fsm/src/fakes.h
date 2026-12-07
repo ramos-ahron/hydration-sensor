@@ -57,4 +57,6 @@ void fake_record_init_return_set(int err);
 
 void fake_afe_init_return_set(int err);
 
+void fake_ble_disconnect_return_set(int err);
+
 #endif

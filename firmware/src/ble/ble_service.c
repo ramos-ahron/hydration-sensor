@@ -282,17 +282,18 @@ void ble_adv_stop(void)
     stop_adv();
 }
 
-void ble_disconnect(void)
+int ble_disconnect(void)
 {
     struct bt_conn *conn = current_conn;
 
     if (!conn) {
-        return;
+        return -ENOTCONN;
     }
     int err = bt_conn_disconnect(conn, BT_HCI_ERR_REMOTE_USER_TERM_CONN);
     if (err) {
         LOG_ERR("Disconnect failed (err %d)", err);
     }
+    return err;
 }
 
 bool ble_subscribed(void)

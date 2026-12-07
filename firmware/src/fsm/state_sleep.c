@@ -16,7 +16,7 @@ void state_sleep_run(state_top_e from)
 
     pipeline_stop();
     ble_adv_stop();
-    ble_disconnect();
+    (void)ble_disconnect();
     uplink_link_lost();
     led_request(LED_PRIO_POWER, LED_WHITE, LED_PAT_BEAT, SLEEP_BEAT_MS, 0);
 }

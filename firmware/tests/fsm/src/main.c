@@ -2,6 +2,7 @@
 #include "fakes.h"
 #include "fsm/state_common.h"
 #include "fsm/state_machine.h"
+#include "fsm/uplink.h"
 #include "hs/thresholds.h"
 #include "pipeline/pipeline.h"
 #include "safety/safety.h"
@@ -124,6 +125,7 @@ static void go_to(state_top_e target)
 
 static void go_to_connected(state_top_e target)
 {
+    fake_ble_disconnect_return_set(0);
     process(STATE_EVENT_INIT_OK);
     process(STATE_EVENT_CONNECTION_COMPLETE);
     walk_from_idle(target);
@@ -216,6 +218,7 @@ static void before(void *f)
     ARG_UNUSED(f);
 
     fake_reset();
+    uplink_link_lost();
     restart_init();
 }
 
@@ -342,7 +345,6 @@ ZTEST(fsm, test_sleep_guard_waits_while_measuring)
 {
     go_to(STATE_MEASURING);
     zassert_equal(fake_calls()->pipeline_measure, 1, "no measurement");
-    fsm_timer_stop(FSM_TIMER_SLEEP_GUARD);
     k_msgq_purge(&fsm_msgq);
     process(STATE_EVENT_SLEEP_GUARD);
     assert_state(STATE_MEASURING, "SLEEP_GUARD while measuring");
@@ -572,6 +574,71 @@ ZTEST(fsm, test_link_lost_in_pairing_keeps_pairing_advertising)
     zassert_equal(fake_calls()->pipeline_measure, 0, "the press in PAIRING started a measurement");
 }
 
+ZTEST(fsm, test_connect_queued_behind_pairing_keeps_pairing)
+{
+    fake_unsent_set(true);
+    fake_ble_disconnect_return_set(0);
+    go_to(STATE_PAIRING);
+
+    const struct fake_calls was = *fake_calls();
+
+    process(STATE_EVENT_CONNECTION_COMPLETE);
+    assert_state(STATE_PAIRING, "CONNECTION_COMPLETE of the link PAIRING dropped");
+    process(STATE_EVENT_TX_KICK);
+    zassert_equal(fake_calls()->ble_send, was.ble_send, "the Uplink sent on the dropped link");
+    process(STATE_EVENT_LINK_LOST);
+    assert_state(STATE_PAIRING, "LINK_LOST of the dropped link");
+    zassert_equal(fake_calls()->ble_adv_bonded, was.ble_adv_bonded,
+                  "LINK_LOST in PAIRING advertised to the bonded laptop");
+    process(STATE_EVENT_CONNECTION_COMPLETE);
+    assert_state(STATE_IDLE, "CONNECTION_COMPLETE after the dropped link is gone");
+}
+
+ZTEST(fsm, test_connection_outside_the_radio_states_is_dropped)
+{
+    const state_top_e states[] = { STATE_BOOT, STATE_FAULT, STATE_SLEEP, STATE_SHUTDOWN };
+
+    for (size_t i = 0; i < ARRAY_SIZE(states); i++) {
+        before(NULL);
+        fake_unsent_set(true);
+        if (states[i] == STATE_SHUTDOWN) {
+            shut_down_from(STATE_IDLE);
+        } else {
+            go_to(states[i]);
+        }
+
+        const struct fake_calls was = *fake_calls();
+
+        process(STATE_EVENT_CONNECTION_COMPLETE);
+        zassert_equal(state_machine_state(), states[i], "CONNECTION_COMPLETE in %d: state %d",
+                      states[i], state_machine_state());
+        zassert_equal(fake_calls()->ble_disconnect, was.ble_disconnect + 1,
+                      "CONNECTION_COMPLETE in %d did not drop the link", states[i]);
+        process(STATE_EVENT_TX_KICK);
+        zassert_equal(fake_calls()->ble_send, was.ble_send, "the Uplink sent in %d", states[i]);
+    }
+}
+
+ZTEST(fsm, test_link_lost_outside_the_radio_states_does_not_advertise)
+{
+    const state_top_e states[] = { STATE_BOOT, STATE_FAULT, STATE_SLEEP, STATE_SHUTDOWN };
+
+    for (size_t i = 0; i < ARRAY_SIZE(states); i++) {
+        before(NULL);
+        if (states[i] == STATE_SHUTDOWN) {
+            shut_down_from(STATE_IDLE);
+        } else {
+            go_to(states[i]);
+        }
+
+        const int bonded = fake_calls()->ble_adv_bonded;
+
+        process(STATE_EVENT_LINK_LOST);
+        zassert_equal(fake_calls()->ble_adv_bonded, bonded, "LINK_LOST in %d advertised",
+                      states[i]);
+    }
+}
+
 ZTEST(fsm, test_press_in_fault_restarts_boot)
 {
     go_to(STATE_FAULT);
@@ -597,6 +664,7 @@ ZTEST(fsm, test_stored_result_is_an_unsent_record_and_kicks_the_uplink)
 
     fake_pipeline_result_set(&r);
     measure_until_computed();
+    assert_state(STATE_IDLE, "COMPUTE_DONE with the Record stored");
     zassert_true(process_posted(STATE_EVENT_TX_KICK), "no TX_KICK after the Record was stored");
     assert_stored(&r);
     assert_state(STATE_IDLE, "the stored Record");
@@ -629,6 +697,7 @@ ZTEST(fsm, test_write_error_shows_the_storage_led_until_a_press)
 {
     fake_record_put_return_set(-EIO);
     measure_until_computed();
+    assert_state(STATE_ERROR, "COMPUTE_DONE with a write error");
     zassert_false(process_posted(STATE_EVENT_TX_KICK), "TX_KICK for a Record that was not stored");
     zassert_equal(fake_calls()->record_put, 1, "record_put called %d times, want 1",
                   fake_calls()->record_put);

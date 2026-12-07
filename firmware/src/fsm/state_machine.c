@@ -20,7 +20,8 @@
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
 
-#define BATTERY_BEAT_MS 5000
+#define BATTERY_BEAT_MS         5000
+#define SHUTDOWN_PRESS_FLASH_MS 2000
 
 struct state_transition {
     state_top_e from;
@@ -175,7 +176,7 @@ static bool link_event(state_event_e event)
 {
     if (event == STATE_EVENT_CONNECTION_COMPLETE) {
         if (!radio_on()) {
-            ble_disconnect();
+            (void)ble_disconnect();
             return true;
         }
         uplink_connected();
@@ -199,18 +200,34 @@ static bool link_event(state_event_e event)
     return false;
 }
 
+static bool store_computed_result(state_event_e event)
+{
+    if (event != STATE_EVENT_COMPUTE_DONE) {
+        return false;
+    }
+
+    const int err = state_processing_store_result();
+
+    if (err == 0) {
+        fsm_post(STATE_EVENT_TX_KICK);
+    }
+    (void)transition(err == 0 ? STATE_EVENT_STORE_DONE : STATE_EVENT_WRITE_ERROR);
+    return true;
+}
+
 static bool internal_event(state_event_e event)
 {
     switch (state) {
         case STATE_IDLE:
             return state_idle_process_event(event);
         case STATE_PROCESSING:
-            return state_processing_process_event(event);
+            return store_computed_result(event);
+        case STATE_PAIRING:
+            return state_pairing_process_event(event);
         case STATE_BOOT:
         case STATE_FAULT:
         case STATE_MEASURING:
         case STATE_ERROR:
-        case STATE_PAIRING:
         case STATE_SLEEP:
         case STATE_SHUTDOWN:
             return false;
@@ -253,12 +270,12 @@ void state_machine_process_event(state_event_e event)
         const bool press_leaves = shutdown_needs_press && battery_level() != BATTERY_LEVEL_CRITICAL;
 
         if (!press_leaves) {
-            led_request(LED_PRIO_FAULT, LED_RED, LED_PAT_FAST, 0, 2000);
+            led_request(LED_PRIO_FAULT, LED_RED, LED_PAT_FAST, 0, SHUTDOWN_PRESS_FLASH_MS);
             return;
         }
     }
 
-    if (link_event(event) || internal_event(event)) {
+    if (internal_event(event) || link_event(event)) {
         return;
     }
     (void)transition(event);

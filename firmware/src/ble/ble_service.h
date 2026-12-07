@@ -13,7 +13,7 @@ void ble_adv_pairing(void);
 
 void ble_adv_stop(void);
 
-void ble_disconnect(void);
+int ble_disconnect(void);
 
 bool ble_subscribed(void);
 

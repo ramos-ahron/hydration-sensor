@@ -20,6 +20,7 @@ static struct pipeline_result result;
 static int record_put_err;
 static int record_init_err;
 static int afe_init_err;
+static int ble_disconnect_err;
 
 void fake_reset(void)
 {
@@ -30,6 +31,7 @@ void fake_reset(void)
     record_put_err = 0;
     record_init_err = 0;
     afe_init_err = 0;
+    ble_disconnect_err = -ENOTCONN;
 }
 
 const struct fake_calls *fake_calls(void)
@@ -65,6 +67,11 @@ void fake_record_init_return_set(int err)
 void fake_afe_init_return_set(int err)
 {
     afe_init_err = err;
+}
+
+void fake_ble_disconnect_return_set(int err)
+{
+    ble_disconnect_err = err;
 }
 
 void led_request(led_prio_e prio, led_color_e color, led_pattern_e pattern, uint32_t period_ms,
@@ -113,9 +120,10 @@ void ble_adv_stop(void)
     calls.ble_adv_stop++;
 }
 
-void ble_disconnect(void)
+int ble_disconnect(void)
 {
     calls.ble_disconnect++;
+    return ble_disconnect_err;
 }
 
 int ble_send(const uint8_t *rec, size_t len, uint16_t session_id, uint16_t sequence, size_t *frag)

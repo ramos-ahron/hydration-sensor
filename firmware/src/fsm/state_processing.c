@@ -18,20 +18,6 @@ void state_processing_run(state_top_e from)
     pipeline_process();
 }
 
-bool state_processing_process_event(state_event_e event)
-{
-    if (event != STATE_EVENT_COMPUTE_DONE) {
-        return false;
-    }
-    if (state_processing_store_result() != 0) {
-        fsm_post(STATE_EVENT_WRITE_ERROR);
-        return true;
-    }
-    fsm_post(STATE_EVENT_STORE_DONE);
-    fsm_post(STATE_EVENT_TX_KICK);
-    return true;
-}
-
 int state_processing_store_result(void)
 {
     struct packet pkt;
