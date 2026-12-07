@@ -6,7 +6,6 @@
 #include "fsm/state_machine.h"
 #include "fsm/state_shutdown.h"
 #include "fsm/state_sleep.h"
-#include "fsm/state_sleep_prep.h"
 #include "safety/safety.h"
 #include "ui/led.h"
 
@@ -36,9 +35,8 @@ static const struct state_transition state_transitions[] = {
     { STATE_INIT, STATE_EVENT_BATTERY_CRITICAL, STATE_SHUTDOWN },
     { STATE_INIT_FAULT, STATE_EVENT_BUTTON_SHORT, STATE_INIT },
     { STATE_INIT_FAULT, STATE_EVENT_BATTERY_CRITICAL, STATE_SHUTDOWN },
-    { STATE_ACTIVE, STATE_EVENT_SLEEP_GUARD, STATE_SLEEP_PREP },
+    { STATE_ACTIVE, STATE_EVENT_SLEEP_GUARD, STATE_SLEEP },
     { STATE_ACTIVE, STATE_EVENT_BATTERY_CRITICAL, STATE_SHUTDOWN },
-    { STATE_SLEEP_PREP, STATE_EVENT_PREP_COMPLETE, STATE_SLEEP },
     { STATE_SLEEP, STATE_EVENT_BUTTON_SHORT, STATE_INIT },
     { STATE_SLEEP, STATE_EVENT_BATTERY_CRITICAL, STATE_SHUTDOWN },
     { STATE_SHUTDOWN, STATE_EVENT_BATTERY_MARGIN_OK, STATE_INIT },
@@ -81,10 +79,6 @@ static void state_enter(state_top_e from, state_event_e event, state_top_e to)
 
         case STATE_ACTIVE:
             state_active_run(from);
-            break;
-
-        case STATE_SLEEP_PREP:
-            state_sleep_prep_run(from);
             break;
 
         case STATE_SLEEP:

@@ -79,13 +79,9 @@ static void go_to(state_top_e target)
         case STATE_ACTIVE:
             process(STATE_EVENT_INIT_OK);
             break;
-        case STATE_SLEEP_PREP:
+        case STATE_SLEEP:
             go_to(STATE_ACTIVE);
             process(STATE_EVENT_SLEEP_GUARD);
-            break;
-        case STATE_SLEEP:
-            go_to(STATE_SLEEP_PREP);
-            process(STATE_EVENT_PREP_COMPLETE);
             break;
         case STATE_SHUTDOWN:
             zassert_unreachable("use shut_down_from() to reach SHUTDOWN");
@@ -318,7 +314,7 @@ ZTEST(fsm, test_sleep_guard_waits_once_for_an_unsent_record)
                  "the timer did not start again while a Record is unsent");
 
     process(STATE_EVENT_SLEEP_GUARD);
-    zassert_equal(state_machine_state(), STATE_SLEEP_PREP,
+    zassert_equal(state_machine_state(), STATE_SLEEP,
                   "SLEEP_GUARD while CONNECTED with a stalled Uplink: state %d",
                   state_machine_state());
 }
@@ -329,23 +325,23 @@ ZTEST(fsm, test_sleep_guard_sleeps_when_connected_with_nothing_unsent)
     process(STATE_EVENT_CONNECTION_COMPLETE);
     process(STATE_EVENT_TX_KICK);
     process(STATE_EVENT_SLEEP_GUARD);
-    zassert_equal(state_machine_state(), STATE_SLEEP_PREP,
+    zassert_equal(state_machine_state(), STATE_SLEEP,
                   "SLEEP_GUARD while CONNECTED with no unsent Record: state %d",
                   state_machine_state());
 }
 
-ZTEST(fsm, test_sleep_prep_stops_the_pipeline_and_ble_then_sleeps)
+ZTEST(fsm, test_sleep_stops_the_pipeline_and_the_radio_until_a_short_press)
 {
     struct fake_calls was;
 
     go_to(STATE_ACTIVE);
     was = *fake_calls();
     process(STATE_EVENT_SLEEP_GUARD);
-    zassert_equal(state_machine_state(), STATE_SLEEP_PREP, "SLEEP_GUARD in ACTIVE: state %d",
+    zassert_equal(state_machine_state(), STATE_SLEEP, "SLEEP_GUARD in ACTIVE: state %d",
                   state_machine_state());
-    assert_stopped_since(&was, "SLEEP_GUARD to SLEEP_PREP");
-    zassert_true(process_posted(STATE_EVENT_PREP_COMPLETE), "SLEEP_PREP posted no PREP_COMPLETE");
-    zassert_equal(state_machine_state(), STATE_SLEEP, "PREP_COMPLETE: state %d",
+    assert_stopped_since(&was, "SLEEP_GUARD to SLEEP");
+    process(STATE_EVENT_BUTTON_SHORT);
+    zassert_equal(state_machine_state(), STATE_INIT, "short press in SLEEP: state %d",
                   state_machine_state());
 }
 

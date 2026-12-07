@@ -11,8 +11,6 @@ const char *state_to_string(state_top_e value)
             return "INIT_FAULT";
         case STATE_ACTIVE:
             return "ACTIVE";
-        case STATE_SLEEP_PREP:
-            return "SLEEP_PREP";
         case STATE_SLEEP:
             return "SLEEP";
         case STATE_SHUTDOWN:
@@ -32,8 +30,6 @@ const char *state_event_to_string(state_event_e value)
             return "INIT_OK";
         case STATE_EVENT_INIT_FAIL:
             return "INIT_FAIL";
-        case STATE_EVENT_PREP_COMPLETE:
-            return "PREP_COMPLETE";
         case STATE_EVENT_SLEEP_GUARD:
             return "SLEEP_GUARD";
         case STATE_EVENT_BATTERY_CRITICAL:
