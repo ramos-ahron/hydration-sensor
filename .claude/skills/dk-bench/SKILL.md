@@ -94,7 +94,7 @@ uv run ble_decode.py --count 3
 ```
 
 - The board advertises only while awake. Wake it with `hs press short` just before the decoder starts.
-- `hs press long` opens the pairing window. Without a bond, the board does not advertise in BLE_IDLE.
+- `hs press long` opens the pairing window. Without a bond, the board does not advertise in IDLE.
 - Check what the decoder printed against the device log and `hs store stat` (`unsent`).
 - Switching the laptop's Bluetooth radio off cuts every Bluetooth device. Ask the user each time.
 

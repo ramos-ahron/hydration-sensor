@@ -10,7 +10,7 @@ choice FSM_MEASURE_MODE
 	prompt "Measurement mode"
 	default FSM_MEASURE_MODE_MANUAL
 	help
-	  Selects the M_IDLE -> MEASURING trigger.
+	  Selects the IDLE -> MEASURING trigger.
 
 config FSM_MEASURE_MODE_MANUAL
 	bool "Manual"

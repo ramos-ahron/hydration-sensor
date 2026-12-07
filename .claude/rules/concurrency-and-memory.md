@@ -21,7 +21,7 @@ input callbacks, and the shell thread.
 - Every other context (timer handlers, BLE callbacks, the button callback, the battery work item,
   the pipeline work queue) only posts events with `fsm_post()`, which does not block and drops
   the event with a warning when the queue is full. Only `fsm_post()` writes to `fsm_msgq`.
-- Call the functions in `uplink.h` and `state_ble.h`, and `pipeline_stop()`, only from the state
+- Call the functions in `uplink.h` and the `state_*.h` headers, and `pipeline_stop()`, only from the state
   machine thread. `pipeline_stop()` blocks until a running step ends.
 - The sensor thread (`sensor_sampler`, priority `SENSOR_THREAD_PRIORITY`) samples the
   accelerometer between `sensor_sampling_begin()` and `sensor_sampling_end_wait()`. Its priority

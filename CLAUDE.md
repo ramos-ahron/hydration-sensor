@@ -29,7 +29,8 @@ Machine paths and personal preferences belong in `CLAUDE.local.md`.
 
 - `main.c` starts the modules and runs the state machine loop on the main thread.
   Only that thread changes state machine data; other contexts post events with `fsm_post()`.
-- `fsm/` has one file pair per state: INIT, INIT_FAULT, ACTIVE, MEASUREMENT, the BLE region, SLEEP_PREP, SLEEP and SHUTDOWN.
+- `fsm/` has one file pair per state: BOOT, FAULT, IDLE, MEASURING, PROCESSING, ERROR, PAIRING, SLEEP and SHUTDOWN.
+  The BLE link is a flag in the Uplink, not a state.
   `docs/state_machine.puml` is the diagram.
 - `fsm/uplink.c` is the **Uplink**: it sends unsent Records from the **Log** one at a time, at least once, oldest first.
 - `pipeline/` runs a measurement on its own work queue and produces a Record or a **Reject** through `bioz/` and `sensors/`.

@@ -133,8 +133,10 @@ Notes:
 - The board keeps the bond.
   Run `hs ble unpair` to remove it.
   A laptop with a bond can connect again without a pairing window.
-  In BLE_IDLE the board advertises to its bonded laptop only, and a connection goes from BLE_IDLE straight to CONNECTED.
-  Without a bond, BLE_IDLE does not advertise.
+  In IDLE with no link the board advertises to its bonded laptop only, and that laptop connects without a pairing window.
+  Without a bond, IDLE does not advertise.
+- A long press in IDLE while a laptop is connected drops the link and opens the pairing window.
+  A long press in MEASURING, PROCESSING or ERROR does nothing.
 - At the default MTU of 23 a record takes 2 fragments.
   Windows usually negotiates a larger MTU (65 in testing), so the 18-byte record goes in 1 fragment.
 
@@ -155,7 +157,7 @@ The names below are the ones in `src/pipeline/pipeline.h`:
 | ----: | -------------------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------- |
 |     0 | `PIPELINE_REJECT_NONE`     | Accepted. The measurement and the computation worked.                                                        | No result color in this build.      |
 |     1 | `PIPELINE_REJECT_CHARGING` | The VBUS lockout stopped the measurement. The AFE did not run, and the computation is skipped.               | No error LED. The Record is stored. |
-|     2 | `PIPELINE_REJECT_AFE`      | The AFE measurement failed, or the board did not drive the AFE because the drive watchdog is unavailable.    | Red SLOW (SENSOR_ERROR)             |
+|     2 | `PIPELINE_REJECT_AFE`      | The AFE measurement failed, or the board did not drive the AFE because the drive watchdog is unavailable.    | Red SLOW (ERROR)                    |
 |     3 | `PIPELINE_REJECT_MATH`     | A computation step (`bioz_calibrate`, `bioz_fit`, `bioz_quality`, `bioz_score`) failed.                      | No error LED. The Record is stored. |
 |     4 | `PIPELINE_REJECT_MOTION`   | The board moved during the sweep: `a_rms_mm_s2` is above `MOTION_REJECT_MM_S2`. The computation is skipped. | No error LED. The Record is stored. |
 

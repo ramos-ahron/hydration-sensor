@@ -128,5 +128,5 @@ It does not run `native_sim`; CI runs those tests after a push.
 
 - `native_sim` tests and the GitHub Actions workflows run only in CI, after a push.
 - `ble_send()` has no test at its own seam: no suite builds `ble_service.c`, because it needs most of the Bluetooth host faked.
-- The INIT_FAULT path and a real failed watchdog init cannot be triggered from the shell. `tests/fsm` and the `hs.pipeline.wdt_init_fault` scenario cover them with fakes.
+- The FAULT path and a real failed watchdog init cannot be triggered from the shell. `tests/fsm` and the `hs.pipeline.wdt_init_fault` scenario cover them with fakes.
 - SHUTDOWN current draw has not been measured.
