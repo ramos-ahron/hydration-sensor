@@ -90,6 +90,7 @@ void led_clear(led_prio_e prio)
 
 void led_clear_all(void)
 {
+    calls.led_clear_all++;
 }
 
 int ble_init(void)

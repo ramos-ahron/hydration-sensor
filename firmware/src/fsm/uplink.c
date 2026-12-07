@@ -14,6 +14,7 @@
 
 LOG_MODULE_DECLARE(fsm, LOG_LEVEL_INF);
 
+static bool link_up;
 static bool in_flight;
 static bool tx_stalled;
 static uint8_t tx_buf[RECORD_MAX_LEN];
@@ -100,12 +101,7 @@ static void send_next_unsent(void)
     send_frags();
 }
 
-void uplink_wake(void)
-{
-    connect_credit = true;
-}
-
-void uplink_reset(void)
+static void reset(void)
 {
     in_flight = false;
     tx_stalled = false;
@@ -115,16 +111,38 @@ void uplink_reset(void)
     tx_from = (uint16_t)(record_next_id() - record_count());
 }
 
+void uplink_wake(void)
+{
+    connect_credit = true;
+}
+
 void uplink_connected(void)
 {
+    reset();
+    link_up = true;
     if (connect_credit) {
         connect_credit = false;
         progressed = true;
     }
+    fsm_post(STATE_EVENT_TX_KICK);
+}
+
+void uplink_link_lost(void)
+{
+    reset();
+    link_up = false;
+}
+
+bool uplink_link_up(void)
+{
+    return link_up;
 }
 
 bool uplink_process_event(state_event_e event)
 {
+    if (!link_up) {
+        return false;
+    }
     if ((event == STATE_EVENT_TX_KICK || event == STATE_EVENT_BLE_SUBSCRIBED) && !in_flight) {
         if (!atomic_get(&read_wait)) {
             send_next_unsent();
@@ -156,7 +174,7 @@ bool uplink_sleep_period_end(void)
 
     progressed = false;
     period_next = next;
-    return unsent && moved;
+    return link_up && unsent && moved;
 }
 
 uint32_t uplink_skip_count(void)

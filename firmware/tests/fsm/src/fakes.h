@@ -27,6 +27,7 @@ struct fake_record_put {
 struct fake_calls {
     int led_request;
     int led_clear;
+    int led_clear_all;
     int led_clear_prio[LED_PRIO_COUNT];
     int ble_adv_bonded;
     int ble_adv_pairing;

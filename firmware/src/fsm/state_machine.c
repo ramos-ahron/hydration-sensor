@@ -1,11 +1,17 @@
+#include "ble/ble_service.h"
 #include "common/enum_to_string.h"
-#include "fsm/state_active.h"
 #include "fsm/state_common.h"
+#include "fsm/state_error.h"
+#include "fsm/state_idle.h"
 #include "fsm/state_init.h"
 #include "fsm/state_init_fault.h"
 #include "fsm/state_machine.h"
+#include "fsm/state_measuring.h"
+#include "fsm/state_pairing.h"
+#include "fsm/state_processing.h"
 #include "fsm/state_shutdown.h"
 #include "fsm/state_sleep.h"
+#include "fsm/uplink.h"
 #include "safety/safety.h"
 #include "ui/led.h"
 
@@ -13,6 +19,8 @@
 
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
+
+#define BATTERY_BEAT_MS 5000
 
 struct state_transition {
     state_top_e from;
@@ -30,13 +38,29 @@ LOG_MODULE_REGISTER(fsm, LOG_LEVEL_INF);
 K_MSGQ_DEFINE(fsm_msgq, sizeof(state_event_e), 16, 4);
 
 static const struct state_transition state_transitions[] = {
-    { STATE_INIT, STATE_EVENT_INIT_OK, STATE_ACTIVE },
+    { STATE_INIT, STATE_EVENT_INIT_OK, STATE_IDLE },
     { STATE_INIT, STATE_EVENT_INIT_FAIL, STATE_INIT_FAULT },
     { STATE_INIT, STATE_EVENT_BATTERY_CRITICAL, STATE_SHUTDOWN },
     { STATE_INIT_FAULT, STATE_EVENT_BUTTON_SHORT, STATE_INIT },
     { STATE_INIT_FAULT, STATE_EVENT_BATTERY_CRITICAL, STATE_SHUTDOWN },
-    { STATE_ACTIVE, STATE_EVENT_SLEEP_GUARD, STATE_SLEEP },
-    { STATE_ACTIVE, STATE_EVENT_BATTERY_CRITICAL, STATE_SHUTDOWN },
+    { STATE_IDLE, STATE_EVENT_BUTTON_SHORT, STATE_MEASURING },
+    { STATE_IDLE, STATE_EVENT_AUTO_TRIGGER, STATE_MEASURING },
+    { STATE_IDLE, STATE_EVENT_TIMER_TRIGGER, STATE_MEASURING },
+    { STATE_IDLE, STATE_EVENT_BUTTON_LONG, STATE_PAIRING },
+    { STATE_IDLE, STATE_EVENT_SLEEP_GUARD, STATE_SLEEP },
+    { STATE_IDLE, STATE_EVENT_BATTERY_CRITICAL, STATE_SHUTDOWN },
+    { STATE_MEASURING, STATE_EVENT_ACQUIRED_SAMPLES, STATE_PROCESSING },
+    { STATE_MEASURING, STATE_EVENT_SENSOR_FAULT, STATE_ERROR },
+    { STATE_MEASURING, STATE_EVENT_BATTERY_CRITICAL, STATE_SHUTDOWN },
+    { STATE_PROCESSING, STATE_EVENT_STORE_DONE, STATE_IDLE },
+    { STATE_PROCESSING, STATE_EVENT_WRITE_ERROR, STATE_ERROR },
+    { STATE_PROCESSING, STATE_EVENT_BATTERY_CRITICAL, STATE_SHUTDOWN },
+    { STATE_ERROR, STATE_EVENT_BUTTON_SHORT, STATE_IDLE },
+    { STATE_ERROR, STATE_EVENT_BATTERY_CRITICAL, STATE_SHUTDOWN },
+    { STATE_PAIRING, STATE_EVENT_CONNECTION_COMPLETE, STATE_IDLE },
+    { STATE_PAIRING, STATE_EVENT_BUTTON_SHORT, STATE_IDLE },
+    { STATE_PAIRING, STATE_EVENT_PAIRING_TIMEOUT, STATE_IDLE },
+    { STATE_PAIRING, STATE_EVENT_BATTERY_CRITICAL, STATE_SHUTDOWN },
     { STATE_SLEEP, STATE_EVENT_BUTTON_SHORT, STATE_INIT },
     { STATE_SLEEP, STATE_EVENT_BATTERY_CRITICAL, STATE_SHUTDOWN },
     { STATE_SHUTDOWN, STATE_EVENT_BATTERY_MARGIN_OK, STATE_INIT },
@@ -55,6 +79,33 @@ static void timer_handler(struct k_work *work)
         CONTAINER_OF(k_work_delayable_from_work(work), struct fsm_timer_slot, dwork);
 
     fsm_post(slot->event);
+}
+
+static bool radio_on(void)
+{
+    switch (state) {
+        case STATE_IDLE:
+        case STATE_MEASURING:
+        case STATE_PROCESSING:
+        case STATE_ERROR:
+        case STATE_PAIRING:
+            return true;
+        case STATE_INIT:
+        case STATE_INIT_FAULT:
+        case STATE_SLEEP:
+        case STATE_SHUTDOWN:
+            return false;
+    }
+    return false;
+}
+
+static void battery_led(void)
+{
+    if (radio_on() && battery_level() == BATTERY_LEVEL_LOW) {
+        led_request(LED_PRIO_BATTERY, LED_YELLOW, LED_PAT_BEAT, BATTERY_BEAT_MS, 0);
+    } else {
+        led_clear(LED_PRIO_BATTERY);
+    }
 }
 
 static void state_enter(state_top_e from, state_event_e event, state_top_e to)
@@ -77,8 +128,24 @@ static void state_enter(state_top_e from, state_event_e event, state_top_e to)
             state_init_fault_run(from);
             break;
 
-        case STATE_ACTIVE:
-            state_active_run(from);
+        case STATE_IDLE:
+            state_idle_run(from);
+            break;
+
+        case STATE_MEASURING:
+            state_measuring_run(from);
+            break;
+
+        case STATE_PROCESSING:
+            state_processing_run(from);
+            break;
+
+        case STATE_ERROR:
+            state_error_run(from, event);
+            break;
+
+        case STATE_PAIRING:
+            state_pairing_run(from);
             break;
 
         case STATE_SLEEP:
@@ -90,6 +157,65 @@ static void state_enter(state_top_e from, state_event_e event, state_top_e to)
             state_shutdown_run(from);
             break;
     }
+    battery_led();
+}
+
+static bool transition(state_event_e event)
+{
+    for (size_t i = 0; i < ARRAY_SIZE(state_transitions); i++) {
+        if (state == state_transitions[i].from && event == state_transitions[i].event) {
+            state_enter(state_transitions[i].from, event, state_transitions[i].to);
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool link_event(state_event_e event)
+{
+    if (event == STATE_EVENT_CONNECTION_COMPLETE) {
+        if (!radio_on()) {
+            ble_disconnect();
+            return true;
+        }
+        uplink_connected();
+        (void)transition(event);
+        led_request(LED_PRIO_BLE, LED_BLUE, LED_PAT_TRIPLE, 0, 0);
+        return true;
+    }
+    if (event == STATE_EVENT_LINK_LOST) {
+        uplink_link_lost();
+        if (radio_on() && state != STATE_PAIRING) {
+            ble_adv_bonded();
+        }
+        return true;
+    }
+    if (event == STATE_EVENT_TX_KICK
+        || event == STATE_EVENT_TX_DONE
+        || event == STATE_EVENT_BLE_SUBSCRIBED) {
+        (void)uplink_process_event(event);
+        return true;
+    }
+    return false;
+}
+
+static bool internal_event(state_event_e event)
+{
+    switch (state) {
+        case STATE_IDLE:
+            return state_idle_process_event(event);
+        case STATE_PROCESSING:
+            return state_processing_process_event(event);
+        case STATE_INIT:
+        case STATE_INIT_FAULT:
+        case STATE_MEASURING:
+        case STATE_ERROR:
+        case STATE_PAIRING:
+        case STATE_SLEEP:
+        case STATE_SHUTDOWN:
+            return false;
+    }
+    return false;
 }
 
 void fsm_post(state_event_e event)
@@ -112,16 +238,15 @@ void state_machine_init(void)
 void state_machine_process_event(state_event_e event)
 {
     if (event == STATE_EVENT_BATTERY_CHANGED) {
-        if ((state == STATE_INIT
-             || state == STATE_INIT_FAULT
-             || state == STATE_ACTIVE
-             || state == STATE_SLEEP)
-            && battery_level() == BATTERY_LEVEL_CRITICAL) {
+        if (state != STATE_SHUTDOWN && battery_level() == BATTERY_LEVEL_CRITICAL) {
             event = STATE_EVENT_BATTERY_CRITICAL;
         } else if (state == STATE_SHUTDOWN
                    && !shutdown_needs_press
                    && battery_level() != BATTERY_LEVEL_CRITICAL) {
             event = STATE_EVENT_BATTERY_MARGIN_OK;
+        } else if (state != STATE_SHUTDOWN) {
+            battery_led();
+            return;
         }
     } else if (state == STATE_SHUTDOWN && event == STATE_EVENT_BUTTON_SHORT) {
         const bool press_leaves = shutdown_needs_press && battery_level() != BATTERY_LEVEL_CRITICAL;
@@ -132,16 +257,10 @@ void state_machine_process_event(state_event_e event)
         }
     }
 
-    if (state == STATE_ACTIVE && state_active_process_event(event)) {
+    if (link_event(event) || internal_event(event)) {
         return;
     }
-
-    for (size_t i = 0; i < ARRAY_SIZE(state_transitions); i++) {
-        if (state == state_transitions[i].from && event == state_transitions[i].event) {
-            state_enter(state_transitions[i].from, event, state_transitions[i].to);
-            return;
-        }
-    }
+    (void)transition(event);
 }
 
 state_top_e state_machine_state(void)

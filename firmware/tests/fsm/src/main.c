@@ -2,7 +2,6 @@
 #include "fakes.h"
 #include "fsm/state_common.h"
 #include "fsm/state_machine.h"
-#include "fsm/state_measurement.h"
 #include "hs/thresholds.h"
 #include "pipeline/pipeline.h"
 #include "safety/safety.h"
@@ -68,6 +67,36 @@ static void battery_changes_to(battery_level_e level)
     process(STATE_EVENT_BATTERY_CHANGED);
 }
 
+static void walk_from_idle(state_top_e target)
+{
+    switch (target) {
+        case STATE_IDLE:
+            break;
+        case STATE_MEASURING:
+            process(STATE_EVENT_BUTTON_SHORT);
+            break;
+        case STATE_PROCESSING:
+            walk_from_idle(STATE_MEASURING);
+            process(STATE_EVENT_ACQUIRED_SAMPLES);
+            break;
+        case STATE_ERROR:
+            walk_from_idle(STATE_MEASURING);
+            process(STATE_EVENT_SENSOR_FAULT);
+            break;
+        case STATE_PAIRING:
+            process(STATE_EVENT_BUTTON_LONG);
+            break;
+        case STATE_SLEEP:
+            process(STATE_EVENT_SLEEP_GUARD);
+            break;
+        case STATE_INIT:
+        case STATE_INIT_FAULT:
+        case STATE_SHUTDOWN:
+            zassert_unreachable("%d is not reached from IDLE", target);
+            break;
+    }
+}
+
 static void go_to(state_top_e target)
 {
     switch (target) {
@@ -76,18 +105,29 @@ static void go_to(state_top_e target)
         case STATE_INIT_FAULT:
             process(STATE_EVENT_INIT_FAIL);
             break;
-        case STATE_ACTIVE:
-            process(STATE_EVENT_INIT_OK);
-            break;
+        case STATE_IDLE:
+        case STATE_MEASURING:
+        case STATE_PROCESSING:
+        case STATE_ERROR:
+        case STATE_PAIRING:
         case STATE_SLEEP:
-            go_to(STATE_ACTIVE);
-            process(STATE_EVENT_SLEEP_GUARD);
+            process(STATE_EVENT_INIT_OK);
+            walk_from_idle(target);
             break;
         case STATE_SHUTDOWN:
             zassert_unreachable("use shut_down_from() to reach SHUTDOWN");
             break;
     }
     zassert_equal(state_machine_state(), target, "go_to(%d) ended in %d", target,
+                  state_machine_state());
+}
+
+static void go_to_connected(state_top_e target)
+{
+    process(STATE_EVENT_INIT_OK);
+    process(STATE_EVENT_CONNECTION_COMPLETE);
+    walk_from_idle(target);
+    zassert_equal(state_machine_state(), target, "go_to_connected(%d) ended in %d", target,
                   state_machine_state());
 }
 
@@ -120,13 +160,11 @@ static void shut_down_from(state_top_e from)
     assert_stopped_since(&was, where);
 }
 
-static void measure_until_result_ready(void)
+static void measure_until_computed(void)
 {
-    go_to(STATE_ACTIVE);
-    process(STATE_EVENT_BUTTON_SHORT);
-    process(STATE_EVENT_ACQUIRED_SAMPLES);
+    go_to(STATE_PROCESSING);
+    zassert_equal(fake_calls()->record_put, 0, "a Record was stored before COMPUTE_DONE");
     process(STATE_EVENT_COMPUTE_DONE);
-    zassert_equal(fake_calls()->record_put, 0, "a Record was stored before RESULT_TO_STORE");
 }
 
 static void assert_stored(const struct pipeline_result *want)
@@ -167,6 +205,12 @@ static void assert_red_fast_2s(void)
                   (unsigned int)fake_calls()->led_last.duration_ms);
 }
 
+static void assert_state(state_top_e want, const char *after)
+{
+    zassert_equal(state_machine_state(), want, "%s: state %d, want %d", after,
+                  state_machine_state(), want);
+}
+
 static void before(void *f)
 {
     ARG_UNUSED(f);
@@ -179,7 +223,9 @@ ZTEST_SUITE(fsm, NULL, NULL, before, NULL, NULL);
 
 ZTEST(fsm, test_battery_critical_shuts_down_from_every_state)
 {
-    const state_top_e states[] = { STATE_INIT, STATE_INIT_FAULT, STATE_ACTIVE, STATE_SLEEP };
+    const state_top_e states[] = { STATE_INIT,      STATE_INIT_FAULT, STATE_IDLE,
+                                   STATE_MEASURING, STATE_PROCESSING, STATE_ERROR,
+                                   STATE_PAIRING,   STATE_SLEEP };
 
     for (size_t i = 0; i < ARRAY_SIZE(states); i++) {
         before(NULL);
@@ -189,7 +235,7 @@ ZTEST(fsm, test_battery_critical_shuts_down_from_every_state)
 
 ZTEST(fsm, test_shutdown_recovers_at_low_by_itself)
 {
-    const state_top_e states[] = { STATE_INIT, STATE_ACTIVE, STATE_SLEEP };
+    const state_top_e states[] = { STATE_INIT, STATE_IDLE, STATE_SLEEP };
 
     for (size_t i = 0; i < ARRAY_SIZE(states); i++) {
         before(NULL);
@@ -226,22 +272,24 @@ ZTEST(fsm, test_shutdown_from_init_fault_leaves_on_press)
                   state_machine_state());
 }
 
-ZTEST(fsm, test_shutdown_from_active_after_init_fault_recovers_by_itself)
+ZTEST(fsm, test_shutdown_from_idle_after_init_fault_recovers_by_itself)
 {
     shut_down_from(STATE_INIT_FAULT);
     battery_changes_to(BATTERY_LEVEL_LOW);
     process(STATE_EVENT_BUTTON_SHORT);
     zassert_equal(state_machine_state(), STATE_INIT, "short press at LOW: state %d",
                   state_machine_state());
-    shut_down_from(STATE_ACTIVE);
+    shut_down_from(STATE_IDLE);
     battery_changes_to(BATTERY_LEVEL_LOW);
-    zassert_equal(state_machine_state(), STATE_INIT, "LOW in SHUTDOWN from ACTIVE: state %d",
+    zassert_equal(state_machine_state(), STATE_INIT, "LOW in SHUTDOWN from IDLE: state %d",
                   state_machine_state());
 }
 
 ZTEST(fsm, test_shutdown_press_at_critical_flashes_red)
 {
-    const state_top_e states[] = { STATE_INIT, STATE_INIT_FAULT, STATE_ACTIVE, STATE_SLEEP };
+    const state_top_e states[] = { STATE_INIT,      STATE_INIT_FAULT, STATE_IDLE,
+                                   STATE_MEASURING, STATE_PROCESSING, STATE_ERROR,
+                                   STATE_PAIRING,   STATE_SLEEP };
 
     for (size_t i = 0; i < ARRAY_SIZE(states); i++) {
         before(NULL);
@@ -254,105 +302,113 @@ ZTEST(fsm, test_shutdown_press_at_critical_flashes_red)
     }
 }
 
-ZTEST(fsm, test_pairing_button_short_goes_to_ble_only)
+ZTEST(fsm, test_short_press_in_pairing_starts_no_measurement)
 {
-    go_to(STATE_ACTIVE);
-    process(STATE_EVENT_BUTTON_LONG);
+    go_to(STATE_PAIRING);
     zassert_equal(fake_calls()->ble_adv_pairing, 1, "PAIRING not entered");
+    assert_led_last(LED_PRIO_BLE, LED_BLUE, LED_PAT_SLOW);
     const int bonded = fake_calls()->ble_adv_bonded;
 
     process(STATE_EVENT_BUTTON_SHORT);
+    assert_state(STATE_IDLE, "short press in PAIRING");
     zassert_equal(fake_calls()->ble_adv_bonded, bonded + 1, "PAIRING did not end");
     zassert_equal(fake_calls()->pipeline_measure, 0, "the press also started a measurement");
 
     process(STATE_EVENT_BUTTON_SHORT);
+    assert_state(STATE_MEASURING, "short press in IDLE");
     zassert_equal(fake_calls()->pipeline_measure, 1, "no measurement outside PAIRING");
+}
+
+ZTEST(fsm, test_pairing_ends_when_a_laptop_connects_or_times_out)
+{
+    go_to(STATE_PAIRING);
+
+    int bonded = fake_calls()->ble_adv_bonded;
+
+    process(STATE_EVENT_CONNECTION_COMPLETE);
+    assert_state(STATE_IDLE, "CONNECTION_COMPLETE in PAIRING");
+    zassert_equal(fake_calls()->ble_adv_bonded, bonded,
+                  "IDLE advertised to the bonded laptop with the link up");
+    assert_led_last(LED_PRIO_BLE, LED_BLUE, LED_PAT_TRIPLE);
+
+    before(NULL);
+    go_to(STATE_PAIRING);
+    bonded = fake_calls()->ble_adv_bonded;
+    process(STATE_EVENT_PAIRING_TIMEOUT);
+    assert_state(STATE_IDLE, "PAIRING_TIMEOUT in PAIRING");
+    zassert_equal(fake_calls()->ble_adv_bonded, bonded + 1,
+                  "IDLE did not advertise to the bonded laptop with no link");
 }
 
 ZTEST(fsm, test_sleep_guard_waits_while_measuring)
 {
-    go_to(STATE_ACTIVE);
-    process(STATE_EVENT_BUTTON_SHORT);
+    go_to(STATE_MEASURING);
     zassert_equal(fake_calls()->pipeline_measure, 1, "no measurement");
     fsm_timer_stop(FSM_TIMER_SLEEP_GUARD);
     k_msgq_purge(&fsm_msgq);
     process(STATE_EVENT_SLEEP_GUARD);
-    zassert_equal(state_machine_state(), STATE_ACTIVE, "SLEEP_GUARD while measuring: state %d",
-                  state_machine_state());
+    assert_state(STATE_MEASURING, "SLEEP_GUARD while measuring");
     zassert_false(event_posted_within(STATE_EVENT_SLEEP_GUARD, GUARD_WAIT_MS),
                   "the timer started again while measuring");
 }
 
-ZTEST(fsm, test_sleep_guard_restarts_in_pairing)
+ZTEST(fsm, test_sleep_guard_starts_again_when_pairing_ends)
 {
-    go_to(STATE_ACTIVE);
-    process(STATE_EVENT_BUTTON_LONG);
-    zassert_equal(fake_calls()->ble_adv_pairing, 1, "PAIRING not entered");
-    fsm_timer_stop(FSM_TIMER_SLEEP_GUARD);
+    go_to(STATE_PAIRING);
     k_msgq_purge(&fsm_msgq);
     process(STATE_EVENT_SLEEP_GUARD);
-    zassert_equal(state_machine_state(), STATE_ACTIVE, "SLEEP_GUARD in PAIRING: state %d",
-                  state_machine_state());
+    assert_state(STATE_PAIRING, "SLEEP_GUARD in PAIRING");
+    process(STATE_EVENT_BUTTON_SHORT);
+    assert_state(STATE_IDLE, "short press in PAIRING");
     zassert_true(event_posted_within(STATE_EVENT_SLEEP_GUARD, GUARD_WAIT_MS),
-                 "the timer did not start again in PAIRING");
+                 "the timer did not start again when PAIRING ended");
 }
 
 ZTEST(fsm, test_sleep_guard_waits_once_for_an_unsent_record)
 {
-    go_to(STATE_ACTIVE);
     fake_unsent_set(true);
-    process(STATE_EVENT_CONNECTION_COMPLETE);
+    go_to_connected(STATE_IDLE);
     process(STATE_EVENT_TX_KICK);
     zassert_equal(fake_calls()->ble_send, 1, "the Uplink did not try to send");
     fsm_timer_stop(FSM_TIMER_SLEEP_GUARD);
     k_msgq_purge(&fsm_msgq);
     process(STATE_EVENT_SLEEP_GUARD);
-    zassert_equal(state_machine_state(), STATE_ACTIVE,
-                  "SLEEP_GUARD while CONNECTED with an unsent Record: state %d",
-                  state_machine_state());
+    assert_state(STATE_IDLE, "SLEEP_GUARD while connected with an unsent Record");
     zassert_true(event_posted_within(STATE_EVENT_SLEEP_GUARD, GUARD_WAIT_MS),
                  "the timer did not start again while a Record is unsent");
 
     process(STATE_EVENT_SLEEP_GUARD);
-    zassert_equal(state_machine_state(), STATE_SLEEP,
-                  "SLEEP_GUARD while CONNECTED with a stalled Uplink: state %d",
-                  state_machine_state());
+    assert_state(STATE_SLEEP, "SLEEP_GUARD while connected with a stalled Uplink");
 }
 
 ZTEST(fsm, test_sleep_guard_sleeps_when_connected_with_nothing_unsent)
 {
-    go_to(STATE_ACTIVE);
-    process(STATE_EVENT_CONNECTION_COMPLETE);
+    go_to_connected(STATE_IDLE);
     process(STATE_EVENT_TX_KICK);
     process(STATE_EVENT_SLEEP_GUARD);
-    zassert_equal(state_machine_state(), STATE_SLEEP,
-                  "SLEEP_GUARD while CONNECTED with no unsent Record: state %d",
-                  state_machine_state());
+    assert_state(STATE_SLEEP, "SLEEP_GUARD while connected with no unsent Record");
 }
 
 ZTEST(fsm, test_sleep_stops_the_pipeline_and_the_radio_until_a_short_press)
 {
     struct fake_calls was;
 
-    go_to(STATE_ACTIVE);
+    go_to(STATE_IDLE);
     was = *fake_calls();
     process(STATE_EVENT_SLEEP_GUARD);
-    zassert_equal(state_machine_state(), STATE_SLEEP, "SLEEP_GUARD in ACTIVE: state %d",
-                  state_machine_state());
+    assert_state(STATE_SLEEP, "SLEEP_GUARD in IDLE");
     assert_stopped_since(&was, "SLEEP_GUARD to SLEEP");
     process(STATE_EVENT_BUTTON_SHORT);
-    zassert_equal(state_machine_state(), STATE_INIT, "short press in SLEEP: state %d",
-                  state_machine_state());
+    assert_state(STATE_INIT, "short press in SLEEP");
 }
 
-ZTEST(fsm, test_battery_changed_in_active_sets_the_battery_led_only)
+ZTEST(fsm, test_battery_changed_in_idle_sets_the_battery_led_only)
 {
-    go_to(STATE_ACTIVE);
+    go_to(STATE_IDLE);
 
     const int requests = fake_calls()->led_request;
     battery_changes_to(BATTERY_LEVEL_LOW);
-    zassert_equal(state_machine_state(), STATE_ACTIVE, "LOW in ACTIVE: state %d",
-                  state_machine_state());
+    assert_state(STATE_IDLE, "LOW in IDLE");
     zassert_equal(fake_calls()->led_request, requests + 1, "no battery LED request");
     assert_led_last(LED_PRIO_BATTERY, LED_YELLOW, LED_PAT_BEAT);
     zassert_equal(fake_calls()->led_last.period_ms, 5000, "period %u ms, want 5000",
@@ -360,40 +416,35 @@ ZTEST(fsm, test_battery_changed_in_active_sets_the_battery_led_only)
 
     const int clears = fake_calls()->led_clear;
     battery_changes_to(BATTERY_LEVEL_OK);
-    zassert_equal(state_machine_state(), STATE_ACTIVE, "OK in ACTIVE: state %d",
-                  state_machine_state());
+    assert_state(STATE_IDLE, "OK in IDLE");
     zassert_equal(fake_calls()->led_clear, clears + 1, "the battery LED stayed on");
 }
 
-ZTEST(fsm, test_measurement_region_gets_the_event_before_the_ble_region)
+ZTEST(fsm, test_long_press_while_connected_opens_pairing)
 {
-    go_to(STATE_ACTIVE);
+    fake_unsent_set(true);
+    go_to_connected(STATE_IDLE);
+    assert_led_last(LED_PRIO_BLE, LED_BLUE, LED_PAT_TRIPLE);
 
-    process(STATE_EVENT_CONNECTION_COMPLETE);
-    zassert_equal(fake_calls()->led_last.prio, LED_PRIO_BLE, "CONNECTION_COMPLETE: prio %d",
-                  fake_calls()->led_last.prio);
-    zassert_equal(fake_calls()->led_last.pattern, LED_PAT_TRIPLE, "pattern %d",
-                  fake_calls()->led_last.pattern);
-
-    process(STATE_EVENT_BUTTON_SHORT);
-    zassert_equal(fake_calls()->pipeline_measure, 1, "no measurement");
+    const struct fake_calls was = *fake_calls();
 
     process(STATE_EVENT_BUTTON_LONG);
-    zassert_equal(fake_calls()->ble_adv_bonded, 1, "BUTTON_LONG left CONNECTED while measuring");
-    process(STATE_EVENT_ACQUIRED_SAMPLES);
-    process(STATE_EVENT_COMPUTE_DONE);
-    process(STATE_EVENT_RESULT_TO_STORE);
-    process(STATE_EVENT_STORE_DONE);
-    process(STATE_EVENT_BUTTON_LONG);
-    zassert_equal(fake_calls()->ble_adv_bonded, 2, "BUTTON_LONG did not leave CONNECTED when idle");
+    assert_state(STATE_PAIRING, "long press while connected");
+    zassert_equal(fake_calls()->ble_disconnect, was.ble_disconnect + 1,
+                  "PAIRING dropped the link %d times, want 1",
+                  fake_calls()->ble_disconnect - was.ble_disconnect);
+    zassert_equal(fake_calls()->ble_adv_pairing, was.ble_adv_pairing + 1,
+                  "PAIRING did not advertise to all laptops");
+    assert_led_last(LED_PRIO_BLE, LED_BLUE, LED_PAT_SLOW);
+    process(STATE_EVENT_TX_KICK);
+    zassert_equal(fake_calls()->ble_send, was.ble_send,
+                  "the Uplink sent after PAIRING dropped the link");
 }
 
 ZTEST(fsm, test_uplink_sends_while_measuring)
 {
-    go_to(STATE_ACTIVE);
     fake_unsent_set(true);
-    process(STATE_EVENT_CONNECTION_COMPLETE);
-    process(STATE_EVENT_BUTTON_SHORT);
+    go_to_connected(STATE_MEASURING);
     process(STATE_EVENT_TX_KICK);
     zassert_equal(fake_calls()->ble_send, 1, "TX_KICK in MEASURING: %d sends, want 1",
                   fake_calls()->ble_send);
@@ -401,14 +452,11 @@ ZTEST(fsm, test_uplink_sends_while_measuring)
     process(STATE_EVENT_TX_KICK);
     zassert_equal(fake_calls()->ble_send, 2, "TX_KICK in PROCESSING: %d sends, want 2",
                   fake_calls()->ble_send);
-    zassert_true(state_measurement_busy(), "the Uplink ended the measurement");
+    assert_state(STATE_PROCESSING, "TX_KICK in PROCESSING");
 
     before(NULL);
-    go_to(STATE_ACTIVE);
     fake_unsent_set(true);
-    process(STATE_EVENT_CONNECTION_COMPLETE);
-    process(STATE_EVENT_BUTTON_SHORT);
-    process(STATE_EVENT_SENSOR_FAULT);
+    go_to_connected(STATE_ERROR);
     k_msgq_purge(&fsm_msgq);
     process(STATE_EVENT_TX_KICK);
     zassert_equal(fake_calls()->ble_send, 1, "TX_KICK in ERROR: %d sends, want 1",
@@ -417,8 +465,7 @@ ZTEST(fsm, test_uplink_sends_while_measuring)
 
 ZTEST(fsm, test_idle_keeps_the_link_after_a_measurement)
 {
-    go_to(STATE_ACTIVE);
-    process(STATE_EVENT_CONNECTION_COMPLETE);
+    go_to_connected(STATE_IDLE);
 
     const struct fake_calls was = *fake_calls();
 
@@ -426,12 +473,12 @@ ZTEST(fsm, test_idle_keeps_the_link_after_a_measurement)
     process(STATE_EVENT_ACQUIRED_SAMPLES);
     process(STATE_EVENT_COMPUTE_DONE);
     (void)process_posted(STATE_EVENT_TX_KICK);
-    zassert_true(state_measurement_idle(), "the stored Record did not return to IDLE");
+    assert_state(STATE_IDLE, "the stored Record");
     process(STATE_EVENT_BUTTON_SHORT);
     process(STATE_EVENT_SENSOR_FAULT);
     (void)process_posted(STATE_EVENT_TX_KICK);
     process(STATE_EVENT_BUTTON_SHORT);
-    zassert_true(state_measurement_idle(), "the press did not leave ERROR");
+    assert_state(STATE_IDLE, "short press in ERROR");
     zassert_equal(fake_calls()->ble_disconnect, was.ble_disconnect,
                   "IDLE after a measurement dropped the link %d times",
                   fake_calls()->ble_disconnect - was.ble_disconnect);
@@ -442,13 +489,11 @@ ZTEST(fsm, test_idle_keeps_the_link_after_a_measurement)
 
 ZTEST(fsm, test_link_lost_advertises_to_the_bonded_laptop_again)
 {
-    go_to(STATE_ACTIVE);
-    process(STATE_EVENT_CONNECTION_COMPLETE);
+    go_to_connected(STATE_IDLE);
 
     int bonded = fake_calls()->ble_adv_bonded;
 
     process(STATE_EVENT_LINK_LOST);
-    (void)process_posted(STATE_EVENT_BLE_IDLE);
     zassert_equal(fake_calls()->ble_adv_bonded, bonded + 1, "LINK_LOST in IDLE: %d adverts, want 1",
                   fake_calls()->ble_adv_bonded - bonded);
 
@@ -457,43 +502,42 @@ ZTEST(fsm, test_link_lost_advertises_to_the_bonded_laptop_again)
     k_msgq_purge(&fsm_msgq);
     bonded = fake_calls()->ble_adv_bonded;
     process(STATE_EVENT_LINK_LOST);
-    (void)process_posted(STATE_EVENT_BLE_IDLE);
     zassert_equal(fake_calls()->ble_adv_bonded, bonded + 1,
                   "LINK_LOST in MEASURING: %d adverts, want 1",
                   fake_calls()->ble_adv_bonded - bonded);
-    zassert_true(state_measurement_busy(), "LINK_LOST ended the measurement");
+    assert_state(STATE_MEASURING, "LINK_LOST in MEASURING");
 }
 
 ZTEST(fsm, test_long_press_while_measuring_is_ignored)
 {
-    go_to(STATE_ACTIVE);
-    process(STATE_EVENT_CONNECTION_COMPLETE);
-    process(STATE_EVENT_BUTTON_SHORT);
+    const state_top_e states[] = { STATE_MEASURING, STATE_PROCESSING, STATE_ERROR };
 
-    const struct fake_calls was = *fake_calls();
+    for (size_t i = 0; i < ARRAY_SIZE(states); i++) {
+        before(NULL);
+        go_to_connected(states[i]);
 
-    process(STATE_EVENT_BUTTON_LONG);
-    process(STATE_EVENT_ACQUIRED_SAMPLES);
-    process(STATE_EVENT_BUTTON_LONG);
-    zassert_true(state_measurement_busy(), "a long press ended the measurement");
-    zassert_equal(fake_calls()->ble_adv_pairing, was.ble_adv_pairing,
-                  "a long press while measuring opened pairing");
-    zassert_equal(fake_calls()->ble_disconnect, was.ble_disconnect,
-                  "a long press while measuring dropped the link");
-    zassert_equal(fake_calls()->ble_adv_bonded, was.ble_adv_bonded,
-                  "a long press while measuring advertised");
+        const struct fake_calls was = *fake_calls();
+
+        process(STATE_EVENT_BUTTON_LONG);
+        zassert_equal(state_machine_state(), states[i], "long press in %d: state %d", states[i],
+                      state_machine_state());
+        zassert_equal(fake_calls()->ble_adv_pairing, was.ble_adv_pairing,
+                      "a long press in %d opened pairing", states[i]);
+        zassert_equal(fake_calls()->ble_disconnect, was.ble_disconnect,
+                      "a long press in %d dropped the link", states[i]);
+        zassert_equal(fake_calls()->ble_adv_bonded, was.ble_adv_bonded,
+                      "a long press in %d advertised", states[i]);
+    }
 }
 
 ZTEST(fsm, test_link_lost_in_pairing_keeps_pairing_advertising)
 {
-    go_to(STATE_ACTIVE);
-    process(STATE_EVENT_BUTTON_LONG);
+    go_to(STATE_PAIRING);
     zassert_equal(fake_calls()->ble_adv_pairing, 1, "PAIRING not entered");
 
     const int bonded = fake_calls()->ble_adv_bonded;
 
     process(STATE_EVENT_LINK_LOST);
-    (void)process_posted(STATE_EVENT_BLE_IDLE);
     zassert_equal(fake_calls()->ble_adv_bonded, bonded,
                   "LINK_LOST in PAIRING advertised to the bonded laptop");
     process(STATE_EVENT_BUTTON_SHORT);
@@ -506,16 +550,14 @@ ZTEST(fsm, test_press_in_init_fault_restarts_init)
 {
     go_to(STATE_INIT_FAULT);
     process(STATE_EVENT_BUTTON_SHORT);
-    zassert_equal(state_machine_state(), STATE_INIT, "press in INIT_FAULT: state %d",
-                  state_machine_state());
+    assert_state(STATE_INIT, "press in INIT_FAULT");
 }
 
-ZTEST(fsm, test_init_ok_in_active_is_ignored)
+ZTEST(fsm, test_init_ok_in_idle_is_ignored)
 {
-    go_to(STATE_ACTIVE);
+    go_to(STATE_IDLE);
     process(STATE_EVENT_INIT_OK);
-    zassert_equal(state_machine_state(), STATE_ACTIVE, "INIT_OK in ACTIVE: state %d",
-                  state_machine_state());
+    assert_state(STATE_IDLE, "INIT_OK in IDLE");
 }
 
 ZTEST(fsm, test_stored_result_is_an_unsent_record_and_kicks_the_uplink)
@@ -528,10 +570,10 @@ ZTEST(fsm, test_stored_result_is_an_unsent_record_and_kicks_the_uplink)
     };
 
     fake_pipeline_result_set(&r);
-    measure_until_result_ready();
+    measure_until_computed();
     zassert_true(process_posted(STATE_EVENT_TX_KICK), "no TX_KICK after the Record was stored");
     assert_stored(&r);
-    zassert_true(state_measurement_idle(), "the measurement did not return to M_IDLE");
+    assert_state(STATE_IDLE, "the stored Record");
 }
 
 ZTEST(fsm, test_sensor_fault_stores_a_reject_and_kicks_the_uplink)
@@ -544,29 +586,34 @@ ZTEST(fsm, test_sensor_fault_stores_a_reject_and_kicks_the_uplink)
     };
 
     fake_pipeline_result_set(&r);
-    go_to(STATE_ACTIVE);
-    process(STATE_EVENT_BUTTON_SHORT);
-    process(STATE_EVENT_SENSOR_FAULT);
+    go_to(STATE_ERROR);
     assert_led_last(LED_PRIO_FAULT, LED_RED, LED_PAT_SLOW);
     zassert_true(process_posted(STATE_EVENT_TX_KICK), "no TX_KICK after the Reject was stored");
     assert_stored(&r);
+
+    const int clears = fake_calls()->led_clear_all;
+
+    process(STATE_EVENT_BUTTON_SHORT);
+    assert_state(STATE_IDLE, "short press in ERROR");
+    zassert_equal(fake_calls()->led_clear_all, clears + 1, "the press did not clear the red LED");
+    zassert_equal(fake_calls()->pipeline_measure, 1, "the press also started a measurement");
 }
 
 ZTEST(fsm, test_write_error_shows_the_storage_led_until_a_press)
 {
     fake_record_put_return_set(-EIO);
-    measure_until_result_ready();
+    measure_until_computed();
     zassert_false(process_posted(STATE_EVENT_TX_KICK), "TX_KICK for a Record that was not stored");
     zassert_equal(fake_calls()->record_put, 1, "record_put called %d times, want 1",
                   fake_calls()->record_put);
     assert_led_last(LED_PRIO_STORAGE, LED_YELLOW, LED_PAT_SLOW);
-    zassert_false(state_measurement_idle(), "M_IDLE after a write error");
+    assert_state(STATE_ERROR, "a write error");
 
-    const int storage_clears = fake_calls()->led_clear_prio[LED_PRIO_STORAGE];
+    const int clears = fake_calls()->led_clear_all;
 
     process(STATE_EVENT_BUTTON_SHORT);
-    zassert_true(state_measurement_idle(), "the press did not leave STORAGE_ERROR");
-    zassert_equal(fake_calls()->led_clear_prio[LED_PRIO_STORAGE], storage_clears + 1,
+    assert_state(STATE_IDLE, "short press in ERROR");
+    zassert_equal(fake_calls()->led_clear_all, clears + 1,
                   "the press did not clear the storage LED");
     zassert_equal(fake_calls()->pipeline_measure, 1, "the press also started a measurement");
 }

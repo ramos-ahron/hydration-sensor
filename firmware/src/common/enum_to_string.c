@@ -9,8 +9,16 @@ const char *state_to_string(state_top_e value)
             return "INIT";
         case STATE_INIT_FAULT:
             return "INIT_FAULT";
-        case STATE_ACTIVE:
-            return "ACTIVE";
+        case STATE_IDLE:
+            return "IDLE";
+        case STATE_MEASURING:
+            return "MEASURING";
+        case STATE_PROCESSING:
+            return "PROCESSING";
+        case STATE_ERROR:
+            return "ERROR";
+        case STATE_PAIRING:
+            return "PAIRING";
         case STATE_SLEEP:
             return "SLEEP";
         case STATE_SHUTDOWN:
@@ -40,16 +48,12 @@ const char *state_event_to_string(state_event_e value)
             return "AUTO_TRIGGER";
         case STATE_EVENT_TIMER_TRIGGER:
             return "TIMER_TRIGGER";
-        case STATE_EVENT_RETRY:
-            return "RETRY";
         case STATE_EVENT_ACQUIRED_SAMPLES:
             return "ACQUIRED_SAMPLES";
         case STATE_EVENT_SENSOR_FAULT:
             return "SENSOR_FAULT";
         case STATE_EVENT_COMPUTE_DONE:
             return "COMPUTE_DONE";
-        case STATE_EVENT_RESULT_TO_STORE:
-            return "RESULT_TO_STORE";
         case STATE_EVENT_STORE_DONE:
             return "STORE_DONE";
         case STATE_EVENT_WRITE_ERROR:
@@ -60,8 +64,6 @@ const char *state_event_to_string(state_event_e value)
             return "PAIRING_TIMEOUT";
         case STATE_EVENT_LINK_LOST:
             return "LINK_LOST";
-        case STATE_EVENT_BLE_IDLE:
-            return "BLE_IDLE";
         case STATE_EVENT_BLE_SUBSCRIBED:
             return "BLE_SUBSCRIBED";
         case STATE_EVENT_TX_KICK:
@@ -93,42 +95,6 @@ const char *led_color_to_string(led_color_e value)
             return "CYAN";
         case LED_WHITE:
             return "WHITE";
-    }
-    return "";
-}
-
-const char *measurement_state_to_string(measurement_state_e value)
-{
-    switch (value) {
-        case MEASUREMENT_STATE_M_IDLE:
-            return "M_IDLE";
-        case MEASUREMENT_STATE_MEASURING:
-            return "MEASURING";
-        case MEASUREMENT_STATE_PROCESSING:
-            return "PROCESSING";
-        case MEASUREMENT_STATE_SENSOR_ERROR:
-            return "SENSOR_ERROR";
-        case MEASUREMENT_STATE_RESULT_READY:
-            return "RESULT_READY";
-        case MEASUREMENT_STATE_STORE_LOCAL:
-            return "STORE_LOCAL";
-        case MEASUREMENT_STATE_STORAGE_ERROR:
-            return "STORAGE_ERROR";
-    }
-    return "";
-}
-
-const char *ble_state_to_string(ble_state_e value)
-{
-    switch (value) {
-        case BLE_STATE_BLE_IDLE:
-            return "BLE_IDLE";
-        case BLE_STATE_PAIRING:
-            return "PAIRING";
-        case BLE_STATE_CONNECTED:
-            return "CONNECTED";
-        case BLE_STATE_DISCONNECTED:
-            return "DISCONNECTED";
     }
     return "";
 }

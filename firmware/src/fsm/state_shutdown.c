@@ -1,6 +1,7 @@
 #include "ble/ble_service.h"
 #include "fsm/state_machine.h"
 #include "fsm/state_shutdown.h"
+#include "fsm/uplink.h"
 #include "pipeline/pipeline.h"
 
 #include <zephyr/sys/__assert.h>
@@ -10,7 +11,11 @@ void state_shutdown_run(state_top_e from)
 {
     __ASSERT(from == STATE_INIT
                  || from == STATE_INIT_FAULT
-                 || from == STATE_ACTIVE
+                 || from == STATE_IDLE
+                 || from == STATE_MEASURING
+                 || from == STATE_PROCESSING
+                 || from == STATE_ERROR
+                 || from == STATE_PAIRING
                  || from == STATE_SLEEP,
              "SHUTDOWN entered from %d", from);
     ARG_UNUSED(from);
@@ -18,4 +23,5 @@ void state_shutdown_run(state_top_e from)
     pipeline_stop();
     ble_adv_stop();
     ble_disconnect();
+    uplink_link_lost();
 }

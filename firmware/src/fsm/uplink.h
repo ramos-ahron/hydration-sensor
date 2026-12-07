@@ -8,9 +8,11 @@
 
 void uplink_wake(void);
 
-void uplink_reset(void);
-
 void uplink_connected(void);
+
+void uplink_link_lost(void);
+
+bool uplink_link_up(void);
 
 bool uplink_process_event(state_event_e event);
 
