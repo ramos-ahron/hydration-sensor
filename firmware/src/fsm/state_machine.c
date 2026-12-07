@@ -100,9 +100,14 @@ static bool radio_on(void)
     return false;
 }
 
+static bool state_shows_battery_beat(void)
+{
+    return state != STATE_BOOT && state != STATE_SLEEP && state != STATE_SHUTDOWN;
+}
+
 static void battery_led(void)
 {
-    if (state != STATE_SHUTDOWN && battery_level() == BATTERY_LEVEL_LOW) {
+    if (state_shows_battery_beat() && battery_level() == BATTERY_LEVEL_LOW) {
         led_request(LED_PRIO_BATTERY, LED_YELLOW, LED_PAT_BEAT, BATTERY_BEAT_MS, 0);
     } else {
         led_clear(LED_PRIO_BATTERY);

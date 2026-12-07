@@ -420,10 +420,28 @@ ZTEST(fsm, test_battery_changed_in_idle_sets_the_battery_led_only)
     zassert_equal(fake_calls()->led_clear, clears + 1, "the battery LED stayed on");
 }
 
-ZTEST(fsm, test_low_battery_beat_in_every_state_but_shutdown)
+ZTEST(fsm, test_low_battery_beat_outside_boot_sleep_and_shutdown)
 {
-    const state_top_e states[] = { STATE_BOOT,       STATE_FAULT, STATE_IDLE,    STATE_MEASURING,
-                                   STATE_PROCESSING, STATE_ERROR, STATE_PAIRING, STATE_SLEEP };
+    const state_top_e states[] = { STATE_FAULT,      STATE_IDLE,  STATE_MEASURING,
+                                   STATE_PROCESSING, STATE_ERROR, STATE_PAIRING };
+    const state_top_e white_states[] = { STATE_BOOT, STATE_SLEEP };
+
+    for (size_t i = 0; i < ARRAY_SIZE(white_states); i++) {
+        fake_reset();
+        fake_battery_level_set(BATTERY_LEVEL_LOW);
+        restart_init();
+        go_to(white_states[i]);
+        zassert_not_equal(fake_calls()->led_last.prio, LED_PRIO_BATTERY,
+                          "entering %d at LOW requested the battery beat", white_states[i]);
+
+        fake_reset();
+        restart_init();
+        go_to(white_states[i]);
+        battery_changes_to(BATTERY_LEVEL_LOW);
+        assert_state(white_states[i], "LOW in a white state");
+        zassert_not_equal(fake_calls()->led_last.prio, LED_PRIO_BATTERY,
+                          "OK to LOW in %d requested the battery beat", white_states[i]);
+    }
 
     for (size_t i = 0; i < ARRAY_SIZE(states); i++) {
         fake_reset();
