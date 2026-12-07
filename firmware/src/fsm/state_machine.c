@@ -101,7 +101,7 @@ static bool radio_on(void)
 
 static void battery_led(void)
 {
-    if (radio_on() && battery_level() == BATTERY_LEVEL_LOW) {
+    if (state != STATE_SHUTDOWN && battery_level() == BATTERY_LEVEL_LOW) {
         led_request(LED_PRIO_BATTERY, LED_YELLOW, LED_PAT_BEAT, BATTERY_BEAT_MS, 0);
     } else {
         led_clear(LED_PRIO_BATTERY);
@@ -233,6 +233,7 @@ void state_machine_init(void)
     state = STATE_BOOT;
     LOG_INF("start -> %s", state_to_string(state));
     state_boot_run(STATE_BOOT);
+    battery_led();
 }
 
 void state_machine_process_event(state_event_e event)

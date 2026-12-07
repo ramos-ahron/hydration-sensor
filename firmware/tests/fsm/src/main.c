@@ -418,6 +418,34 @@ ZTEST(fsm, test_battery_changed_in_idle_sets_the_battery_led_only)
     zassert_equal(fake_calls()->led_clear, clears + 1, "the battery LED stayed on");
 }
 
+ZTEST(fsm, test_low_battery_beat_in_every_state_but_shutdown)
+{
+    const state_top_e states[] = { STATE_BOOT,       STATE_FAULT, STATE_IDLE,    STATE_MEASURING,
+                                   STATE_PROCESSING, STATE_ERROR, STATE_PAIRING, STATE_SLEEP };
+
+    for (size_t i = 0; i < ARRAY_SIZE(states); i++) {
+        fake_reset();
+        fake_battery_level_set(BATTERY_LEVEL_LOW);
+        restart_init();
+        go_to(states[i]);
+
+        const struct fake_led_request *led = &fake_calls()->led_last;
+
+        zassert_true(led->prio == LED_PRIO_BATTERY
+                         && led->color == LED_YELLOW
+                         && led->pattern == LED_PAT_BEAT,
+                     "LOW in %d: last LED prio %d color %d pattern %d, want the yellow beat",
+                     states[i], led->prio, led->color, led->pattern);
+    }
+
+    before(NULL);
+    shut_down_from(STATE_FAULT);
+    battery_changes_to(BATTERY_LEVEL_LOW);
+    assert_state(STATE_SHUTDOWN, "LOW in SHUTDOWN from FAULT");
+    zassert_not_equal(fake_calls()->led_last.prio, LED_PRIO_BATTERY,
+                      "LOW in SHUTDOWN requested the battery beat");
+}
+
 ZTEST(fsm, test_long_press_while_connected_opens_pairing)
 {
     fake_unsent_set(true);
