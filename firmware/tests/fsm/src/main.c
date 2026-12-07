@@ -392,6 +392,120 @@ ZTEST(fsm, test_measurement_region_gets_the_event_before_the_ble_region)
     zassert_equal(fake_calls()->ble_adv_bonded, 2, "BUTTON_LONG did not leave CONNECTED when idle");
 }
 
+ZTEST(fsm, test_uplink_sends_while_measuring)
+{
+    go_to(STATE_ACTIVE);
+    fake_unsent_set(true);
+    process(STATE_EVENT_CONNECTION_COMPLETE);
+    process(STATE_EVENT_BUTTON_SHORT);
+    process(STATE_EVENT_TX_KICK);
+    zassert_equal(fake_calls()->ble_send, 1, "TX_KICK in MEASURING: %d sends, want 1",
+                  fake_calls()->ble_send);
+    process(STATE_EVENT_ACQUIRED_SAMPLES);
+    process(STATE_EVENT_TX_KICK);
+    zassert_equal(fake_calls()->ble_send, 2, "TX_KICK in PROCESSING: %d sends, want 2",
+                  fake_calls()->ble_send);
+    zassert_true(state_measurement_busy(), "the Uplink ended the measurement");
+
+    before(NULL);
+    go_to(STATE_ACTIVE);
+    fake_unsent_set(true);
+    process(STATE_EVENT_CONNECTION_COMPLETE);
+    process(STATE_EVENT_BUTTON_SHORT);
+    process(STATE_EVENT_SENSOR_FAULT);
+    k_msgq_purge(&fsm_msgq);
+    process(STATE_EVENT_TX_KICK);
+    zassert_equal(fake_calls()->ble_send, 1, "TX_KICK in ERROR: %d sends, want 1",
+                  fake_calls()->ble_send);
+}
+
+ZTEST(fsm, test_idle_keeps_the_link_after_a_measurement)
+{
+    go_to(STATE_ACTIVE);
+    process(STATE_EVENT_CONNECTION_COMPLETE);
+
+    const struct fake_calls was = *fake_calls();
+
+    process(STATE_EVENT_BUTTON_SHORT);
+    process(STATE_EVENT_ACQUIRED_SAMPLES);
+    process(STATE_EVENT_COMPUTE_DONE);
+    (void)process_posted(STATE_EVENT_TX_KICK);
+    zassert_true(state_measurement_idle(), "the stored Record did not return to IDLE");
+    process(STATE_EVENT_BUTTON_SHORT);
+    process(STATE_EVENT_SENSOR_FAULT);
+    (void)process_posted(STATE_EVENT_TX_KICK);
+    process(STATE_EVENT_BUTTON_SHORT);
+    zassert_true(state_measurement_idle(), "the press did not leave ERROR");
+    zassert_equal(fake_calls()->ble_disconnect, was.ble_disconnect,
+                  "IDLE after a measurement dropped the link %d times",
+                  fake_calls()->ble_disconnect - was.ble_disconnect);
+    zassert_equal(fake_calls()->ble_adv_bonded, was.ble_adv_bonded,
+                  "IDLE after a measurement advertised %d times with the link up",
+                  fake_calls()->ble_adv_bonded - was.ble_adv_bonded);
+}
+
+ZTEST(fsm, test_link_lost_advertises_to_the_bonded_laptop_again)
+{
+    go_to(STATE_ACTIVE);
+    process(STATE_EVENT_CONNECTION_COMPLETE);
+
+    int bonded = fake_calls()->ble_adv_bonded;
+
+    process(STATE_EVENT_LINK_LOST);
+    (void)process_posted(STATE_EVENT_BLE_IDLE);
+    zassert_equal(fake_calls()->ble_adv_bonded, bonded + 1, "LINK_LOST in IDLE: %d adverts, want 1",
+                  fake_calls()->ble_adv_bonded - bonded);
+
+    process(STATE_EVENT_CONNECTION_COMPLETE);
+    process(STATE_EVENT_BUTTON_SHORT);
+    k_msgq_purge(&fsm_msgq);
+    bonded = fake_calls()->ble_adv_bonded;
+    process(STATE_EVENT_LINK_LOST);
+    (void)process_posted(STATE_EVENT_BLE_IDLE);
+    zassert_equal(fake_calls()->ble_adv_bonded, bonded + 1,
+                  "LINK_LOST in MEASURING: %d adverts, want 1",
+                  fake_calls()->ble_adv_bonded - bonded);
+    zassert_true(state_measurement_busy(), "LINK_LOST ended the measurement");
+}
+
+ZTEST(fsm, test_long_press_while_measuring_is_ignored)
+{
+    go_to(STATE_ACTIVE);
+    process(STATE_EVENT_CONNECTION_COMPLETE);
+    process(STATE_EVENT_BUTTON_SHORT);
+
+    const struct fake_calls was = *fake_calls();
+
+    process(STATE_EVENT_BUTTON_LONG);
+    process(STATE_EVENT_ACQUIRED_SAMPLES);
+    process(STATE_EVENT_BUTTON_LONG);
+    zassert_true(state_measurement_busy(), "a long press ended the measurement");
+    zassert_equal(fake_calls()->ble_adv_pairing, was.ble_adv_pairing,
+                  "a long press while measuring opened pairing");
+    zassert_equal(fake_calls()->ble_disconnect, was.ble_disconnect,
+                  "a long press while measuring dropped the link");
+    zassert_equal(fake_calls()->ble_adv_bonded, was.ble_adv_bonded,
+                  "a long press while measuring advertised");
+}
+
+ZTEST(fsm, test_link_lost_in_pairing_keeps_pairing_advertising)
+{
+    go_to(STATE_ACTIVE);
+    process(STATE_EVENT_BUTTON_LONG);
+    zassert_equal(fake_calls()->ble_adv_pairing, 1, "PAIRING not entered");
+
+    const int bonded = fake_calls()->ble_adv_bonded;
+
+    process(STATE_EVENT_LINK_LOST);
+    (void)process_posted(STATE_EVENT_BLE_IDLE);
+    zassert_equal(fake_calls()->ble_adv_bonded, bonded,
+                  "LINK_LOST in PAIRING advertised to the bonded laptop");
+    process(STATE_EVENT_BUTTON_SHORT);
+    zassert_equal(fake_calls()->ble_adv_bonded, bonded + 1,
+                  "the press after LINK_LOST did not end PAIRING");
+    zassert_equal(fake_calls()->pipeline_measure, 0, "the press in PAIRING started a measurement");
+}
+
 ZTEST(fsm, test_press_in_init_fault_restarts_init)
 {
     go_to(STATE_INIT_FAULT);
