@@ -52,7 +52,7 @@ static bool led_phase(const struct led_slot *s, int64_t now, int64_t *next, bool
             break;
 
         case LED_PAT_TRIPLE:
-            if (t >= 5 * LED_FLASH_MS) {
+            if (t >= 5 * (int64_t)LED_FLASH_MS) {
                 *done = true;
                 return false;
             }
@@ -117,7 +117,7 @@ static void led_update(void)
     cur_color = led_resolve(now, &next);
 #if LED_HAVE_PINS
     for (size_t i = 0; i < ARRAY_SIZE(leds); i++) {
-        (void)gpio_pin_set_dt(&leds[i], (cur_color >> i) & 1);
+        (void)gpio_pin_set_dt(&leds[i], ((cur_color >> i) & 1U) != 0);
     }
 #endif
     if (next == LED_NEVER) {
