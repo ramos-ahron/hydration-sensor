@@ -37,7 +37,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            ninja-build gperf ccache dfu-util device-tree-compiler cmake wget xz-utils
+            ninja-build gperf ccache dfu-util device-tree-compiler cmake wget xz-utils \
+            clang libclang-rt-18-dev
           pip install west gcovr
 
       - name: Cache NCS workspace and toolchain
@@ -128,6 +129,12 @@ jobs:
       - name: Unit Test coverage
         run: bash app/ci/linux.sh coverage
 
+      - name: Fuzz packet_parse and the fragmenter
+        run: bash app/ci/linux.sh fuzz packet 60
+
+      - name: Fuzz the Log read path
+        run: bash app/ci/linux.sh fuzz log 60
+
       - name: Check that every CONFIG_ symbol the firmware uses is defined
         run: python3 app/firmware/tools/kconfig_refs.py build build-enum-off twister-out
 
@@ -145,3 +152,10 @@ jobs:
           name: coverage-${{ github.sha }}
           path: twister-cov/coverage
           if-no-files-found: error
+
+      - if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: fuzz-crash-${{ github.sha }}
+          path: fuzz-crash-*
+          if-no-files-found: ignore
