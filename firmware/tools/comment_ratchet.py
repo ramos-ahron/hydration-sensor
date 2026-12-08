@@ -11,7 +11,15 @@ from pathlib import Path
 BASELINE = Path(__file__).with_name("comment_baseline.json")
 C_SUFFIXES = {".c", ".h", ".cpp", ".hpp", ".cc", ".overlay", ".dts", ".dtsi"}
 HASH_SUFFIXES = {".cmake", ".conf", ".yaml", ".yml", ".toml", ".faults", ".sh"}
-HASH_NAMES = {".gitignore", ".gitattributes", ".clang-format", "CMakeLists.txt"}
+HASH_NAMES = {
+    ".gitignore",
+    ".gitattributes",
+    ".clang-format",
+    ".clang-tidy",
+    ".shellcheckrc",
+    "CMakeLists.txt",
+    "Dockerfile",
+}
 MARK = "\0"
 
 Span = tuple[int, int] | tuple[int, int, str]
@@ -25,6 +33,8 @@ def language(path):
         return "py"
     if p.suffix == ".puml":
         return "puml"
+    if p.suffix == ".ps1":
+        return "ps1"
     if p.name.startswith("Kconfig"):
         return "kconfig"
     if p.suffix in HASH_SUFFIXES or p.name in HASH_NAMES:
@@ -104,6 +114,12 @@ def puml_spans(src):
     return sorted(spans)
 
 
+def ps1_spans(src):
+    blocks = [m.span() for m in re.finditer(r"<#.*?(#>|\Z)", src, re.S)]
+    rest = [s for s in hash_spans(src) if not any(a <= s[0] < b for a, b in blocks)]
+    return sorted(blocks + rest)
+
+
 def py_spans(src):
     lines = src.split("\n")
     starts = [0]
@@ -146,6 +162,8 @@ def spans(path, src):
         return py_spans(src)
     if lang == "puml":
         return puml_spans(src)
+    if lang == "ps1":
+        return ps1_spans(src)
     if lang in ("hash", "kconfig"):
         return hash_spans(src, lang == "kconfig")
     return []
@@ -281,7 +299,13 @@ def selftest():
     py = 'class A:\n    """Doc."""\n\n\ndef f(): """d"""; return 1\n'
     expect(py_spans(py), py, 2, "class A:\n    pass\n\n\ndef f(): return 1\n")
     ast.parse(strip(py, py_spans(py)))
+    ps1 = "<# one\ntwo #>\n$a = 'x # y'\n$b = 1 # three\nWrite-Output \"#no\" <# four #>\n"
+    expect(ps1_spans(ps1), ps1, 3, "$a = 'x # y'\n$b = 1\nWrite-Output \"#no\"\n")
     assert language("firmware/tests/led/CMakeLists.txt") == "hash"
+    assert language("ci/Dockerfile") == "hash"
+    assert language(".clang-tidy") == "hash"
+    assert language(".shellcheckrc") == "hash"
+    assert language(".claude/skills/dk-bench/verify.ps1") == "ps1"
     assert language("docs/assets/operations/data/o4/head_drain.decoder.txt") is None
     print("selftest ok")
     return 0
