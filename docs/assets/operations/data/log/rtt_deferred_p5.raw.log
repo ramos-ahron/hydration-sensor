@@ -1,0 +1,5 @@
+    1.092 >>> ob log 5 300
+    1.202 ob log 5 300
+    8.365 >>> ob res
+    8.443 uart:~$ ob res
+    8.443 RES runs=6 emit_us=1531097 call_avg_ns=15236 call_max_ns=82390 busy_permille=26 window_ms=4531
