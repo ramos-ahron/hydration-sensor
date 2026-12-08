@@ -10,8 +10,8 @@ from pathlib import Path
 
 BASELINE = Path(__file__).with_name("comment_baseline.json")
 C_SUFFIXES = {".c", ".h", ".cpp", ".hpp", ".cc", ".overlay", ".dts", ".dtsi"}
-HASH_SUFFIXES = {".txt", ".cmake", ".conf", ".yaml", ".yml", ".toml", ".faults", ".sh"}
-HASH_NAMES = {".gitignore", ".gitattributes", ".clang-format"}
+HASH_SUFFIXES = {".cmake", ".conf", ".yaml", ".yml", ".toml", ".faults", ".sh"}
+HASH_NAMES = {".gitignore", ".gitattributes", ".clang-format", "CMakeLists.txt"}
 MARK = "\0"
 
 
@@ -278,6 +278,8 @@ def selftest():
     py = 'class A:\n    """Doc."""\n\n\ndef f(): """d"""; return 1\n'
     expect(py_spans(py), py, 2, "class A:\n    pass\n\n\ndef f(): return 1\n")
     ast.parse(strip(py, py_spans(py)))
+    assert language("firmware/tests/led/CMakeLists.txt") == "hash"
+    assert language("docs/assets/operations/data/o4/head_drain.decoder.txt") is None
     print("selftest ok")
     return 0
 
