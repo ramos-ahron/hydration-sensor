@@ -76,9 +76,6 @@ jobs:
         working-directory: ncs
         run: west build -p always -b "$BOARD" ../app/firmware -d ../build
 
-      - name: Run clang-tidy on firmware/src through CodeChecker
-        run: bash app/ci/linux.sh tidy build
-
       - name: Check the default image against firmware/size_budget.json
         run: python3 app/firmware/tools/size_budget.py build
 
@@ -123,8 +120,14 @@ jobs:
         working-directory: ncs
         run: west build -p always -b "$BOARD" ../app/firmware -d ../build-enum-off -- -DCONFIG_FSM_ENUM_STRINGS=n
 
+      - name: Run clang-tidy on firmware/src through CodeChecker
+        run: bash app/ci/linux.sh tidy build
+
       - name: Unit Tests
         run: bash app/ci/linux.sh twister
+
+      - name: Limit mmap randomization so ASan can map its shadow memory
+        run: sudo sysctl -w vm.mmap_rnd_bits=28
 
       - name: Unit Tests with ASan, LSan and UBSan
         run: bash app/ci/linux.sh sanitize
