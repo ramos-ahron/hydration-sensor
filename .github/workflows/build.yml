@@ -13,6 +13,9 @@ concurrency:
 env:
   NCS_VERSION: v3.2.4
   BOARD: nrf52840dk/nrf52840
+  HS_SRC: ${{ github.workspace }}/app
+  HS_NCS: ${{ github.workspace }}/ncs
+  HS_OUT: ${{ github.workspace }}
 
 permissions:
   contents: read
@@ -35,7 +38,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             ninja-build gperf ccache dfu-util device-tree-compiler cmake wget xz-utils
-          pip install west
+          pip install west gcovr
 
       - name: Cache NCS workspace and toolchain
         id: cache-ncs
@@ -117,8 +120,13 @@ jobs:
         run: west build -p always -b "$BOARD" ../app/firmware -d ../build-enum-off -- -DCONFIG_FSM_ENUM_STRINGS=n
 
       - name: Unit Tests
-        working-directory: ncs
-        run: west twister -T ../app/firmware/tests -p native_sim/native/64 --inline-logs -O ../twister-out
+        run: bash app/ci/linux.sh twister
+
+      - name: Unit Tests with ASan, LSan and UBSan
+        run: bash app/ci/linux.sh sanitize
+
+      - name: Unit Test coverage
+        run: bash app/ci/linux.sh coverage
 
       - name: Check that every CONFIG_ symbol the firmware uses is defined
         run: python3 app/firmware/tools/kconfig_refs.py build build-enum-off twister-out
@@ -130,4 +138,10 @@ jobs:
             build/merged.hex
             build/**/zephyr/zephyr.hex
             build/**/zephyr/zephyr.elf
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: coverage-${{ github.sha }}
+          path: twister-cov/coverage
           if-no-files-found: error
