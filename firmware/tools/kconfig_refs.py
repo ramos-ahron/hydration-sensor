@@ -8,7 +8,13 @@ from pathlib import Path
 REF = re.compile(r"\bCONFIG_([A-Z0-9_]+)\b")
 DEFINITION = re.compile(r"^[ \t]*(?:menuconfig|config)[ \t]+(\w+)", re.MULTILINE)
 DOT_CONFIG_ROW = re.compile(r"^(?:# )?CONFIG_(\w+)", re.MULTILINE)
-SCANNED = ("firmware/", ":(exclude)firmware/tools/")
+SCANNED = (
+    ":(glob)firmware/**/*.[ch]",
+    ":(glob)firmware/**/CMakeLists.txt",
+    ":(glob)firmware/**/*.cmake",
+    ":(glob)firmware/**/*.overlay",
+)
+KCONFIGS = (":(glob)firmware/**/Kconfig*",)
 
 
 def kconfig_symbols(text: str) -> set[str]:
@@ -50,22 +56,14 @@ def undefined(files: dict[str, str], defined: set[str]) -> list[tuple[str, int, 
     return [ref for ref in references(files) if ref[2] not in defined]
 
 
-def tracked_files(top: Path) -> dict[str, str]:
+def tracked_files(top: Path, pathspecs: tuple[str, ...]) -> dict[str, str]:
     listing = subprocess.run(
-        ["git", "-C", str(top), "ls-files", "-z", "--", *SCANNED],
+        ["git", "-C", str(top), "ls-files", "-z", "--", *pathspecs],
         capture_output=True,
         text=True,
         check=True,
     ).stdout
-    files = {}
-    for name in listing.split("\0"):
-        if not name:
-            continue
-        try:
-            files[name] = (top / name).read_text(encoding="utf-8")
-        except UnicodeDecodeError:
-            continue
-    return files
+    return {name: (top / name).read_text(encoding="utf-8") for name in listing.split("\0") if name}
 
 
 def check(roots: list[Path]) -> int:
@@ -73,11 +71,10 @@ def check(roots: list[Path]) -> int:
     if not builds:
         sys.exit(f"no Zephyr build folder under {', '.join(map(str, roots))}")
     top = Path(__file__).resolve().parents[2]
-    files = tracked_files(top)
+    files = tracked_files(top, SCANNED)
     defined: set[str] = set()
-    for name, text in files.items():
-        if Path(name).name.startswith("Kconfig"):
-            defined |= kconfig_symbols(text)
+    for text in tracked_files(top, KCONFIGS).values():
+        defined |= kconfig_symbols(text)
     for build in builds:
         defined |= build_symbols(build)
     missing = undefined(files, defined)
@@ -124,7 +121,8 @@ def selftest() -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Fail when tracked files under firmware/ use a CONFIG_ symbol "
+        description="Fail when a tracked C, header, CMake or overlay file under firmware/ uses "
+        "a CONFIG_ symbol "
         "that no Kconfig defines in the Zephyr build folders found under the given roots."
     )
     parser.add_argument("roots", nargs="*", type=Path, help="folders that hold Zephyr builds")

@@ -97,8 +97,9 @@ The logs stay in the work folder: `b.log` for the app build, `t.log` for the dev
 - `firmware/tools/size_budget.py` measures the default image as the linker's memory report does (the `FLASH:` and `RAM:` lines of the build) and fails when either is over `firmware/size_budget.json`.
   A change that makes the image bigger than the budget runs `size_budget.py --update <build>` and commits the new budget, so the growth shows in the diff.
   The step is skipped when `-AppArgs` changes the image.
-- `firmware/tools/kconfig_refs.py` fails when a tracked file under `firmware/` names a `CONFIG_` symbol that no Kconfig defines.
+- `firmware/tools/kconfig_refs.py` fails when a tracked C, header, CMake or overlay file under `firmware/` names a `CONFIG_` symbol that no Kconfig defines.
   `IS_ENABLED(CONFIG_TYPO)` compiles and is always 0, so nothing else finds the typo.
+  A `.conf` file needs no check: the build stops on an undefined symbol there.
   It reads the Kconfig files that each build folder under the app build and the twister folders read, plus their `.config` for symbols that Kconfig templates generate.
   CI runs it on the ARM builds and the `native_sim` builds, so it also knows the `native_sim`-only symbols.
 
