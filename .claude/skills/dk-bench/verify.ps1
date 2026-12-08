@@ -187,6 +187,20 @@ function Invoke-Twister([string]$Step, [string]$Out, [string[]]$Scenarios, [bool
     return $bad
 }
 
+function Invoke-RepoScript([string]$Step, [string]$Script, [string[]]$ScriptArgs) {
+    $start = Get-Date
+    $python = (Get-Command python).Source
+    $out = & $python (Join-Path $repo $Script) @ScriptArgs 2>&1
+    $code = $LASTEXITCODE
+    $secs = ((Get-Date) - $start).TotalSeconds
+    $text = ($out | ForEach-Object { "$_" }) -join "`n"
+    if ($code -ne 0) {
+        Add-Result $Step 'FAIL' ("exit {0}:`n{1}" -f $code, $text) $secs
+    } else {
+        Add-Result $Step 'PASS' (($out | Select-Object -Last 1) -join '') $secs
+    }
+}
+
 function Repair-DuplicateEnv {
     $all = [Environment]::GetEnvironmentVariables('Process')
     $groups = $all.Keys | Group-Object -Property { $_.ToUpperInvariant() } | Where-Object Count -gt 1
@@ -352,6 +366,21 @@ if (-not $NoTests -and -not $failed) {
     if ($RetryFlashTimeout -and $runDevice -and $flashOnly) {
         $retry = @($bad | ForEach-Object { $_.name })
         $null = Invoke-Twister 'suites retry after flash timeout' (Join-Path $Work 'r') $retry $false
+    }
+}
+
+$appBuilt = @($results | Where-Object { $_.step -eq 'app build' -and $_.status -eq 'PASS' }).Count -gt 0
+if ($repo -and $appBuilt -and $AppArgs.Count -eq 0) {
+    Invoke-RepoScript 'size budget' 'firmware\tools\size_budget.py' @($appBuild)
+} elseif ($repo -and $appBuilt) {
+    Add-Result 'size budget' 'SKIP' 'the budget is for the default image; -AppArgs changed it' 0
+}
+if ($repo) {
+    $roots = @(@($appBuild, (Join-Path $Work 'p'), (Join-Path $Work 't'), (Join-Path $Work 'r')) | Where-Object { Test-Path $_ })
+    if ($roots.Count -gt 0) {
+        Invoke-RepoScript 'CONFIG_ references' 'firmware\tools\kconfig_refs.py' $roots
+    } else {
+        Add-Result 'CONFIG_ references' 'SKIP' 'no build folder from this run' 0
     }
 }
 

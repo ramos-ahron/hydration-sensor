@@ -7,10 +7,10 @@ A green build alone does not count as verification.
 
 | Layer                           | What it proves                                                       | Tool                                      |
 | ------------------------------- | -------------------------------------------------------------------- | ----------------------------------------- |
-| 1. App build                    | The default image compiles with `-Werror`, and its size is known     | `west build`                              |
+| 1. App build                    | The default image compiles with `-Werror` and fits its size budget   | `west build`, `size_budget.py`            |
 | 2. Unit tests                   | Each ztest suite passes: on `native_sim` in CI, on the DK on Windows | `west twister`                            |
 | 3. Format and comments          | The code matches `.clang-format` and has no comments                 | clang-format, `comment_ratchet.py`        |
-| 4. Build-configuration checks   | Hooks and options exist only in the builds they belong to            | `.config` grep, `nm`, forced `-D` builds  |
+| 4. Build-configuration checks   | Hooks and options exist only in the builds they belong to            | `kconfig_refs.py`, `nm`, forced `-D` builds |
 | 5. Flash and shell              | The app boots, and its behaviour holds on the board                  | `nrfjprog`, the `hs` shell                |
 | 6. Laptop as BLE central        | Records reach the laptop and decode                                  | `firmware/tools/ble_decode.py`            |
 | 7. Host harnesses and mutations | A claim such as "same bytes" or "this test can fail" holds           | small C or Python programs, edited copies |
@@ -23,7 +23,7 @@ A change to what the device does also goes through layer 5 or 6.
 ## verify.ps1: layers 1 to 3 in one command
 
 `verify.ps1` in this folder runs on Windows PowerShell 5.1 with the nRF Connect SDK installed.
-It copies `firmware/` to a short folder, builds the app, runs every suite on the DK, runs the CI format check, and prints one summary.
+It copies `firmware/` to a short folder, builds the app, runs every suite on the DK, checks the image size and the `CONFIG_` references, runs the CI format check, and prints one summary.
 The copy holds the working tree as it is, including uncommitted changes.
 
 ```powershell
@@ -91,6 +91,16 @@ The logs stay in the work folder: `b.log` for the app build, `t.log` for the dev
 - Git Bash passes both `HOME` and `Home` to a child process, and Windows PowerShell 5.1 then fails in `Start-Process`. The script keeps one of each name, with the Windows path.
 - It holds `verify.lock` open in the work folder, so a second run in the same folder stops at once with exit code 1. Windows closes the file when the process dies, so a killed run leaves no stale lock.
 - It deletes the old `summary.md` when it starts, so a `summary.md` always comes from the last run that finished.
+
+### The size budget and the `CONFIG_` check
+
+- `firmware/tools/size_budget.py` measures the default image as the linker's memory report does (the `FLASH:` and `RAM:` lines of the build) and fails when either is over `firmware/size_budget.json`.
+  A change that makes the image bigger than the budget runs `size_budget.py --update <build>` and commits the new budget, so the growth shows in the diff.
+  The step is skipped when `-AppArgs` changes the image.
+- `firmware/tools/kconfig_refs.py` fails when a tracked file under `firmware/` names a `CONFIG_` symbol that no Kconfig defines.
+  `IS_ENABLED(CONFIG_TYPO)` compiles and is always 0, so nothing else finds the typo.
+  It reads the Kconfig files that each build folder under the app build and the twister folders read, plus their `.config` for symbols that Kconfig templates generate.
+  CI runs it on the ARM builds and the `native_sim` builds, so it also knows the `native_sim`-only symbols.
 
 ### What it does not do
 
