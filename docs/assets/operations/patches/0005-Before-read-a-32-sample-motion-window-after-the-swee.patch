@@ -1,0 +1,25 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: bench <bench@localhost>
+Date: Tue, 8 Dec 2026 00:09:26 -0600
+Subject: [PATCH] Before: read a 32-sample motion window after the sweep
+
+---
+ firmware/src/pipeline/pipeline.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/firmware/src/pipeline/pipeline.c b/firmware/src/pipeline/pipeline.c
+index efe2328..3ba3dae 100644
+--- a/firmware/src/pipeline/pipeline.c
++++ b/firmware/src/pipeline/pipeline.c
+@@ -60,10 +60,10 @@ static void measure_handler(struct k_work *work)
+         return;
+     }
+ 
+-    (void)sensor_sampling_begin(K_FOREVER);
+     const int err = afe_measure();
+     safety_drive_end();
+     float rms_m_s2 = 0.0f;
++    (void)sensor_sampling_begin(K_FOREVER);
+     const int motion_err = sensor_sampling_end_wait(&rms_m_s2);
+ 
+     if (failed(err, "afe_measure")) {

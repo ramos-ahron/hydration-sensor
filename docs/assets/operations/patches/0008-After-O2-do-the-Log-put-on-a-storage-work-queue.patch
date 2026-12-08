@@ -1,0 +1,62 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: bench <bench@localhost>
+Date: Tue, 8 Dec 2026 00:09:31 -0600
+Subject: [PATCH] After O2: do the Log put on a storage work queue
+
+---
+ firmware/src/fsm/state_machine.c | 28 ++++++++++++++++++++++------
+ 1 file changed, 22 insertions(+), 6 deletions(-)
+
+diff --git a/firmware/src/fsm/state_machine.c b/firmware/src/fsm/state_machine.c
+index 8f9c25a..655fbb1 100644
+--- a/firmware/src/fsm/state_machine.c
++++ b/firmware/src/fsm/state_machine.c
+@@ -75,6 +75,24 @@ static bool shutdown_needs_press;
+ 
+ static struct fsm_timer_slot timers[FSM_TIMER_COUNT];
+ 
++#define STORE_STACK_SIZE 2048
++#define STORE_PRIORITY   6
++
++static K_THREAD_STACK_DEFINE(store_stack, STORE_STACK_SIZE);
++static struct k_work_q store_q;
++
++static void store_fn(struct k_work *work)
++{
++    ARG_UNUSED(work);
++    const int err = state_processing_store_result();
++
++    if (err == 0) {
++        fsm_post(STATE_EVENT_TX_KICK);
++    }
++    fsm_post(err == 0 ? STATE_EVENT_STORE_DONE : STATE_EVENT_WRITE_ERROR);
++}
++static K_WORK_DEFINE(store_work, store_fn);
++
+ static void timer_handler(struct k_work *work)
+ {
+     const struct fsm_timer_slot *slot =
+@@ -212,12 +230,7 @@ static bool store_computed_result(state_event_e event)
+         return false;
+     }
+ 
+-    const int err = state_processing_store_result();
+-
+-    if (err == 0) {
+-        fsm_post(STATE_EVENT_TX_KICK);
+-    }
+-    (void)transition(err == 0 ? STATE_EVENT_STORE_DONE : STATE_EVENT_WRITE_ERROR);
++    (void)k_work_submit_to_queue(&store_q, &store_work);
+     return true;
+ }
+ 
+@@ -256,6 +269,9 @@ void state_machine_init(void)
+     for (int i = 0; i < FSM_TIMER_COUNT; i++) {
+         k_work_init_delayable(&timers[i].dwork, timer_handler);
+     }
++    k_work_queue_init(&store_q);
++    k_work_queue_start(&store_q, store_stack, K_THREAD_STACK_SIZEOF(store_stack), STORE_PRIORITY,
++                       NULL);
+     state = STATE_BOOT;
+     LOG_INF("start -> %s", state_to_string(state));
+     state_boot_run(STATE_BOOT);

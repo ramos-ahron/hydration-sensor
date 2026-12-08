@@ -1,0 +1,47 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: bench <bench@localhost>
+Date: Tue, 8 Dec 2026 00:09:28 -0600
+Subject: [PATCH] Before: read sent flags from flash instead of the RAM mirror
+
+---
+ firmware/src/storage/record.c | 13 ++++++++++---
+ 1 file changed, 10 insertions(+), 3 deletions(-)
+
+diff --git a/firmware/src/storage/record.c b/firmware/src/storage/record.c
+index e5586a3..3f07096 100644
+--- a/firmware/src/storage/record.c
++++ b/firmware/src/storage/record.c
+@@ -152,6 +152,13 @@ static int out(uint16_t id, uint8_t *rec, size_t *len, bool *sent)
+     return rc;
+ }
+ 
++static bool flash_unsent(uint16_t id)
++{
++    uint8_t buf[SLOT_BUF_LEN];
++
++    return rd_slot(id, buf) == 0 && !buf[0];
++}
++
+ int record_init(void)
+ {
+     int rc = 0;
+@@ -252,7 +259,7 @@ int record_next_unsent(uint16_t from, uint8_t *rec, size_t *len, uint16_t *id)
+     for (uint16_t i = start; i < m.count; i++) {
+         const uint16_t cur = oldest_id() + i;
+ 
+-        if (mirror[cur % SLOTS].valid && !mirror[cur % SLOTS].sent) {
++        if (flash_unsent(cur)) {
+             rc = out(cur, rec, len, NULL);
+             *id = cur;
+             break;
+@@ -289,8 +296,8 @@ uint16_t record_unsent(void)
+     uint16_t n = 0;
+ 
+     k_mutex_lock(&lock, K_FOREVER);
+-    for (uint16_t i = 0; i < SLOTS; i++) {
+-        n += mirror[i].valid && !mirror[i].sent;
++    for (uint16_t i = 0; i < m.count; i++) {
++        n += flash_unsent((uint16_t)(oldest_id() + i));
+     }
+     k_mutex_unlock(&lock);
+     return n;
