@@ -24,3 +24,5 @@ target_sources(
     PRIVATE
     ${app_sources}
 )
+
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/warnings.cmake)

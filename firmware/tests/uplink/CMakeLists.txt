@@ -27,3 +27,5 @@ target_sources(
     ../../src/fsm/uplink.c
     ../../src/storage/record.c
 )
+
+include(${CMAKE_CURRENT_SOURCE_DIR}/../../cmake/warnings.cmake)

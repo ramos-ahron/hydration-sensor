@@ -54,7 +54,7 @@ static bool ready;
 
 static void adv_start(void)
 {
-    int err;
+    int err = -EINVAL;
 
     switch (adv_mode) {
         case ADV_PAIRING:
@@ -67,7 +67,7 @@ static void adv_start(void)
                     BT_GAP_ADV_FAST_INT_MIN_2, BT_GAP_ADV_FAST_INT_MAX_2, NULL),
                 ad, ARRAY_SIZE(ad), sd, ARRAY_SIZE(sd));
             break;
-        default:
+        case ADV_OFF:
             return;
     }
     if (err == -ENOMEM) {

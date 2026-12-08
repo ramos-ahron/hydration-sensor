@@ -28,3 +28,5 @@ target_sources(
     ../../src/ble/packet.c
     ../../src/common/enum_to_string.c
 )
+
+include(${CMAKE_CURRENT_SOURCE_DIR}/../../cmake/warnings.cmake)

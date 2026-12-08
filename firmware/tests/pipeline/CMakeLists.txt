@@ -26,3 +26,5 @@ target_sources(
     ../../src/safety/safety.c
     ../../src/safety/battery.c
 )
+
+include(${CMAKE_CURRENT_SOURCE_DIR}/../../cmake/warnings.cmake)
