@@ -4,7 +4,6 @@ Checks: >-
   clang-analyzer-*,
   -bugprone-branch-clone,
   -bugprone-easily-swappable-parameters,
-  -bugprone-reserved-identifier,
   -bugprone-signed-bitwise
 HeaderFilterRegex: '/firmware/src/'
 CheckOptions:
