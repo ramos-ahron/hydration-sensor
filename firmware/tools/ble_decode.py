@@ -81,7 +81,7 @@ def decode(table, data):
         raise ValueError(f"got {len(data)} B, table says {size} B")
     values = struct.unpack(fmt, data)
     raw = {}
-    for field, value in zip(table.fields, values):
+    for field, value in zip(table.fields, values, strict=False):
         raw[field.name] = value
     want = record_crc(data[:-2], table.crc_seed)
     if raw["record_crc16"] != want:
@@ -99,10 +99,7 @@ def format_value(field, value):
 
 
 def format_record(fields, raw):
-    parts = []
-    for field in fields:
-        parts.append(f"{field.name}={format_value(field, raw[field.name])}")
-    return "  ".join(parts)
+    return "  ".join(f"{field.name}={format_value(field, raw[field.name])}" for field in fields)
 
 
 class Reassembler:
@@ -205,7 +202,7 @@ async def run(name, count):
                 live = True
                 print(f"connected, MTU {client.mtu_size}", flush=True)
                 await done.wait()
-        except (BleakError, asyncio.TimeoutError, OSError) as e:
+        except (TimeoutError, BleakError, OSError) as e:
             if live:
                 raise
             return str(e) or type(e).__name__
@@ -315,22 +312,22 @@ def test_round_trip(table):
     body = struct.pack(record_format(body_fields), *values)
     crc = record_crc(body, table.crc_seed)
     raw = decode(table, body + struct.pack("<H", crc))
-    assert list(raw.values()) == values + [crc], raw
+    assert list(raw.values()) == [*values, crc], raw
 
 
 def test_golden(table):
     raw = decode(table, bytes.fromhex(GOLDEN))
-    want = dict(
-        version=3,
-        session_id=0x0708,
-        timestamp_s=0x090A0B0C,
-        sequence=0x0D0E,
-        temp_centi_c=0x1112,
-        a_rms_mm_s2=0x1314,
-        battery_mv=0x1516,
-        reject=0x17,
-        record_crc16=0xADEC,
-    )
+    want = {
+        "version": 3,
+        "session_id": 0x0708,
+        "timestamp_s": 0x090A0B0C,
+        "sequence": 0x0D0E,
+        "temp_centi_c": 0x1112,
+        "a_rms_mm_s2": 0x1314,
+        "battery_mv": 0x1516,
+        "reject": 0x17,
+        "record_crc16": 0xADEC,
+    }
     assert raw == want, raw
     line = format_record(table.fields, raw)
     assert line == (
@@ -374,9 +371,10 @@ def test_reassembly():
     golden = bytes.fromhex(GOLDEN)
     assert len(fragment(0x0708, 0x0D0E, 0, 2, golden[:14])) == 20
     assert len(fragment(0x0708, 0x0D0E, 1, 2, golden[14:])) == 10
-    frags = []
-    for index in range(3):
-        frags.append(fragment(0x0708, 0x0D0E, index, 3, golden[index * 6 : (index + 1) * 6]))
+    frags = [
+        fragment(0x0708, 0x0D0E, index, 3, golden[index * 6 : (index + 1) * 6])
+        for index in range(3)
+    ]
     assert [len(f) for f in frags] == [12, 12, 12]
     for order in ((0, 1, 2), (2, 0, 1), (1, 2, 1, 0)):
         reassembler, record = Reassembler(), None

@@ -96,7 +96,7 @@ def read_motion(path):
 def phase_durations(trace, a, b):
     out = []
     start = None
-    for t_ms, ev, frm, to, wait, handle in trace:
+    for t_ms, _ev, frm, to, _wait, _handle in trace:
         if frm == STATES.index(a[0]) and to == STATES.index(a[1]):
             start = t_ms
         if start is not None and frm == STATES.index(b[0]) and to == STATES.index(b[1]):
@@ -323,7 +323,7 @@ def fsm_section(md, folder, variants, title, png, note):
     md.append("")
     colors = [BEFORE, AFTER, THIRD, "#8064a2", "#f79646"]
     fig, ax = plt.subplots(figsize=(11, 4))
-    for (key, label), color in list(zip(variants, colors))[:2]:
+    for (key, label), color in list(zip(variants, colors, strict=False))[:2]:
         if key not in series:
             continue
         pts = series[key]
@@ -491,7 +491,10 @@ def log_section(md):
 def thread_cycles(path):
     text = "\n".join(STAMP.sub("", ln) for ln in path.read_text().splitlines())
     out = {}
-    rx = r"0x[0-9a-f]+ (\S[^\n]*?)\s*\n\s*options:[^\n]*priority: (-?\d+)[^\n]*\n[^\n]*\n\s*Total execution cycles: (\d+)"
+    rx = (
+        r"0x[0-9a-f]+ (\S[^\n]*?)\s*\n\s*options:[^\n]*priority: (-?\d+)[^\n]*\n"
+        r"[^\n]*\n\s*Total execution cycles: (\d+)"
+    )
     for m in re.finditer(rx, text):
         out[m.group(1).strip()] = (int(m.group(2)), int(m.group(3)))
     return out
@@ -558,7 +561,8 @@ def o4_section(md):
             d = b[k][1] - a.get(k, (0, 0))[1]
             trows.append([k, b[k][0], f"{d / 32768:.2f}", f"{100 * d / total:.1f}"])
         md.append(
-            "CPU per thread between the two `kernel thread list` snapshots of HEAD run 3 (the drain and the idle time around it):\n"
+            "CPU per thread between the two `kernel thread list` snapshots of HEAD run 3 "
+            "(the drain and the idle time around it):\n"
         )
         md.append(md_table(["Thread", "Priority", "CPU s", "Share %"], trows))
         md.append("")
@@ -647,7 +651,8 @@ def main():
         ],
         "Pipeline on its own work queue (e5f2968)",
         "pipeline_queue_probe_wait.png",
-        "20 measurements, synthetic 1000 ms sweep (20 % CPU) and 200 ms of math, probe event every 150 ms.",
+        "20 measurements, synthetic 1000 ms sweep (20 % CPU) and 200 ms of math, "
+        "probe event every 150 ms.",
     )
     fsm_section(
         md,
@@ -661,7 +666,8 @@ def main():
         ],
         "Log put on a storage work queue (O2)",
         "o2_store_queue_probe_wait.png",
-        "150 measurements with a synthetic 100 ms sweep, one record_put each, probe event every 100 ms.",
+        "150 measurements with a synthetic 100 ms sweep, one record_put each, "
+        "probe event every 100 ms.",
     )
     motion_section(md)
     log_section(md)

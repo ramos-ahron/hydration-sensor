@@ -36,7 +36,7 @@ def render(name, title, source, lines):
     ax = fig.add_axes([0, 0, 1, 1])
     ax.set_axis_off()
     ax.set_facecolor("#1e1e1e")
-    text = [f"# {title}", f"# source: docs/assets/operations/data/{source}", ""] + lines
+    text = [f"# {title}", f"# source: docs/assets/operations/data/{source}", "", *lines]
     for i, ln in enumerate(text):
         color = "#9cdcfe" if ln.startswith("#") else "#d4d4d4"
         if re.search(r"dropped|wrn|err|watchdog|RESET", ln, re.I) and not ln.startswith(
@@ -60,7 +60,8 @@ def main():
     IMG.mkdir(exist_ok=True)
     render(
         "console_wdt_stall.png",
-        "1 ms timer gaps during 300 put + mark pairs on HEAD (ob stall show after each chunk of 50)",
+        "1 ms timer gaps during 300 put + mark pairs on HEAD "
+        "(ob stall show after each chunk of 50)",
         "store/head.dump.txt",
         pick("store/head.dump.txt", r"^STALL "),
     )
@@ -106,7 +107,7 @@ def main():
         "console_o4_drain.png",
         "Uplink drain of 64 Records on HEAD: device log (top) and laptop decoder summary (bottom)",
         "o4/head_run3_drain.raw.log, o4/head_run3_drain.decoder.txt",
-        drain + ["", "laptop: " + decoder[2], "laptop: " + decoder[-1]],
+        [*drain, "", "laptop: " + decoder[2], "laptop: " + decoder[-1]],
     )
 
 

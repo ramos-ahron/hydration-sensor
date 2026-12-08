@@ -110,10 +110,10 @@ def run_store(a):
             stalls += [ln for _, ln in b.lines[n0:] if ln.startswith("STALL ")]
         for ln in got:
             f = ln.split()
-            rows.append("S " + " ".join([str(len(rows))] + f[2:]))
+            rows.append("S " + " ".join([str(len(rows)), *f[2:]]))
     header = f"DUMP store={len(rows)} resets={resets} chunk={a.chunk}"
     Path(a.out + ".dump.txt").write_text(
-        "\n".join([header] + rows + stalls) + "\n", encoding="utf-8"
+        "\n".join([header, *rows, *stalls]) + "\n", encoding="utf-8"
     )
     b.close()
     print(f"store n={a.n} rows={len(rows)} resets={resets}")
@@ -134,7 +134,7 @@ def run_meas(a):
     b.send("ob trace off")
     lines = b.dump()
     if boots(b, start):
-        lines = [f"RESETS {boots(b, start)}"] + lines
+        lines = [f"RESETS {boots(b, start)}", *lines]
     keep = write_dump(lines, a.out + ".dump.txt")
     b.send("ob work 0 0")
     b.send("ob accel 0")
@@ -156,7 +156,7 @@ def run_log(a):
             try:
                 while rtt.recv(65536):
                     pass
-            except socket.timeout:
+            except TimeoutError:
                 pass
         b.send(f"ob log {a.period} {a.count}", 0.0)
         t_cmd = time.perf_counter()
@@ -166,7 +166,7 @@ def run_log(a):
             if rtt:
                 try:
                     data = rtt.recv(65536)
-                except socket.timeout:
+                except TimeoutError:
                     data = b""
                 if data:
                     now = time.perf_counter() - t_cmd
