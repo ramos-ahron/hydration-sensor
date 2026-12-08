@@ -8,13 +8,14 @@ A green build alone does not count as verification.
 | Layer                           | What it proves                                                       | Tool                                      |
 | ------------------------------- | -------------------------------------------------------------------- | ----------------------------------------- |
 | 1. App build                    | The default image compiles with `-Werror` and fits its size budget   | `west build`, `size_budget.py`            |
-| 2. Unit tests                   | Each ztest suite passes: on `native_sim` in CI, on the DK on Windows | `west twister`                            |
+| 2. Unit tests                   | Each ztest suite passes: on `native_sim` in CI and Docker, on the DK | `west twister`                            |
 | 3. Format and comments          | The code matches `.clang-format` and has no comments                 | clang-format, `comment_ratchet.py`        |
 | 4. Build-configuration checks   | Hooks and options exist only in the builds they belong to            | `kconfig_refs.py`, `nm`, forced `-D` builds |
 | 5. Flash and shell              | The app boots, and its behaviour holds on the board                  | `nrfjprog`, the `hs` shell                |
 | 6. Laptop as BLE central        | Records reach the laptop and decode                                  | `firmware/tools/ble_decode.py`            |
 | 7. Host harnesses and mutations | A claim such as "same bytes" or "this test can fail" holds           | small C or Python programs, edited copies |
-| 8. Documents and CI files       | Diagrams and workflows still parse                                   | PlantUML `-syntax`, PyYAML                |
+| 8. Documents and CI files       | Diagrams parse, and workflows and scripts pass their linters         | PlantUML `-syntax`, `/check`              |
+| 9. Linux-only analysis          | No sanitizer report, clang-tidy report or fuzzer crash               | `ci/linux.ps1`                            |
 
 A change uses the layers that its tier and its claim need.
 A comment-only change stops after layers 1 to 3.
@@ -105,8 +106,8 @@ The logs stay in the work folder: `b.log` for the app build, `t.log` for the dev
 
 ### What it does not do
 
-Layers 4, 6, 7 and 8 and the shell part of layer 5 depend on the change, so you run them by hand.
-It does not run `native_sim`; CI runs those tests after a push.
+Layers 4, 6, 7, 8 and 9 and the shell part of layer 5 depend on the change, so you run them by hand.
+It does not run `native_sim`; `ci/linux.ps1` does (layer 9).
 
 ## Layer 4: build-configuration checks
 
@@ -133,11 +134,30 @@ It does not run `native_sim`; CI runs those tests after a push.
 ## Layer 8: documents and CI files
 
 - `docs/state_machine.puml`: `java -jar <plantuml.jar> -syntax docs/state_machine.puml` must report the states with no error. The jar comes with the VS Code PlantUML extension.
-- `.github/workflows/*.yml`: parse with PyYAML, and run a new step's `run` text with `bash -e` against local builds.
+- `.github/workflows/*.yml`: `/check` runs actionlint and zizmor. Run a new step's `run` text with `bash -e` against local builds.
+
+## Layer 9: ci/linux.ps1
+
+`ci/linux.ps1 <task>` builds the image from `ci/Dockerfile` and runs `ci/linux.sh <task>` in a container.
+CI runs the same `ci/linux.sh` tasks, so a local pass means the same commands passed.
+The container mounts the repo read-only; the NCS workspace and the build output stay in the Docker volumes `hs-ncs` and `hs-out`.
+
+| Task              | What it runs                                                       | Time on the reference laptop |
+| ----------------- | ------------------------------------------------------------------ | ---------------------------- |
+| `setup`           | NCS workspace, pinned tools (`ci/requirements.txt`), ARM toolchain | once; not timed              |
+| `twister`         | every suite on `native_sim/native/64`                              | 185 s                        |
+| `sanitize`        | every suite with ASan, LSan and UBSan                              | 219 s                        |
+| `coverage`        | every suite with gcovr; report in `C:\ncs\tmp\lx\coverage`         | 195 s                        |
+| `fuzz packet\|log` | one libFuzzer target for 60 s, or the seconds you give             | the build, then 60 s         |
+| `tidy`            | app build, then clang-tidy on `firmware/src` through CodeChecker   | not timed                    |
+
+Extra arguments go to twister, for example `ci/linux.ps1 twister -s hs.record`.
+The fuzz corpus stays in `hs-out` between runs, and a crash input is written as `fuzz-crash-<target>-*` there.
+The fuzz targets use ASan without UBSan: Zephyr's llvm build puts the UBSan runtime into the partial link, which then fails.
 
 ## What this does not cover
 
-- `native_sim` tests and the GitHub Actions workflows run only in CI, after a push.
+- The GitHub Actions workflows themselves run only in CI, after a push. Their steps call the same scripts that run locally.
 - `ble_send()` has no test at its own seam: no suite builds `ble_service.c`, because it needs most of the Bluetooth host faked.
 - The FAULT path and a real failed watchdog init cannot be triggered from the shell. `tests/fsm` and the `hs.pipeline.wdt_init_fault` scenario cover them with fakes.
 - SHUTDOWN current draw has not been measured.

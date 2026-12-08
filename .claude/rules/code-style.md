@@ -60,7 +60,9 @@ firmware/
 ├── Kconfig               application options
 ├── prj.conf              default build
 ├── prj_bench.conf        bench hooks, added with -DEXTRA_CONF_FILE
+├── size_budget.json      flash and RAM budget of the default image
 ├── boards/<board>.overlay
+├── cmake/                warnings.cmake: extra warnings for the app and the suites
 ├── src/
 │   ├── main.c
 │   ├── bioz/             bio-impedance math: calibrate, fit, quality, score
@@ -74,8 +76,11 @@ firmware/
 │   ├── storage/          the Log of Records in flash
 │   └── ui/               LED, button
 ├── tests/<module>/       one ztest application per module
-└── tools/                host tools: ble_decode.py, comment_ratchet.py
+├── fuzz/<name>/          one libFuzzer application per parser (packet, log)
+└── tools/                host tools: ble_decode.py, comment_ratchet.py, kconfig_refs.py, size_budget.py
 ```
+
+The Linux runner is in `ci/` at the repo root: `linux.sh`, `linux.ps1`, `Dockerfile`, `requirements.txt` and `codechecker_review.yaml`.
 
 - Each module is one directory under `src/`. A `.c` file and its public `.h` file have the same
   base name and live in the same directory.

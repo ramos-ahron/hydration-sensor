@@ -6,10 +6,13 @@ The firmware is in `firmware/`. `analysis/` holds only an empty README so far.
 ## Tech stack
 
 - nRF Connect SDK v3.2.4 (Zephyr), C11, on the nRF52840 DK (`nrf52840dk/nrf52840`).
-- ztest suites in `firmware/tests/`, run by twister on `native_sim/native/64` in CI and on the DK on Windows.
+- ztest suites in `firmware/tests/`, run by twister on `native_sim/native/64` in CI and in Docker, and on the DK on Windows.
 - clang-format 23.1.3, pinned in `.github/workflows/format.yml`.
-- Python host tools in `firmware/tools/`, run with `uv`: `ble_decode.py` (BLE central and decoder, uses bleak) and `comment_ratchet.py`.
-- GitHub Actions: `build.yml` (app build, bench-hook check, enum-names-off build, twister) and `format.yml` (clang-format, comment ratchet, hook selftests).
+- Python host tools in `firmware/tools/`, run with `uv`: `ble_decode.py` (BLE central and decoder, uses bleak), `comment_ratchet.py`, `kconfig_refs.py` and `size_budget.py`.
+  The root `pyproject.toml` is a uv workspace; ruff, mypy (strict) and pytest check every Python file.
+- clang-tidy 23.1.3 through CodeChecker on the app build (`.clang-tidy`), and libFuzzer targets in `firmware/fuzz/`.
+- `ci/linux.sh` runs the Linux-only tasks in CI and, through `ci/linux.ps1`, in Docker on Windows.
+- GitHub Actions: `build.yml` (app build, clang-tidy, size budget, bench-hook check, enum-names-off build, twister, sanitizers, coverage, fuzzing, `CONFIG_` check), `format.yml` (clang-format, comment ratchet, hook selftests) and `lint.yml` (Python, workflows, shell scripts).
 
 ## Commands
 
@@ -20,6 +23,15 @@ west twister -T firmware/tests -p native_sim/native/64 --inline-logs
 git ls-files '*.c' '*.cpp' '*.h' '*.hpp' | xargs -r clang-format --dry-run --Werror --style=file --fallback-style=none
 python firmware/tools/comment_ratchet.py
 python firmware/tools/ble_decode.py --selftest
+uv run pytest
+```
+
+On Windows with Docker Desktop, `ci/linux.ps1` runs the tasks that need Linux.
+Run `setup` once, then `twister`, `sanitize`, `coverage`, `fuzz packet`, `fuzz log` or `tidy`:
+
+```powershell
+.\ci\linux.ps1 setup
+.\ci\linux.ps1 sanitize
 ```
 
 On Windows with a DK, `.claude/skills/dk-bench/verify.ps1` runs the app build, every suite on the DK and the format check in one command (see the `dk-bench` skill).

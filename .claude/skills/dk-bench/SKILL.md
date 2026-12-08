@@ -51,7 +51,7 @@ west twister -T <copy>/firmware/tests -p nrf52840dk/nrf52840 --device-testing --
 - `--pinreset` is required. The app's hardware watchdog survives the soft reset that `west flash` does, so without a pin reset the first suite is reset and its output spills into the next suites ("Testsuite mismatch", "RunID mismatch").
 - Add `-s <scenario>` (for example `hs.uplink`) to run one suite.
 - `tests/record` and `tests/uplink` write the settings partition, so `hs store stat` counters change after a run.
-- `native_sim` is filtered out on Windows. Only CI runs it. Never report it as passed.
+- `native_sim` is filtered out on Windows. CI and `ci/linux.ps1 twister` (Docker) run it. Report it as passed only when one of them ran it.
 
 ## Flash
 

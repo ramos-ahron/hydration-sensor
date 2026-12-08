@@ -16,12 +16,14 @@
 - [ ] Each `.c` file follows the order in `code-style.md`, and public functions match the header order.
 - [ ] The firmware builds for `nrf52840dk/nrf52840` and twister passes on `native_sim`.
 - [ ] Every new public function has a module prefix.
-- [ ] Every `CONFIG_` symbol that the code uses exists in `Kconfig` (or upstream).
+- [ ] Every `CONFIG_` symbol that the code uses exists in `Kconfig` (or upstream). `kconfig_refs.py` checks this in CI and in `verify.ps1`.
+- [ ] clang-tidy reports nothing (`ci/linux.ps1 tidy`). A report that is correct code goes into `ci/codechecker_review.yaml` by hash, with the reason.
 - [ ] Every failing call is handled or cast to `(void)` on purpose.
 - [ ] State that is shared between contexts is protected, and ISR paths do not block.
 - [ ] No heap, no magic numbers, units in names.
 - [ ] The README and the rule files match the new behaviour.
 - [ ] `python firmware/tools/comment_ratchet.py` passes.
+- [ ] The image fits `firmware/size_budget.json`, or the commit raises the budget and says why.
 - [ ] Hardware testing (or its absence) is stated.
 
 The `/check` command runs the checks that do not need the board.

@@ -1,7 +1,7 @@
 # Comments and documentation
 
 - Source files have no comments.
-  This covers C and header files, devicetree overlays, Python, CMake, Kconfig, `.conf`, YAML and the other tracked source files.
+  This covers C and header files, devicetree overlays, Python, CMake, Kconfig, `.conf`, YAML, shell, PowerShell, the Dockerfile, `.clang-tidy`, `.shellcheckrc` and the other tracked source files.
 - The one exception is the `help` text of a Kconfig option, which menuconfig shows to the user.
 - Put a fact that the code can show into the code: a name with its unit, a type, an enum value written as an expression, a `BUILD_ASSERT`, a test or a CI check.
 - Put a reason that the code cannot show into the message of the commit that makes the change, where `git log -S` and `git blame` find it.
