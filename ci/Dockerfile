@@ -4,7 +4,7 @@ ARG DEBIAN_FRONTEND=noninteractive
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-        ca-certificates git python3 python3-venv \
+        ca-certificates git python3 python3-venv wget xz-utils \
         cmake ninja-build make gperf ccache device-tree-compiler gcc libc6-dev \
         clang libclang-rt-18-dev \
     && rm -rf /var/lib/apt/lists/* \

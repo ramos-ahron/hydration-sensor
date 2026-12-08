@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true, Position = 0)]
-    [ValidateSet('setup', 'twister', 'sanitize', 'coverage', 'fuzz')]
+    [ValidateSet('setup', 'twister', 'sanitize', 'coverage', 'fuzz', 'tidy')]
     [string]$Task,
     [Parameter(ValueFromRemainingArguments = $true)]
     [string[]]$TaskArgs = @(),

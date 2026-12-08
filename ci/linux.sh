@@ -5,14 +5,19 @@ set -euo pipefail
 : "${HS_OUT:?set HS_OUT to the output folder}"
 
 PLATFORM=native_sim/native/64
+BOARD=nrf52840dk/nrf52840
 TESTS="$HS_SRC/firmware/tests"
 NCS_VERSION=$(sed -n 's/^  NCS_VERSION: *//p' "$HS_SRC/.github/workflows/build.yml")
 
 export ZEPHYR_TOOLCHAIN_VARIANT=${ZEPHYR_TOOLCHAIN_VARIANT:-host}
+if [ -d "$HS_NCS/zephyr-sdk" ]; then
+    export ZEPHYR_SDK_INSTALL_DIR="$HS_NCS/zephyr-sdk"
+fi
 
 usage() {
     echo "usage: linux.sh setup|twister|sanitize|coverage [twister arguments]" >&2
     echo "       linux.sh fuzz packet|log [seconds]" >&2
+    echo "       linux.sh tidy [app build folder in HS_OUT]" >&2
     exit 2
 }
 
@@ -27,7 +32,7 @@ setup() {
         python3 -m venv "$HS_NCS/.venv"
     fi
     activate
-    pip install --no-cache-dir west gcovr
+    pip install --no-cache-dir -r "$HS_SRC/ci/requirements.txt"
     if [ ! -d "$HS_NCS/.west" ]; then
         west init -m https://github.com/nrfconnect/sdk-nrf --mr "$NCS_VERSION" "$HS_NCS"
     fi
@@ -38,6 +43,10 @@ setup() {
         -r nrf/scripts/requirements.txt \
         -r bootloader/mcuboot/scripts/requirements.txt
     west zephyr-export
+    if [ ! -d "$HS_NCS/zephyr-sdk/arm-zephyr-eabi" ]; then
+        rm -rf "$HS_NCS/zephyr-sdk"
+        west sdk install -H -t arm-zephyr-eabi -d "$HS_NCS/zephyr-sdk"
+    fi
 }
 
 twister() {
@@ -71,6 +80,21 @@ fuzz() {
         -artifact_prefix="$HS_OUT/fuzz-crash-$target-" "$corpus"
 }
 
+tidy() {
+    local build="$HS_OUT/${1:-build-tidy}"
+    activate
+    cd "$HS_NCS"
+    if [ -z "${1:-}" ]; then
+        ZEPHYR_TOOLCHAIN_VARIANT=zephyr west build -p always -b "$BOARD" "$HS_SRC/firmware" -d "$build"
+    fi
+    rm -rf "$build/codechecker"
+    CodeChecker analyze "$build/firmware/compile_commands.json" --analyzers clang-tidy \
+        --analyzer-config clang-tidy:take-config-from-directory=true \
+        --review-status-config "$HS_SRC/ci/codechecker_review.yaml" \
+        --file "$HS_SRC/firmware/src/*" --output "$build/codechecker"
+    CodeChecker parse "$build/codechecker" --trim-path-prefix "$HS_SRC/"
+}
+
 task=${1:-}
 [ $# -gt 0 ] && shift
 case "$task" in
@@ -79,5 +103,6 @@ case "$task" in
     sanitize) twister twister-san --enable-asan --enable-lsan --enable-ubsan "$@" ;;
     coverage) coverage "$@" ;;
     fuzz) fuzz "$@" ;;
+    tidy) tidy "$@" ;;
     *) usage ;;
 esac

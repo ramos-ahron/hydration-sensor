@@ -1,0 +1,15 @@
+Checks: >-
+  -*,
+  bugprone-*,
+  clang-analyzer-*,
+  -bugprone-branch-clone,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-reserved-identifier,
+  -bugprone-signed-bitwise
+HeaderFilterRegex: '/firmware/src/'
+CheckOptions:
+  bugprone-assert-side-effect.AssertMacros: '__ASSERT,__ASSERT_NO_MSG'
+  bugprone-assert-side-effect.CheckFunctionCalls: true
+  bugprone-unsafe-functions.CustomFunctions: '^(malloc|calloc|realloc|free|k_malloc|k_calloc|k_realloc|k_free|k_aligned_alloc|k_heap_alloc|k_heap_aligned_alloc)$,,>the firmware has no heap: use static or stack storage'
+  bugprone-unused-return-value.CheckedFunctions: '^::(afe|battery|bioz|ble|fsm|led|packet|pipeline|record|safety|sensor|state|uplink)_'
+  bugprone-unused-return-value.AllowCastToVoid: true
