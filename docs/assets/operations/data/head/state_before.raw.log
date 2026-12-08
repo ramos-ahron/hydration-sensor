@@ -1,0 +1,6 @@
+    1.047 >>> hs store stat
+    1.125 hs store stat
+    1.125 count=64 unsent=3 lost=508 session=97 slots=64
+    1.888 >>> kernel uptime
+    1.981 uart:~$ kernel uptime
+    1.981 Uptime: 341341 ms
