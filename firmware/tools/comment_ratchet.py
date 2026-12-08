@@ -14,6 +14,8 @@ HASH_SUFFIXES = {".cmake", ".conf", ".yaml", ".yml", ".toml", ".faults", ".sh"}
 HASH_NAMES = {".gitignore", ".gitattributes", ".clang-format", "CMakeLists.txt"}
 MARK = "\0"
 
+Span = tuple[int, int] | tuple[int, int, str]
+
 
 def language(path):
     p = Path(path)
@@ -39,7 +41,7 @@ def c_spans(src):
     spans, i, n = [], 0, len(src)
     while i < n:
         if src[i] in "\"'":
-            word = re.search(r"[\w']*$", src[:i]).group()
+            word = re.findall(r"[\w']*$", src[:i])[0]
             if src[i] == "'" and word[:1].isdigit():
                 i += 1
                 continue
@@ -114,7 +116,7 @@ def py_spans(src):
     def at_byte(row, col):
         return at(row, len(lines[row - 1].encode()[:col].decode()))
 
-    spans = []
+    spans: list[Span] = []
     for tok in tokenize.generate_tokens(io.StringIO(src).readline):
         shebang = tok.start[0] == 1 and tok.string.startswith("#!")
         if tok.type == tokenize.COMMENT and not shebang:
@@ -128,7 +130,7 @@ def py_spans(src):
             continue
         start = at_byte(doc.lineno, doc.col_offset)
         end = at_byte(doc.end_lineno, doc.end_col_offset)
-        end += len(re.match(r"[ \t]*(;[ \t]*)?", src[end:]).group())
+        end += len(re.findall(r"^[ \t]*(?:;[ \t]*)?", src[end:])[0])
         if len(body) == 1 and not isinstance(node, ast.Module):
             spans.append((start, end, "pass"))
         else:
@@ -152,7 +154,8 @@ def spans(path, src):
 def strip(src, found):
     for start, end, *text in sorted(found, reverse=True):
         src = src[:start] + (text[0] if text else MARK) + src[end:]
-    out, dropped = [], False
+    out: list[str] = []
+    dropped = False
     for line in src.split("\n"):
         if MARK in line and not line.replace(MARK, "").strip():
             dropped = True
@@ -223,7 +226,7 @@ def update():
 
 
 def report():
-    groups = Counter(), Counter()
+    groups: tuple[Counter[str], Counter[str]] = Counter(), Counter()
     for name, path in tracked():
         src = path.read_text(encoding="utf-8")
         found = spans(name, src)

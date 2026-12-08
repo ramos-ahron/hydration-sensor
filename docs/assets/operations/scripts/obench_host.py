@@ -87,8 +87,8 @@ def run_store(a):
     b = Board(a.port, a.out + ".raw.log")
     b.pump(1.0)
     b.send("ob trace off")
-    rows = []
-    stalls = []
+    rows: list[str] = []
+    stalls: list[str] = []
     resets = 0
     if a.stall:
         b.send("ob stall on")

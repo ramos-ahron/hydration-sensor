@@ -41,7 +41,7 @@ class Field:
 @dataclasses.dataclass(frozen=True)
 class Table:
     version: int
-    fields: list
+    fields: list[Field]
     crc_seed: int
 
 
@@ -157,7 +157,7 @@ async def run(name, count):
 
     done = asyncio.Event()
     reassembler = Reassembler()
-    last_sequence = {}
+    last_sequence: dict[int, int] = {}
     received = gaps = bad = 0
 
     def on_notify(_, data: bytearray):
@@ -393,7 +393,7 @@ def test_reassembly():
 
 
 def test_gaps():
-    last = {}
+    last: dict[int, int] = {}
     messages = [
         gap(last, 1, 10),
         gap(last, 1, 11),

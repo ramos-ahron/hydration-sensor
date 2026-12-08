@@ -2,6 +2,7 @@ import argparse
 import csv
 import re
 import statistics
+import sys
 from pathlib import Path
 
 import matplotlib
@@ -21,7 +22,10 @@ THIRD = "#9bbb59"
 
 def enum_names(kind):
     src = (REPO / "firmware/src/fsm/state_common.h").read_text(encoding="utf-8")
-    block = re.search(r"typedef enum \{([^}]*)\}\s*" + kind + ";", src).group(1)
+    found = re.search(r"typedef enum \{([^}]*)\}\s*" + kind + ";", src)
+    if found is None:
+        sys.exit(f"no typedef enum {kind} in state_common.h")
+    block = found.group(1)
     return [n.strip() for n in re.findall(r"(STATE_\w+)", block)]
 
 
@@ -276,7 +280,7 @@ def fsm_section(md, folder, variants, title, png, note):
             continue
         tr, resets = read_trace(p)
         probe = [t[4] for t in tr if t[1] == PROBE]
-        handle = {}
+        handle: dict[str, list[int]] = {}
         for t in tr:
             if t[1] != PROBE:
                 handle.setdefault(EVENTS[t[1]], []).append(t[5])
@@ -420,7 +424,7 @@ def log_section(md):
     agg = {}
     for key, label in groups:
         runs = read_log(key)
-        by = {}
+        by: dict[int, list[dict[str, str]]] = {}
         for r in runs:
             by.setdefault(int(r["period_ms"]), []).append(r)
         agg[key] = by
