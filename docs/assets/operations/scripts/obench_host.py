@@ -112,7 +112,9 @@ def run_store(a):
             f = ln.split()
             rows.append("S " + " ".join([str(len(rows))] + f[2:]))
     header = f"DUMP store={len(rows)} resets={resets} chunk={a.chunk}"
-    Path(a.out + ".dump.txt").write_text("\n".join([header] + rows + stalls) + "\n", encoding="utf-8")
+    Path(a.out + ".dump.txt").write_text(
+        "\n".join([header] + rows + stalls) + "\n", encoding="utf-8"
+    )
     b.close()
     print(f"store n={a.n} rows={len(rows)} resets={resets}")
 
@@ -195,9 +197,7 @@ def run_log(a):
             if m:
                 dropped += int(m.group(1))
         lines_path = f"{a.out}.rep{rep}.lines.txt"
-        Path(lines_path).write_text(
-            "".join(f"{t:.4f} {ln}\n" for t, ln in got), encoding="utf-8"
-        )
+        Path(lines_path).write_text("".join(f"{t:.4f} {ln}\n" for t, ln in got), encoding="utf-8")
         row = (
             f"mode={'rtt' if rtt else 'uart'} period_ms={a.period} count={a.count} rep={rep} "
             f"received={len(seqs)} dropped_reported={dropped} {res}"

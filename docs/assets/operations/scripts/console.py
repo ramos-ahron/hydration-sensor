@@ -39,9 +39,19 @@ def render(name, title, source, lines):
     text = [f"# {title}", f"# source: docs/assets/operations/data/{source}", ""] + lines
     for i, ln in enumerate(text):
         color = "#9cdcfe" if ln.startswith("#") else "#d4d4d4"
-        if re.search(r"dropped|wrn|err|watchdog|RESET", ln, re.I) and not ln.startswith(("#", "laptop:")):
+        if re.search(r"dropped|wrn|err|watchdog|RESET", ln, re.I) and not ln.startswith(
+            ("#", "laptop:")
+        ):
             color = "#f48771"
-        ax.text(0.01, 1 - (i + 0.8) / (len(text) + 0.5), ln, family="monospace", fontsize=8.5, color=color, va="top")
+        ax.text(
+            0.01,
+            1 - (i + 0.8) / (len(text) + 0.5),
+            ln,
+            family="monospace",
+            fontsize=8.5,
+            color=color,
+            va="top",
+        )
     fig.savefig(IMG / name, dpi=130, facecolor=fig.get_facecolor())
     plt.close(fig)
 
@@ -76,11 +86,21 @@ def main():
         "log/*.summary.txt",
         [
             ln
-            for f in ("uart_deferred_p10", "uart_immediate_p10", "rtt_deferred_p10", "uart_deferred_p2", "rtt_deferred_p2")
+            for f in (
+                "uart_deferred_p10",
+                "uart_immediate_p10",
+                "rtt_deferred_p10",
+                "uart_deferred_p2",
+                "rtt_deferred_p2",
+            )
             for ln in (DATA / "log" / f"{f}.summary.txt").read_text().splitlines()[:1]
         ],
     )
-    drain = pick("o4/head_run3_drain.raw.log", r"Connected|Notifications on|messages dropped|Packet seq 36(2[2-9]|3\d)|Disconnected", limit=24)
+    drain = pick(
+        "o4/head_run3_drain.raw.log",
+        r"Connected|Notifications on|messages dropped|Packet seq 36(2[2-9]|3\d)|Disconnected",
+        limit=24,
+    )
     decoder = (DATA / "o4" / "head_run3_drain.decoder.txt").read_text().splitlines()
     render(
         "console_o4_drain.png",

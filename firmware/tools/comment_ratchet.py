@@ -251,24 +251,24 @@ def expect(found, src, count, result):
 
 def selftest():
     c = "int a = 1; // one\n/* two\n   lines */\n"
-    c += "char *s = \"// no\", t = '\"';\n\nx(); /* 3 */ y();\n"
-    expect(c_spans(c), c, 3, "int a = 1;\nchar *s = \"// no\", t = '\"';\n\nx();  y();\n")
+    c += 'char *s = "// no", t = \'"\';\n\nx(); /* 3 */ y();\n'
+    expect(c_spans(c), c, 3, 'int a = 1;\nchar *s = "// no", t = \'"\';\n\nx();  y();\n')
     c = "a;\n\n// gone\n\nb;\n"
     expect(c_spans(c), c, 1, "a;\n\nb;\n")
     c = "#error don't\nint x; // one\n#if 0\nit's\n#endif\nint n = 1'000; // two\n"
     expect(c_spans(c), c, 2, "#error don't\nint x;\n#if 0\nit's\n#endif\nint n = 1'000;\n")
     c = "#include <a//b.h>\nchar c = u8'a'; // one\nint/**/x;\n// two \\\nthree\ny;\n"
     expect(c_spans(c), c, 3, "#include <a//b.h>\nchar c = u8'a';\nint x;\ny;\n")
-    conf = "# head\nA=1  # tail\nB=\"x # y\"\nC=it's # z\n"
-    expect(hash_spans(conf), conf, 3, "A=1\nB=\"x # y\"\nC=it's\n")
+    conf = '# head\nA=1  # tail\nB="x # y"\nC=it\'s # z\n'
+    expect(hash_spans(conf), conf, 3, 'A=1\nB="x # y"\nC=it\'s\n')
     cmake = "a()\n#[==[ one\ntwo ]==] b()\nc() # three\n"
     expect(hash_spans(cmake), cmake, 2, "a()\n b()\nc()\n")
-    kconfig = "config A\n\tbool \"a\"\n\thelp\n\t  Text # kept.\n\n# gone\nconfig B\n"
+    kconfig = 'config A\n\tbool "a"\n\thelp\n\t  Text # kept.\n\n# gone\nconfig B\n'
     expect(
         hash_spans(kconfig, True),
         kconfig,
         1,
-        "config A\n\tbool \"a\"\n\thelp\n\t  Text # kept.\n\nconfig B\n",
+        'config A\n\tbool "a"\n\thelp\n\t  Text # kept.\n\nconfig B\n',
     )
     puml = "@startuml\n' one\nA -> B : it's\n/' two\n'/\n@enduml\n"
     expect(puml_spans(puml), puml, 2, "@startuml\nA -> B : it's\n@enduml\n")

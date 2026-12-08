@@ -32,7 +32,6 @@ HALF_SEQUENCE_RANGE = 0x8000
 
 @dataclasses.dataclass(frozen=True)
 class Field:
-
     name: str
     wire_type: str
     scale: float
@@ -41,7 +40,6 @@ class Field:
 
 @dataclasses.dataclass(frozen=True)
 class Table:
-
     version: int
     fields: list
     crc_seed: int
@@ -61,8 +59,10 @@ def load_table(path=RECORD_HEADER):
     if not (version and crc_seed and frag_hdr_len and fields):
         sys.exit(f"cannot parse the version, CRC seed, fragment header or field table from {path}")
     if int(frag_hdr_len.group(1)) != FRAGMENT_HEADER.size:
-        sys.exit(f"PACKET_FRAG_HDR_LEN is {frag_hdr_len.group(1)} in {path}, but this script "
-                 f"reads a {FRAGMENT_HEADER.size}-byte fragment header")
+        sys.exit(
+            f"PACKET_FRAG_HDR_LEN is {frag_hdr_len.group(1)} in {path}, but this script "
+            f"reads a {FRAGMENT_HEADER.size}-byte fragment header"
+        )
     return Table(int(version.group(1)), fields, int(crc_seed.group(1), 16))
 
 
@@ -85,8 +85,9 @@ def decode(table, data):
         raw[field.name] = value
     want = record_crc(data[:-2], table.crc_seed)
     if raw["record_crc16"] != want:
-        raise ValueError(f"CRC mismatch: record has 0x{raw['record_crc16']:04x}, "
-                         f"computed 0x{want:04x}")
+        raise ValueError(
+            f"CRC mismatch: record has 0x{raw['record_crc16']:04x}, computed 0x{want:04x}"
+        )
     return raw
 
 
@@ -104,9 +105,7 @@ def format_record(fields, raw):
     return "  ".join(parts)
 
 
-
 class Reassembler:
-
     def __init__(self):
         self.parts = {}
         self.dropped = 0
@@ -123,9 +122,11 @@ class Reassembler:
             self.parts = {key: (count, {})}
         expected_count, received = self.parts[key]
         if count != expected_count:
-            raise ValueError(f"fragment count {count} differs from {expected_count} "
-                             f"for session {session} seq {sequence}")
-        received.setdefault(index, bytes(data[FRAGMENT_HEADER.size:]))
+            raise ValueError(
+                f"fragment count {count} differs from {expected_count} "
+                f"for session {session} seq {sequence}"
+            )
+        received.setdefault(index, bytes(data[FRAGMENT_HEADER.size :]))
         if len(received) < expected_count:
             return None
         del self.parts[key]
@@ -143,6 +144,7 @@ def gap(last, session, sequence):
     if 1 < step < HALF_SEQUENCE_RANGE:
         return f"GAP: session {session} sequence {previous} -> {sequence}"
     return None
+
 
 async def run(name, count):
     from bleak import BleakClient, BleakScanner
@@ -196,8 +198,9 @@ async def run(name, count):
         nonlocal live
         done.clear()
         try:
-            async with BleakClient(device, disconnected_callback=on_disconnect,
-                                   pair=True) as client:
+            async with BleakClient(
+                device, disconnected_callback=on_disconnect, pair=True
+            ) as client:
                 await client.start_notify(RECORD_UUID, on_notify)
                 live = True
                 print(f"connected, MTU {client.mtu_size}", flush=True)
@@ -212,31 +215,44 @@ async def run(name, count):
 
     why = await session(device)
     if why is not None:
-        print(f"connect failed ({why}). The bonds on the host and the device do not match. "
-              "Removing the host bond.", flush=True)
+        print(
+            f"connect failed ({why}). The bonds on the host and the device do not match. "
+            "Removing the host bond.",
+            flush=True,
+        )
         try:
             await BleakClient(device).unpair()
         except (BleakError, NotImplementedError, OSError) as e:
-            sys.exit(f"unpair failed ({e}). Remove the device in the host Bluetooth "
-                     "settings, long-press the device, then run again.")
-        print(f"Long-press the device to open pairing (blue SLOW). Trying for "
-              f"{REPAIR_WAIT_S} s.", flush=True)
+            sys.exit(
+                f"unpair failed ({e}). Remove the device in the host Bluetooth "
+                "settings, long-press the device, then run again."
+            )
+        print(
+            f"Long-press the device to open pairing (blue SLOW). Trying for {REPAIR_WAIT_S} s.",
+            flush=True,
+        )
         loop = asyncio.get_running_loop()
         deadline = loop.time() + REPAIR_WAIT_S
         while why is not None and loop.time() < deadline:
             await asyncio.sleep(REPAIR_RETRY_S)
             found = await BleakScanner.find_device_by_name(
-                name, timeout=max(1.0, deadline - loop.time()))
+                name, timeout=max(1.0, deadline - loop.time())
+            )
             if found is not None:
                 why = await session(found)
         if why is not None:
-            sys.exit(f"pairing failed ({why}). If the device still refuses, run "
-                     "'hs ble unpair' on the device shell, long-press the device, then run "
-                     "again.")
-    print(f"disconnected after {received} records, {gaps} sequence gaps, "
-          f"{reassembler.dropped} dropped partials, {bad} bad")
+            sys.exit(
+                f"pairing failed ({why}). If the device still refuses, run "
+                "'hs ble unpair' on the device shell, long-press the device, then run "
+                "again."
+            )
+    print(
+        f"disconnected after {received} records, {gaps} sequence gaps, "
+        f"{reassembler.dropped} dropped partials, {bad} bad"
+    )
     if count and received < count:
         sys.exit(1)
+
 
 GOLDEN = "0308070c0b0a090e0d12111413161517ecad"
 
@@ -267,10 +283,22 @@ def test_table_shape(table):
     fields = table.fields
     size = struct.calcsize(record_format(fields))
     names = [field.name for field in fields]
-    assert table.version == 3 and len(fields) == 9 and size == 18, (table.version, len(fields),
-                                                                    size)
-    assert names == ["version", "session_id", "timestamp_s", "sequence", "temp_centi_c",
-                     "a_rms_mm_s2", "battery_mv", "reject", "record_crc16"], names
+    assert table.version == 3 and len(fields) == 9 and size == 18, (
+        table.version,
+        len(fields),
+        size,
+    )
+    assert names == [
+        "version",
+        "session_id",
+        "timestamp_s",
+        "sequence",
+        "temp_centi_c",
+        "a_rms_mm_s2",
+        "battery_mv",
+        "reject",
+        "record_crc16",
+    ], names
     assert all(field.wire_type in WIRE_FORMAT for field in fields)
     assert table.crc_seed == 0xFFFF, hex(table.crc_seed)
 
@@ -292,14 +320,24 @@ def test_round_trip(table):
 
 def test_golden(table):
     raw = decode(table, bytes.fromhex(GOLDEN))
-    want = dict(version=3, session_id=0x0708, timestamp_s=0x090A0B0C, sequence=0x0D0E,
-                temp_centi_c=0x1112, a_rms_mm_s2=0x1314, battery_mv=0x1516, reject=0x17,
-                record_crc16=0xADEC)
+    want = dict(
+        version=3,
+        session_id=0x0708,
+        timestamp_s=0x090A0B0C,
+        sequence=0x0D0E,
+        temp_centi_c=0x1112,
+        a_rms_mm_s2=0x1314,
+        battery_mv=0x1516,
+        reject=0x17,
+        record_crc16=0xADEC,
+    )
     assert raw == want, raw
     line = format_record(table.fields, raw)
-    assert line == ("version=3  session_id=1800  timestamp_s=151653132 s  sequence=3342  "
-                    "temp_centi_c=43.7 C  a_rms_mm_s2=4.884 m/s^2  battery_mv=5398 mV  "
-                    "reject=23  record_crc16=44524"), line
+    assert line == (
+        "version=3  session_id=1800  timestamp_s=151653132 s  sequence=3342  "
+        "temp_centi_c=43.7 C  a_rms_mm_s2=4.884 m/s^2  battery_mv=5398 mV  "
+        "reject=23  record_crc16=44524"
+    ), line
 
 
 def test_bad_records(table):
@@ -320,8 +358,11 @@ def test_row_regex():
 
 def test_header_constants(tmp_dir):
     bad = tmp_dir / "packet.h"
-    bad.write_text(RECORD_HEADER.read_text().replace("#define PACKET_FRAG_HDR_LEN 6",
-                                                     "#define PACKET_FRAG_HDR_LEN 7"))
+    bad.write_text(
+        RECORD_HEADER.read_text().replace(
+            "#define PACKET_FRAG_HDR_LEN 6", "#define PACKET_FRAG_HDR_LEN 7"
+        )
+    )
     try:
         load_table(bad)
     except SystemExit:
@@ -335,7 +376,7 @@ def test_reassembly():
     assert len(fragment(0x0708, 0x0D0E, 1, 2, golden[14:])) == 10
     frags = []
     for index in range(3):
-        frags.append(fragment(0x0708, 0x0D0E, index, 3, golden[index * 6:(index + 1) * 6]))
+        frags.append(fragment(0x0708, 0x0D0E, index, 3, golden[index * 6 : (index + 1) * 6]))
     assert [len(f) for f in frags] == [12, 12, 12]
     for order in ((0, 1, 2), (2, 0, 1), (1, 2, 1, 0)):
         reassembler, record = Reassembler(), None
@@ -355,8 +396,13 @@ def test_reassembly():
 
 def test_gaps():
     last = {}
-    messages = [gap(last, 1, 10), gap(last, 1, 11), gap(last, 1, 14), gap(last, 1, 12),
-                gap(last, 2, 0)]
+    messages = [
+        gap(last, 1, 10),
+        gap(last, 1, 11),
+        gap(last, 1, 14),
+        gap(last, 1, 12),
+        gap(last, 2, 0),
+    ]
     found = [message is not None for message in messages]
     assert found == [False, False, True, False, False], messages
     assert gap({1: 10}, 1, 12) == "GAP: session 1 sequence 10 -> 12"
@@ -380,8 +426,11 @@ def selftest():
     test_reassembly()
     test_gaps()
     size = struct.calcsize(record_format(table.fields))
-    print(f"selftest ok: v{table.version}, {size} B, {len(table.fields)} fields, crc, golden, "
-          "reassembly, gaps")
+    print(
+        f"selftest ok: v{table.version}, {size} B, {len(table.fields)} fields, crc, golden, "
+        "reassembly, gaps"
+    )
+
 
 def main():
     parser = argparse.ArgumentParser(

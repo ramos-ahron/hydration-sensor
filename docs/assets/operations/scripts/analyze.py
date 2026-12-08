@@ -179,9 +179,19 @@ def store_section(md):
     plt.close(fig)
 
     fig, ax = plt.subplots(figsize=(11, 3.8))
-    for key, color, label in (("cache_off", BEFORE, "cache off"), ("head", AFTER, "cache on (HEAD)")):
+    for key, color, label in (
+        ("cache_off", BEFORE, "cache off"),
+        ("head", AFTER, "cache on (HEAD)"),
+    ):
         if key in data:
-            ax.plot([x[0] for x in data[key]], [ms(x[1]) for x in data[key]], ".", ms=3, color=color, label=label)
+            ax.plot(
+                [x[0] for x in data[key]],
+                [ms(x[1]) for x in data[key]],
+                ".",
+                ms=3,
+                color=color,
+                label=label,
+            )
     ax.set_yscale("log")
     ax.set_xlabel("put number")
     ax.set_ylabel("record_put (ms, log)")
@@ -198,12 +208,21 @@ def store_section(md):
         rows = []
         for label, rr in (("No RAM mirror (before)", r_no), ("HEAD: RAM mirror (after)", r_hd)):
             u = stats_ms([x[3] for x in rr])
-            rows.append([label, u["n"], f"{fmt(u['median'], 2)} / {fmt(u['p95'], 2)} / {fmt(u['max'], 2)}"])
+            rows.append(
+                [label, u["n"], f"{fmt(u['median'], 2)} / {fmt(u['p95'], 2)} / {fmt(u['max'], 2)}"]
+            )
         md.append("## Sent-flag RAM mirror in the Log\n")
-        md.append(md_table(["Image", "Calls", "record_unsent over 64 slots, ms: median / p95 / max"], rows))
+        md.append(
+            md_table(
+                ["Image", "Calls", "record_unsent over 64 slots, ms: median / p95 / max"], rows
+            )
+        )
         md.append("")
         fig, ax = plt.subplots(figsize=(6, 4))
-        vals = [statistics.median([ms(x[3]) for x in r_no]), statistics.median([ms(x[3]) for x in r_hd])]
+        vals = [
+            statistics.median([ms(x[3]) for x in r_no]),
+            statistics.median([ms(x[3]) for x in r_hd]),
+        ]
         ax.bar([0, 1], vals, color=[BEFORE, AFTER])
         for i, v in enumerate(vals):
             ax.text(i, v, f"{v:.2f} ms" if v < 10 else f"{v:.0f} ms", ha="center", va="bottom")
@@ -234,7 +253,14 @@ def store_section(md):
         md.append("## Interrupt stalls during Log writes\n")
         md.append(
             md_table(
-                ["Image", "1 ms timer ticks", "Longest gap ms", "Gaps under 2 ms", "Gaps 2 to 80 ms", "Gaps 80 ms or more"],
+                [
+                    "Image",
+                    "1 ms timer ticks",
+                    "Longest gap ms",
+                    "Gaps under 2 ms",
+                    "Gaps 2 to 80 ms",
+                    "Gaps 80 ms or more",
+                ],
                 stall_rows,
             )
         )
@@ -260,7 +286,9 @@ def fsm_section(md, folder, variants, title, png, note):
         m = re.search(r"drops=(\d+)", p.read_text())
         if m:
             dropped = int(m.group(1))
-        stores = sum(1 for t in tr if t[2] == STATES.index("PROCESSING") and t[3] == STATES.index("IDLE"))
+        stores = sum(
+            1 for t in tr if t[2] == STATES.index("PROCESSING") and t[3] == STATES.index("IDLE")
+        )
         rows.append(
             [
                 label,
@@ -300,7 +328,14 @@ def fsm_section(md, folder, variants, title, png, note):
             continue
         pts = series[key]
         t0 = pts[0][0]
-        ax.plot([(t - t0) / 1000 for t, _ in pts], [w for _, w in pts], ".", ms=3, color=color, label=label)
+        ax.plot(
+            [(t - t0) / 1000 for t, _ in pts],
+            [w for _, w in pts],
+            ".",
+            ms=3,
+            color=color,
+            label=label,
+        )
     ax.set_xlabel("time in run (s)")
     ax.set_ylabel("probe event wait (ms)")
     ax.set_title(title + ": how long a state machine event waits")
@@ -315,7 +350,10 @@ def motion_section(md):
     rows = []
     bars = []
     for sweep in (200, 1000):
-        for key, label in (("after", "Window after the sweep (before b297be2)"), ("head", "Sensor thread during the sweep (HEAD)")):
+        for key, label in (
+            ("after", "Window after the sweep (before b297be2)"),
+            ("head", "Sensor thread during the sweep (HEAD)"),
+        ):
             p = DATA / "motion" / f"{key}_sweep{sweep}.dump.txt"
             if not p.exists():
                 continue
@@ -323,13 +361,30 @@ def motion_section(md):
             dur = phase_durations(tr, ("IDLE", "MEASURING"), ("MEASURING", "PROCESSING"))
             samples = read_motion(p)
             med = statistics.median(dur)
-            cover = "0 (all after the sweep)" if key == "after" else f"{statistics.median(samples):.0f}"
-            rows.append([sweep, label, len(dur), f"{med:.0f}", f"{statistics.median(samples):.0f}", cover])
-            bars.append((f"{sweep} ms sweep\n{'before' if key == 'after' else 'HEAD'}", med, BEFORE if key == "after" else AFTER))
+            cover = (
+                "0 (all after the sweep)" if key == "after" else f"{statistics.median(samples):.0f}"
+            )
+            rows.append(
+                [sweep, label, len(dur), f"{med:.0f}", f"{statistics.median(samples):.0f}", cover]
+            )
+            bars.append(
+                (
+                    f"{sweep} ms sweep\n{'before' if key == 'after' else 'HEAD'}",
+                    med,
+                    BEFORE if key == "after" else AFTER,
+                )
+            )
     md.append("## Motion sampling during the sweep (b297be2)\n")
     md.append(
         md_table(
-            ["Sweep ms", "Image", "Measurements", "MEASURING time ms (median)", "Motion samples", "Samples taken while the AFE sweeps"],
+            [
+                "Sweep ms",
+                "Image",
+                "Measurements",
+                "MEASURING time ms (median)",
+                "Motion samples",
+                "Samples taken while the AFE sweeps",
+            ],
             rows,
         )
     )
@@ -356,7 +411,11 @@ def read_log(prefix):
 
 
 def log_section(md):
-    groups = [("uart_deferred", "UART, deferred (HEAD)"), ("uart_immediate", "UART, immediate"), ("rtt_deferred", "RTT, deferred")]
+    groups = [
+        ("uart_deferred", "UART, deferred (HEAD)"),
+        ("uart_immediate", "UART, immediate"),
+        ("rtt_deferred", "RTT, deferred"),
+    ]
     rows = []
     agg = {}
     for key, label in groups:
@@ -395,9 +454,27 @@ def log_section(md):
         by = agg[key]
         ps = [p for p in periods if p in by]
         xs = [str(p) for p in ps]
-        axes[0].plot(xs, [statistics.median(int(r["received"]) for r in by[p]) for p in ps], "o-", color=colors[key], label=label)
-        axes[1].plot(xs, [statistics.median(int(r["busy_permille"]) for r in by[p]) for p in ps], "o-", color=colors[key], label=label)
-        axes[2].plot(xs, [statistics.median(int(r["call_avg_ns"]) for r in by[p]) / 1000 for p in ps], "o-", color=colors[key], label=label)
+        axes[0].plot(
+            xs,
+            [statistics.median(int(r["received"]) for r in by[p]) for p in ps],
+            "o-",
+            color=colors[key],
+            label=label,
+        )
+        axes[1].plot(
+            xs,
+            [statistics.median(int(r["busy_permille"]) for r in by[p]) for p in ps],
+            "o-",
+            color=colors[key],
+            label=label,
+        )
+        axes[2].plot(
+            xs,
+            [statistics.median(int(r["call_avg_ns"]) for r in by[p]) / 1000 for p in ps],
+            "o-",
+            color=colors[key],
+            label=label,
+        )
     axes[0].set_title("Lines received of 300")
     axes[1].set_title("CPU busy (per mille)")
     axes[2].set_title("LOG_INF call time on the caller (us, log)")
@@ -444,17 +521,29 @@ def o4_section(md):
         gaps = re.search(r"(\d+) sequence gaps", dec)
         pk = [
             (int(h) * 3600 + int(m) * 60 + float(s.replace(",", "")), int(q))
-            for h, m, s, q in re.findall(r"\[(\d+):(\d+):([\d.,]+)\] <inf> ble: Packet seq (\d+) queued", text)
+            for h, m, s, q in re.findall(
+                r"\[(\d+):(\d+):([\d.,]+)\] <inf> ble: Packet seq (\d+) queued", text
+            )
         ]
-        per = (pk[-1][0] - pk[0][0]) / (pk[-1][1] - pk[0][1]) * 1000 if len(pk) > 1 else float("nan")
-        rows.append([LABELS.get(name, name), recs, gaps.group(1) if gaps else "-", f"{per:.0f}", dropped])
+        per = (
+            (pk[-1][0] - pk[0][0]) / (pk[-1][1] - pk[0][1]) * 1000 if len(pk) > 1 else float("nan")
+        )
+        rows.append(
+            [LABELS.get(name, name), recs, gaps.group(1) if gaps else "-", f"{per:.0f}", dropped]
+        )
         bars.append((LABELS.get(name, name), per, AFTER if name != "sent_key" else THIRD))
     if not rows:
         return
     md.append("## Uplink backlog drain: log drops (O4) and delivery rate (O3)\n")
     md.append(
         md_table(
-            ["Image", "Records delivered", "Sequence gaps", "Device time per Record delivered (ms)", "Log lines dropped"],
+            [
+                "Image",
+                "Records delivered",
+                "Sequence gaps",
+                "Device time per Record delivered (ms)",
+                "Log lines dropped",
+            ],
             rows,
         )
     )
@@ -468,7 +557,9 @@ def o4_section(md):
         for k in sorted(b, key=lambda k: -(b[k][1] - a.get(k, (0, 0))[1]))[:6]:
             d = b[k][1] - a.get(k, (0, 0))[1]
             trows.append([k, b[k][0], f"{d / 32768:.2f}", f"{100 * d / total:.1f}"])
-        md.append("CPU per thread between the two `kernel thread list` snapshots of HEAD run 3 (the drain and the idle time around it):\n")
+        md.append(
+            "CPU per thread between the two `kernel thread list` snapshots of HEAD run 3 (the drain and the idle time around it):\n"
+        )
         md.append(md_table(["Thread", "Priority", "CPU s", "Share %"], trows))
         md.append("")
     fig, ax = plt.subplots(figsize=(9, 4))
@@ -508,7 +599,15 @@ def footprint_section(md):
         r = base[key]
         df = int(r["flash_bytes"]) - int(h["flash_bytes"])
         dr = int(r["ram_bytes"]) - int(h["ram_bytes"])
-        out.append([label, r["flash_bytes"], r["ram_bytes"], f"{df:+d}" if key != "head" else "-", f"{dr:+d}" if key != "head" else "-"])
+        out.append(
+            [
+                label,
+                r["flash_bytes"],
+                r["ram_bytes"],
+                f"{df:+d}" if key != "head" else "-",
+                f"{dr:+d}" if key != "head" else "-",
+            ]
+        )
     for pre, post, label in (
         ("commit_e986465_parent", "commit_e986465", "e986465 Turn on the NVS settings name cache"),
         ("commit_b297be2_parent", "commit_b297be2", "b297be2 Sample motion on a sensor thread"),
@@ -532,12 +631,20 @@ def footprint_section(md):
 def main():
     argparse.ArgumentParser().parse_args()
     IMG.mkdir(exist_ok=True)
-    md = ["# Benchmark results", "", "Generated by `scripts/analyze.py` from the files in `data/`.", ""]
+    md = [
+        "# Benchmark results",
+        "",
+        "Generated by `scripts/analyze.py` from the files in `data/`.",
+        "",
+    ]
     store_section(md)
     fsm_section(
         md,
         "pipeline",
-        [("inline", "Pipeline inline on the state machine thread (before)"), ("head", "Pipeline work queue (HEAD)")],
+        [
+            ("inline", "Pipeline inline on the state machine thread (before)"),
+            ("head", "Pipeline work queue (HEAD)"),
+        ],
         "Pipeline on its own work queue (e5f2968)",
         "pipeline_queue_probe_wait.png",
         "20 measurements, synthetic 1000 ms sweep (20 % CPU) and 200 ms of math, probe event every 150 ms.",
