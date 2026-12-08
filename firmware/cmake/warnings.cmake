@@ -7,9 +7,9 @@ target_compile_options(
     -Wformat=2
     -Wpointer-arith
     -Wmissing-prototypes
-    -Wduplicated-cond
-    -Wlogical-op
     -Wnull-dereference
-    -Wjump-misses-init
     -Wswitch-enum
+    $<$<C_COMPILER_ID:GNU>:-Wduplicated-cond>
+    $<$<C_COMPILER_ID:GNU>:-Wlogical-op>
+    $<$<C_COMPILER_ID:GNU>:-Wjump-misses-init>
 )
