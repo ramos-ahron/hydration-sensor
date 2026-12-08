@@ -14,12 +14,13 @@
 #include <zephyr/settings/settings.h>
 #include <zephyr/sys/util.h>
 
-#define FUZZ_IRQ       31
-#define FUZZ_RUN_US    USEC_PER_SEC
-#define FUZZ_ROOT      CONFIG_RECORD_SETTINGS_ROOT
-#define FUZZ_META_KEY  FUZZ_ROOT "/meta"
-#define FUZZ_KEY_LEN   24
-#define FUZZ_VALUE_MAX (RECORD_MAX_LEN + 4)
+#define FUZZ_IRQ         31
+#define FUZZ_RUN_US      USEC_PER_SEC
+#define FUZZ_ROOT        CONFIG_RECORD_SETTINGS_ROOT
+#define FUZZ_META_KEY    FUZZ_ROOT "/meta"
+#define FUZZ_KEY_LEN     24
+#define FUZZ_OVERRUN_LEN 4
+#define FUZZ_VALUE_MAX   (RECORD_MAX_LEN + FUZZ_OVERRUN_LEN)
 
 struct fuzz_input {
     const uint8_t *data;
@@ -103,18 +104,30 @@ static void check_reads(void)
     uint16_t id = 0;
     bool sent = false;
     const uint16_t count = record_count();
-    uint16_t from = (uint16_t)(record_next_id() - count);
+    const uint16_t next_id = record_next_id();
+    const uint16_t oldest = (uint16_t)(next_id - count);
+    uint16_t from = oldest;
+    uint32_t calls = 0;
+    int rc;
 
-    require(record_unsent() <= CONFIG_RECORD_SLOTS);
-    for (uint32_t i = 0; i <= count; i++) {
-        const int rc = record_next_unsent(from, rec, &len, &id);
-
+    do {
+        require(calls++ <= count);
+        rc = record_next_unsent(from, rec, &len, &id);
         check_read(rc, len);
-        if (rc == -ENOENT) {
-            break;
+        if (rc != -ENOENT) {
+            const uint16_t offset = (uint16_t)(id - oldest);
+
+            require(offset >= (uint16_t)(from - oldest) && offset < count);
+            if (rc == 0) {
+                uint16_t peek_id = 0;
+
+                require(record_store_peek((uint16_t)(next_id - 1 - id), rec, &len, &peek_id, &sent)
+                        == 0);
+                require(peek_id == id && !sent);
+            }
+            from = (uint16_t)(id + 1);
         }
-        from = (uint16_t)(id + 1);
-    }
+    } while (rc != -ENOENT);
     for (uint16_t back = 0; back <= MIN(count, 2 * CONFIG_RECORD_SLOTS); back++) {
         check_read(record_store_peek(back, rec, &len, &id, &sent), len);
     }

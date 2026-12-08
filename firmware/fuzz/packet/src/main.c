@@ -32,7 +32,7 @@ static void check_parse(const uint8_t *data, size_t size)
     const int err = packet_parse(data, size, &pkt);
 
     if (err != 0) {
-        require(err == -EMSGSIZE || err == -EBADMSG);
+        require(err == (size == PACKET_SIZE ? -EBADMSG : -EMSGSIZE));
         return;
     }
     require(packet_serialize(&pkt, out) == PACKET_SIZE);
