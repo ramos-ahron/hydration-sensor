@@ -6,6 +6,7 @@ from types import ModuleType
 import pytest
 
 REPO = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPO / "firmware" / "tools"))
 SCRIPTS = [
     REPO / "firmware" / "tools" / "ble_decode.py",
     REPO / "firmware" / "tools" / "comment_ratchet.py",
@@ -17,7 +18,6 @@ SCRIPTS = [
 
 
 def load(path: Path) -> ModuleType:
-    sys.path.insert(0, str(REPO / "firmware" / "tools"))
     spec = importlib.util.spec_from_file_location(path.stem, path)
     assert spec is not None
     assert spec.loader is not None

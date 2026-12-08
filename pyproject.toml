@@ -3,7 +3,6 @@ name = "hydration-sensor"
 version = "0.1.0"
 description = "Workspace root: the Python tools, the analysis package and the checks that run on them."
 requires-python = ">=3.12"
-dependencies = []
 
 [dependency-groups]
 dev = [
@@ -17,7 +16,6 @@ dev = [
 
 [tool.uv]
 package = false
-default-groups = ["dev"]
 
 [tool.uv.workspace]
 members = ["firmware/tools", "analysis"]
@@ -25,7 +23,6 @@ members = ["firmware/tools", "analysis"]
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-extend-exclude = ["graphify-out", "firmware/build", "firmware/tests/*/build"]
 
 [tool.ruff.lint]
 select = ["E", "W", "F", "I", "B", "UP", "SIM", "RUF", "C4", "PIE", "PERF", "N"]
@@ -33,9 +30,6 @@ select = ["E", "W", "F", "I", "B", "UP", "SIM", "RUF", "C4", "PIE", "PERF", "N"]
 [tool.ruff.lint.per-file-ignores]
 ".claude/hooks/after_edit.py" = ["E402"]
 "docs/assets/operations/scripts/obench_host.py" = ["SIM115"]
-
-[tool.ruff.format]
-line-ending = "lf"
 
 [tool.mypy]
 python_version = "3.12"
@@ -57,6 +51,5 @@ module = ["matplotlib", "matplotlib.*", "serial", "comment_ratchet"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
-testpaths = ["."]
-norecursedirs = [".*", "graphify-out", "build", "twister-out", "firmware/tests", "node_modules"]
+testpaths = ["firmware/tools/tests", "analysis"]
 addopts = ["-ra", "--strict-markers", "--import-mode=importlib"]
