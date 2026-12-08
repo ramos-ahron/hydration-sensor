@@ -1,0 +1,9 @@
+[project]
+name = "hydration-sensor-analysis"
+version = "0.1.0"
+description = "Analysis of the Records that the laptop receives from the device."
+requires-python = ">=3.12"
+dependencies = []
+
+[tool.uv]
+package = false

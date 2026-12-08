@@ -1,0 +1,61 @@
+[project]
+name = "hydration-sensor"
+version = "0.1.0"
+description = "Workspace root: the Python tools, the analysis package and the checks that run on them."
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "actionlint-py>=1.7",
+    "mypy>=1.18",
+    "pytest>=8.4",
+    "ruff==0.17.6",
+    "zizmor>=1.16",
+]
+
+[tool.uv]
+package = false
+default-groups = ["dev"]
+
+[tool.uv.workspace]
+members = ["firmware/tools", "analysis"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["graphify-out", "firmware/build", "firmware/tests/*/build"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "RUF", "C4", "PIE", "PERF", "N"]
+
+[tool.ruff.lint.per-file-ignores]
+".claude/hooks/after_edit.py" = ["E402"]
+"docs/assets/operations/scripts/obench_host.py" = ["SIM115"]
+
+[tool.ruff.format]
+line-ending = "lf"
+
+[tool.mypy]
+python_version = "3.12"
+files = [".", ".claude/hooks"]
+exclude = ['(^|/)(\.venv|graphify-out|build|twister-out)/']
+explicit_package_bases = true
+strict = true
+warn_unreachable = true
+
+[[tool.mypy.overrides]]
+module = ["firmware.tools.ble_decode", "firmware.tools.comment_ratchet", "docs.assets.operations.scripts.*", "after_edit", "guard_bash"]
+disallow_untyped_defs = false
+disallow_incomplete_defs = false
+disallow_untyped_calls = false
+check_untyped_defs = true
+
+[[tool.mypy.overrides]]
+module = ["matplotlib", "matplotlib.*", "serial", "comment_ratchet"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["."]
+norecursedirs = [".*", "graphify-out", "build", "twister-out", "firmware/tests", "node_modules"]
+addopts = ["-ra", "--strict-markers", "--import-mode=importlib"]
