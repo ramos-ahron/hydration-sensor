@@ -1,4 +1,4 @@
-name: python
+name: lint
 
 on:
   push:
@@ -39,3 +39,28 @@ jobs:
 
       - name: Tests
         run: uv run pytest
+
+  workflows:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          enable-cache: false
+
+      - name: Install the dev tools from uv.lock
+        run: uv sync --locked
+
+      - name: actionlint, with shellcheck on every run block
+        run: uv run actionlint
+
+      - name: zizmor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: uv run zizmor --format github .github/workflows
+
+      - name: shellcheck the tracked shell scripts
+        run: git ls-files -z '*.sh' | xargs -0 -r uv run shellcheck
