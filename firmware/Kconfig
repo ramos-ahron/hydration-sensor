@@ -4,7 +4,8 @@ config FSM_ENUM_STRINGS
 	bool "Include enum-to-string helpers"
 	default y
 	help
-	  Turns enum to strings
+	  Builds the name tables of common/enum_to_string, so the log and the shell print state,
+	  event, LED color, battery level and Crash report names. With n, they print the number.
 
 choice FSM_MEASURE_MODE
 	prompt "Measurement mode"
@@ -15,13 +16,19 @@ choice FSM_MEASURE_MODE
 config FSM_MEASURE_MODE_MANUAL
 	bool "Manual"
 	help
-	  Short button press to trigger
+	  A short press in IDLE starts a measurement. IDLE starts the sleep guard, so the device
+	  sleeps when the Uplink has nothing more to send.
 
 config FSM_MEASURE_MODE_TIMER
 	bool "Timer"
+	help
+	  IDLE starts a measurement CONFIG_MEASURE_INTERVAL_S seconds after each entry. A short
+	  press does not start one, and the device does not go to SLEEP.
 
 config FSM_MEASURE_MODE_CONTINUOUS
 	bool "Continuous"
+	help
+	  The same as Timer, with the AUTO_TRIGGER event in place of TIMER_TRIGGER.
 
 endchoice
 
@@ -44,19 +51,25 @@ config BENCH_HOOKS
 	help
 	  Adds the bench hooks safety_set_batt_override(), safety_clear_batt_override(),
 	  safety_set_vbus_override() and record_inject_fault(). With CONFIG_SHELL, it also adds the
-	  setter arguments of "hs batt" and "hs vbus" and the command "hs store fault". The hooks can bypass the battery lockout
-	  and the VBUS lockout, and can make every record write fail. Keep it off in a device build.
+	  setter arguments of "hs batt" and "hs vbus" and the command "hs store fault". The hooks
+	  can bypass the battery lockout and the VBUS lockout, and can make every record write
+	  fail. Keep it off in a device build.
 	  prj_bench.conf turns it on for bench work. Test suites that call a hook turn it on.
 
 config PAIRING_TIMEOUT_S
-	int "PAIRING window"
+	int "PAIRING window (s)"
 	default 60
 	range 10 600
+	help
+	  Seconds that PAIRING keeps the pairing window open before it goes back to IDLE.
 
 config RECORD_SLOTS
 	int "Record capacity"
 	default 64
 	range 4 512
+	help
+	  Number of Records the Log holds in flash. When it is full, a new Record overwrites the
+	  oldest. It must be a power of 2, which a BUILD_ASSERT in storage/record.c checks.
 
 config RECORD_SETTINGS_ROOT
 	string "Settings root of the record store"
