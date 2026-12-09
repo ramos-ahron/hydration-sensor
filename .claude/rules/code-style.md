@@ -77,8 +77,8 @@ firmware/
 │   ├── storage/          the Log of Records in flash
 │   └── ui/               LED, button
 ├── tests/<module>/       one ztest application per module
-├── fuzz/<name>/          one libFuzzer application per parser (packet, log)
-└── tools/                host tools: ble_decode.py, comment_ratchet.py, kconfig_refs.py, size_budget.py
+├── fuzz/<name>/          one libFuzzer application per parser (packet, log, report)
+└── tools/                host tools: ble_decode.py, crash_decode.py, comment_ratchet.py, kconfig_refs.py, size_budget.py
 ```
 
 The Linux runner is in `ci/` at the repo root: `linux.sh`, `linux.ps1`, `flash.ps1`, `dk.ps1`, `Dockerfile`, `requirements.txt` and `codechecker_review.yaml`.

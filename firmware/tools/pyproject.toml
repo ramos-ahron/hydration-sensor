@@ -1,10 +1,12 @@
 [project]
 name = "hydration-sensor-tools"
 version = "0.1.0"
-description = "Host tools for the hydration sensor firmware: BLE record decoder (ble_decode.py)."
+description = "Host tools for the hydration sensor firmware: BLE record decoder (ble_decode.py) and Crash report decoder (crash_decode.py)."
 requires-python = ">=3.12"
 dependencies = [
     "bleak>=3.1",
+    "pyelftools>=0.32",
+    "pyserial>=3.5",
 ]
 
 [tool.uv]

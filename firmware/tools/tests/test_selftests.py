@@ -10,6 +10,7 @@ sys.path.insert(0, str(REPO / "firmware" / "tools"))
 SCRIPTS = [
     REPO / "firmware" / "tools" / "ble_decode.py",
     REPO / "firmware" / "tools" / "comment_ratchet.py",
+    REPO / "firmware" / "tools" / "crash_decode.py",
     REPO / "firmware" / "tools" / "kconfig_refs.py",
     REPO / "firmware" / "tools" / "size_budget.py",
     REPO / ".claude" / "hooks" / "after_edit.py",

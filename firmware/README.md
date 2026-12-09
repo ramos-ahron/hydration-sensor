@@ -22,6 +22,7 @@ The UART console has a shell. Every command starts with `hs`.
 | `hs batt [<mv>\|auto]`                               | Shows the battery reading. The argument overrides it and needs the [bench build](#bench-build).                                           |
 | `hs vbus [0\|1\|auto]`                               | Shows charger detection. The argument overrides it and needs the [bench build](#bench-build).                                             |
 | `hs store list [n]`, `stat`, `clear`, `fault <0\|1>` | Shows records as hex, shows counters, erases the log, or fails all writes until `fault 0`. `fault` needs the [bench build](#bench-build). |
+| `hs crash show`, `dump`, `clear`, `test <panic\|fault\|assert>` | Prints the [Crash report and the Failure report](#crash-report-and-failure-report), prints them as hex, or deletes them. `test` causes a fatal error and needs the [bench build](#bench-build). |
 | `hs ble stat`, `hs ble unpair`                       | Shows the link state, or removes the bond.                                                                                                |
 | `hs ctx`                                             | Reads the accelerometer and the temperature sensor. Prints motion rc=-16 (busy) while a measurement samples.                              |
 
@@ -169,6 +170,52 @@ With no accelerometer reading (none fitted, or a stuck sensor), `a_rms_mm_s2` is
 Reject reason 2 has two causes, and the packet does not tell them apart.
 The log tells them apart: the second cause logs `drive refused: watchdog unavailable`.
 
+## Crash report and Failure report
+
+The board keeps two reports in the settings partition, apart from the Log.
+The Uplink does not send them.
+
+| Report         | Written when                                                    | Kept                                                                   |
+| -------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Crash report   | The board resets after a fatal error, a watchdog reset or a CPU lockup. | The first one, until `hs crash clear`. Later crashes increase `later crashes` and set `latest`. |
+| Failure report | The board enters ERROR (`SENSOR_FAULT`, `WRITE_ERROR`) or FAULT (`INIT_FAIL`). | The latest one. |
+
+A fatal error is a CPU fault, a stack overflow, `k_panic()` or a failed `__ASSERT`.
+The fault handler saves the PC, LR, xPSR, SP, the thread name and 64 bytes of the thread's stack to RAM first.
+Then it flushes the log and saves the last 1 KB of log text, and resets the board at once.
+The log text holds Zephyr's fault dump, for example `Precise data bus error` and `BFAR Address`.
+A fault in an interrupt has no SP and no stack in the report.
+A Crash report has no uptime; the log text has the timestamps.
+The next boot copies the report from RAM to flash.
+A watchdog reset or a CPU lockup gives a report with the reset reason and the log text that was in RAM, with the lines of the new boot at the end.
+The nRF52840 has no brownout flag: a brownout looks like a power-on reset, so it gives no report.
+A power loss before the next boot loses a report that is still in RAM.
+
+A Failure report has the state event, the init step that failed (for FAULT), the error code and the last 1 KB of log text.
+The log text holds the reason, for example `afe_measure failed (err -5)`.
+If the flash write fails, the report stays in RAM, `hs crash show` still prints it, and the next boot writes it again.
+
+`CONFIG_CRASH_REPORT` turns the reports on. It is `y` by default.
+`src/crash/crash_report.h` is the only definition of the report layout.
+
+### Decode a report on the laptop
+
+`tools/crash_decode.py` reads the reports over the shell port, decodes them, and shows the source line for each code address.
+It finds the ELF by the GNU build ID in the report.
+The `git` value comes from `git describe` when CMake configures the build, so it can be old after an incremental build; the build ID is always correct.
+`ci/flash.ps1` copies each flashed ELF to `firmware/build-archive/<build id>.elf`, which git ignores.
+
+```bash
+uv run firmware/tools/crash_decode.py
+uv run firmware/tools/crash_decode.py --port COM12 --clear
+uv run firmware/tools/crash_decode.py --file dump.txt --elf build/firmware/zephyr/zephyr.elf
+python firmware/tools/crash_decode.py --selftest
+```
+
+With no `--port`, the tool uses `HS_DK_PORT` or the one J-Link shell port it finds.
+`--clear` saves the dump to `firmware/build-archive/dumps/` and then deletes the reports on the board.
+If the ELF is not in the archive, pass it with `--elf`. A build ID that does not match gives a warning.
+
 ## Bench build
 
 The default build has no bench hooks.
@@ -188,8 +235,10 @@ The bench build adds these shell arguments and commands:
 - `hs vbus 0`, `hs vbus 1` and `hs vbus auto` set a fixed charger state or go back to the hardware.
   `hs vbus 0` bypasses the VBUS lockout.
 - `hs store fault 1` makes every record write fail until `hs store fault 0`.
+- `hs crash test panic`, `fault` or `assert` causes that fatal error, to test the Crash report.
 
 In the default build, `hs batt` and `hs vbus` only print, and the shell rejects an argument with `wrong parameter count`.
 `hs store fault` does not exist, and `hs store` lists only `list`, `stat` and `clear`.
+`hs crash test` does not exist.
 The overrides and the fault live in RAM, so a reset clears them.
 Flash the default build again when the bench work is done.

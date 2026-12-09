@@ -47,7 +47,7 @@ disallow_untyped_calls = false
 check_untyped_defs = true
 
 [[tool.mypy.overrides]]
-module = ["matplotlib", "matplotlib.*", "serial", "comment_ratchet"]
+module = ["matplotlib", "matplotlib.*", "serial", "serial.*", "elftools", "elftools.*", "comment_ratchet"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
