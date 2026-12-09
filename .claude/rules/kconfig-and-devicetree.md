@@ -29,8 +29,10 @@ paths:
 - No `#if 0` blocks and no commented-out code. Git keeps the history.
 - Bench hooks need `CONFIG_BENCH_HOOKS` and test hooks need an option from
   `firmware/tests/Kconfig.faults`, so neither is in the device image.
-  Bench hooks: the setters behind `hs batt <mv>`, `hs vbus 0|1` and `hs store fault`.
+  Bench hooks: the setters behind `hs batt <mv>`, `hs vbus 0|1` and `hs store fault`, and
+  `crash_bench_trigger()` behind `hs crash test`.
   Test hooks: `CONFIG_RECORD_TEST_READ_FAULT`, `CONFIG_RECORD_TEST_META_WRITE_FAULT`,
-  `CONFIG_SENSOR_TEST_OVERRIDE`.
+  `CONFIG_SENSOR_TEST_OVERRIDE`, `CONFIG_CRASH_TEST_WRITE_FAULT`,
+  `CONFIG_CRASH_TEST_CORRUPT_BLOCK`.
   Build the bench image with `-DEXTRA_CONF_FILE=prj_bench.conf`, never with
   `-DFILE_SUFFIX=bench`.

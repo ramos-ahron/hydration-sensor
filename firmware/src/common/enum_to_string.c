@@ -112,4 +112,48 @@ const char *battery_level_to_string(battery_level_e value)
     return "";
 }
 
+const char *crash_kind_to_string(crash_kind_e value)
+{
+    switch (value) {
+        case CRASH_KIND_NONE:
+            return "NONE";
+        case CRASH_KIND_FATAL_ERROR:
+            return "FATAL_ERROR";
+        case CRASH_KIND_WATCHDOG:
+            return "WATCHDOG";
+        case CRASH_KIND_LOCKUP:
+            return "LOCKUP";
+        case CRASH_KIND_SENSOR_FAULT:
+            return "SENSOR_FAULT";
+        case CRASH_KIND_WRITE_ERROR:
+            return "WRITE_ERROR";
+        case CRASH_KIND_INIT_FAIL:
+            return "INIT_FAIL";
+        case CRASH_KIND_COUNT:
+            return "";
+    }
+    return "";
+}
+
+const char *crash_init_step_to_string(crash_init_step_e value)
+{
+    switch (value) {
+        case CRASH_INIT_STEP_NONE:
+            return "NONE";
+        case CRASH_INIT_STEP_SAFETY:
+            return "SAFETY";
+        case CRASH_INIT_STEP_RECORD:
+            return "RECORD";
+        case CRASH_INIT_STEP_BLE:
+            return "BLE";
+        case CRASH_INIT_STEP_SENSOR:
+            return "SENSOR";
+        case CRASH_INIT_STEP_AFE:
+            return "AFE";
+        case CRASH_INIT_STEP_COUNT:
+            return "";
+    }
+    return "";
+}
+
 #endif

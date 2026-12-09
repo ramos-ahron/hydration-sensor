@@ -63,4 +63,24 @@ config RECORD_SETTINGS_ROOT
 	  Settings tree that holds the record store keys (meta and r/<slot>). The app keeps the
 	  default. A test suite sets another root so a run on the board does not change the app's log.
 
+config CRASH_REPORT
+	bool "Crash report and Failure report"
+	default y
+	select CRC
+	select REBOOT
+	help
+	  Saves a Crash report after a fatal error, a watchdog reset or a CPU lockup, and a Failure
+	  report when the device enters ERROR or FAULT. A fatal error captures the CPU registers, a
+	  stack snapshot and the last log lines, then resets the device at once. The next boot copies
+	  the report to the settings partition. "hs crash show" prints the reports, "hs crash dump"
+	  prints them as hex for firmware/tools/crash_decode.py, and "hs crash clear" deletes them.
+
+config CRASH_REPORT_SETTINGS_ROOT
+	string "Settings root of the Crash report and the Failure report"
+	default "hs"
+	depends on CRASH_REPORT
+	help
+	  Settings tree that holds the keys crash and failure. The app keeps the default. A test
+	  suite sets another root so a run on the board does not change the app's reports.
+
 source "Kconfig.zephyr"

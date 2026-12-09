@@ -38,6 +38,21 @@ input callbacks, and the shell thread.
 - The LED module has its own spinlock, because the system work queue runs `led_work` and other
   threads set the LED. `led_update()` takes the lock itself, and a Zephyr spinlock is not
   recursive, so a caller must not hold it.
+- The crash module (`crash/`) has three callers.
+  `crash_init()` and `crash_failure_record()` run on the state machine thread, in BOOT, ERROR
+  and FAULT; `crash_failure_record()` calls `log_flush()` and can sleep.
+  The shell thread calls `crash_report_read()`, `crash_clear()` and the `hs crash` commands.
+  A `k_mutex` protects the RAM blocks, the scratch report and the flash keys for these threads.
+  `crash_capture_fatal()` and `crash_capture_fatal_log()` run only in
+  `k_sys_fatal_error_handler()`, with interrupts locked.
+  They take no lock and do not call `k_uptime_get()`, because the faulting context may hold
+  that lock.
+  They write the scratch report and the crash block, which is safe because the device resets
+  right after them and no thread runs again.
+  The handler saves the registers before `LOG_PANIC()`, so a watchdog reset during the log flush
+  still leaves a Crash report in RAM.
+  The log ring has its own spinlock, because the log backend can run in any context after
+  `LOG_PANIC()`; the fatal handler reads the ring without it.
 - In the ztest suites the test thread is the state machine thread, and no thread reads
   `fsm_msgq`.
 

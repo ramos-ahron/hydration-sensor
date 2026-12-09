@@ -20,3 +20,18 @@ config SENSOR_TEST_OVERRIDE
 	  While an override is set, sensor_sampling_end_wait() or sensor_get_temp() returns the override
 	  value or its fault and does not read the device.
 	  For test builds only.
+
+config CRASH_TEST_WRITE_FAULT
+	bool "Test hook: report writes fail"
+	help
+	  Adds crash_test_fail_writes() to the crash module.
+	  While the hook is set, a write of the Crash report or the Failure report to flash returns
+	  -EIO.
+	  For test builds only.
+
+config CRASH_TEST_CORRUPT_BLOCK
+	bool "Test hook: corrupt a report in RAM"
+	help
+	  Adds crash_test_corrupt_block() to the crash module.
+	  It changes one byte of a report that waits in RAM, so its CRC no longer matches.
+	  For test builds only.

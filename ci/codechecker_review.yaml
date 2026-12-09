@@ -7,6 +7,12 @@ rules:
       review_status: intentional
       reason: PACKET_FIELD_SIZE expands to a +term of the PACKET_SIZE sum, which parentheses would break.
   - filters:
+      checker_name: bugprone-macro-parentheses
+      report_hash: 822d45d43e2d6b1af049746ea3eafd00
+    actions:
+      review_status: intentional
+      reason: CRASH_REPORT_FIELD_SIZE expands to a +term of the CRASH_REPORT_FIXED_SIZE sum, as PACKET_FIELD_SIZE does.
+  - filters:
       checker_name: bugprone-suspicious-memory-comparison
       report_hash: b4f42dc7bbb631c59b2ad13e5a961f54
     actions:

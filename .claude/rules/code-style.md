@@ -62,12 +62,13 @@ firmware/
 ├── prj_bench.conf        bench hooks, added with -DEXTRA_CONF_FILE
 ├── size_budget.json      flash and RAM budget of the default image
 ├── boards/<board>.overlay
-├── cmake/                warnings.cmake: extra warnings for the app and the suites
+├── cmake/                warnings.cmake, and crash_report.cmake with build_id.ld for the app
 ├── src/
 │   ├── main.c
 │   ├── bioz/             bio-impedance math: calibrate, fit, quality, score
 │   ├── ble/              GATT service and the packet wire format
 │   ├── common/           enum names and the hs shell, no hardware access
+│   ├── crash/            Crash report and Failure report: fault handler, log ring, report format
 │   ├── fsm/              state machine, one file pair per state, and the Uplink
 │   ├── hs/               project constants (thresholds.h)
 │   ├── pipeline/         the measurement pipeline and its work queue

@@ -3,6 +3,8 @@ paths:
   - "firmware/src/ble/**"
   - "firmware/src/storage/**"
   - "firmware/tools/ble_decode.py"
+  - "firmware/src/crash/crash_report.*"
+  - "firmware/tools/crash_decode.py"
 ---
 
 # The BLE wire format
@@ -27,3 +29,17 @@ paths:
   can receive a Record twice; a lost Record costs more than a duplicate.
 - The board sends only on an encrypted link whose central wrote the record CCC on this
   connection. A CCC restored from the bond does not count.
+
+## The Crash report format
+
+- `CRASH_REPORT_FIELDS` in `crash/crash_report.h` is the only definition of the Crash report and
+  Failure report layout. Each row is `X(name, wire type, count)`, in wire order; the log text and
+  a CRC-32 follow the rows.
+  `crash_decode.py` reads the rows, `CRASH_REPORT_VERSION`, `CRASH_REPORT_LOG_LEN`,
+  `CRASH_REPORT_CRC_INIT` and the `CRASH_KIND_*` and `CRASH_INIT_STEP_*` values from the header.
+- A change to the layout raises `CRASH_REPORT_VERSION` and changes, in the same commit, the
+  golden bytes of `test_report_encodes_to_the_golden_bytes` in `tests/crash`, `GOLDEN_HEX` in
+  `crash_decode.py`, and the fixed-size `BUILD_ASSERT` in `crash_report.c`.
+  Then `python firmware/tools/crash_decode.py --selftest` must print `selftest ok`.
+- The decoder refuses a report in another version. A device that holds a report in an older
+  version shows it as unreadable until `hs crash clear`.

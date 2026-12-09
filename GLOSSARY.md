@@ -33,3 +33,16 @@ _Avoid_: sync, upload, transmit
 A **Record** the **Uplink** can never deliver because it cannot be read or parsed.
 A transient read error does not make a **Record** unsendable.
 _Avoid_: bad record, poison record, corrupt record
+
+### Diagnostics
+
+**Crash report**:
+What the device saved about an unplanned reset: the reset reason and, for a fatal error, the CPU state, a stack snapshot and the last log lines.
+The device keeps the first one until it is cleared, and counts the crashes after it.
+A Crash report is not a **Record**, and the **Uplink** does not send it.
+_Avoid_: dump, coredump, crash log, fault log
+
+**Failure report**:
+What the device saved when it entered ERROR or FAULT: the event, the init step and error code where known, and the last log lines.
+The device keeps only the latest one.
+_Avoid_: error report, error log, fault report
