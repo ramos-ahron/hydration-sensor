@@ -159,7 +159,9 @@ PowerShell drops an unquoted `--`.
 The build folder keeps them, so a later `ci/linux.ps1 build` still makes the bench image.
 Run `ci/linux.ps1 build -p always` to return to the default image.
 `ci/flash.ps1` refuses an image that has `CONFIG_BENCH_HOOKS` unless you pass `-Bench`.
-After a change of `SDK_VERSION`, run `ci/linux.ps1 setup` again; until then `build` and `tidy` stop with a missing Zephyr SDK.
+After a change of `NCS_VERSION` or `SDK_VERSION`, run `ci/linux.ps1 setup` again, then `ci/linux.ps1 build -p always`.
+It checks out the new NCS tag in the `nrf` repo and updates the workspace, and it installs a new SDK.
+Until then `build` and `tidy` use the old NCS, and stop with a missing Zephyr SDK after an SDK change.
 `ci/flash.ps1` flashes that `merged.hex` to the DK from Windows with a sector erase, then resets it.
 The nRF Connect extension cannot flash this build: `west flash` rebuilds first, and the build folder holds Linux paths.
 `docs/OPERATIONS.md` O12 has the measurements.

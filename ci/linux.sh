@@ -9,6 +9,7 @@ BOARD=nrf52840dk/nrf52840
 TESTS="$HS_SRC/firmware/tests"
 NCS_VERSION=$(sed -n 's/^  NCS_VERSION: *//p' "$HS_SRC/.github/workflows/build.yml")
 SDK_VERSION=$(sed -n 's/^  SDK_VERSION: *//p' "$HS_SRC/.github/workflows/build.yml")
+[[ $NCS_VERSION =~ ^v[0-9]+\.[0-9]+\.[0-9]+ ]] || { echo "no NCS_VERSION in build.yml" >&2; exit 2; }
 [[ $SDK_VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "no SDK_VERSION in build.yml" >&2; exit 2; }
 SDK_DIR="$HS_NCS/zephyr-sdk-$SDK_VERSION"
 
@@ -41,6 +42,14 @@ setup() {
         west init -m https://github.com/nrfconnect/sdk-nrf --mr "$NCS_VERSION" "$HS_NCS"
     fi
     cd "$HS_NCS"
+    if [ "$(git -C nrf describe --tags --exact-match 2>/dev/null)" != "$NCS_VERSION" ]; then
+        if ! git -C nrf diff --quiet HEAD; then
+            echo "$HS_NCS/nrf has local changes; cannot switch it to $NCS_VERSION" >&2
+            exit 1
+        fi
+        git -C nrf fetch origin "+refs/tags/$NCS_VERSION:refs/tags/$NCS_VERSION"
+        git -C nrf checkout --detach "$NCS_VERSION"
+    fi
     west update --narrow -o=--depth=1
     pip install --no-cache-dir \
         -r zephyr/scripts/requirements.txt \
