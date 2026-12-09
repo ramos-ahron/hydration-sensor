@@ -61,7 +61,7 @@ With more than one DK connected, pass `-DkSerial`.
 | `-PreBuild`                                 | Builds every suite before the device run. Use it after a merge with conflicts: it finds a link error without the DK. |
 | `-RetryFlashTimeout`                        | Runs the failed suites once more when every failure was a flash timeout. The summary keeps both results.             |
 | `-FlashApp`                                 | Flashes the app at the end: sector erase, verify, pin reset.                                                         |
-| `-AppArgs -DEXTRA_CONF_FILE=prj_bench.conf` | Passes CMake arguments to the app build.                                                                             |
+| `-AppArgs '-DEXTRA_CONF_FILE=prj_bench.conf'` | Passes CMake arguments to the app build. Quote each one: PowerShell splits an unquoted argument that starts with `-` at its first dot. |
 | `-NoApp`, `-NoTests`, `-NoFormat`           | Skips that step.                                                                                                     |
 | `-SilenceMinutes 15`                        | How long a step can print nothing before the script stops it and marks it HUNG.                                      |
 
