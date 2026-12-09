@@ -11,10 +11,10 @@ Below, `<serial>` and `<port>` stand for them.
 
 ## One command
 
-On Windows, run the app build, every suite on the DK and the format check with:
+On Windows, from the repo root, run the app build, every suite on the DK and the format and comment checks with:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File "${CLAUDE_SKILL_DIR}/verify.ps1"
+powershell -NoProfile -ExecutionPolicy Bypass -File ci/verify.ps1
 ```
 
 It finds the NCS version, the toolchain, the DK and its shell port by itself.

@@ -67,13 +67,14 @@ build() {
     local export_dir="${HS_EXPORT:+$HS_EXPORT/app}"
     if [ -n "$export_dir" ]; then
         mkdir -p "$export_dir"
-        rm -f "$export_dir/merged.hex" "$export_dir/zephyr.elf" "$export_dir/.config"
+        rm -f "$export_dir/merged.hex" "$export_dir/zephyr.elf" "$export_dir/zephyr.map" "$export_dir/.config" "$export_dir/kconfig_symbols.txt"
     fi
     activate
     cd "$HS_NCS"
     ZEPHYR_TOOLCHAIN_VARIANT=zephyr west build -b "$BOARD" "$HS_SRC/firmware" -d "$build" "$@"
     if [ -n "$export_dir" ]; then
-        cp "$build/merged.hex" "$build/firmware/zephyr/zephyr.elf" "$build/firmware/zephyr/.config" "$export_dir/"
+        cp "$build/merged.hex" "$build/firmware/zephyr/zephyr.elf" "$build/firmware/zephyr/zephyr.map" "$build/firmware/zephyr/.config" "$export_dir/"
+        python3 "$HS_SRC/firmware/tools/kconfig_refs.py" "$build" --write-symbols "$export_dir/kconfig_symbols.txt"
     fi
 }
 

@@ -22,7 +22,7 @@ param(
 )
 
 $ErrorActionPreference = 'Continue'
-$CiDir = Join-Path $PSScriptRoot '..\..\..\ci'
+$CiDir = $PSScriptRoot
 $dkLib = Join-Path $CiDir 'dk.ps1'
 if (-not (Test-Path $dkLib)) { throw "Missing $dkLib" }
 . $dkLib
@@ -194,8 +194,13 @@ function Invoke-Twister([string]$Step, [string]$Out, [string[]]$Scenarios, [bool
 function Invoke-RepoScript([string]$Step, [string]$Script, [string[]]$ScriptArgs) {
     $start = Get-Date
     $python = (Get-Command python).Source
-    $out = & $python (Join-Path $repo $Script) @ScriptArgs 2>&1
-    $code = $LASTEXITCODE
+    Push-Location $repo
+    try {
+        $out = & $python (Join-Path $repo $Script) @ScriptArgs 2>&1
+        $code = $LASTEXITCODE
+    } finally {
+        Pop-Location
+    }
     $secs = ((Get-Date) - $start).TotalSeconds
     $text = ($out | ForEach-Object { "$_" }) -join "`n"
     if ($code -ne 0) {
@@ -284,6 +289,17 @@ if ($LASTEXITCODE -eq 0 -and $repo) {
     $ncsVersion = $null
 }
 $runDevice = (-not $NoTests) -and (-not $BuildOnly)
+$appExport = Join-Path $(if ($env:HS_EXPORT) { $env:HS_EXPORT } else { 'C:\ncs\tmp\lx' }) 'app'
+
+if (-not $NoApp) {
+    if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
+        throw 'The app build runs in Docker through ci/linux.ps1, and docker is not on PATH. Start Docker Desktop, or pass -NoApp.'
+    }
+    $ciRepo = (Resolve-Path (Join-Path $CiDir '..')).Path
+    if ($Source -ne (Join-Path $ciRepo 'firmware')) {
+        throw "ci/linux.ps1 builds $ciRepo\firmware, not $Source. Run the verify.ps1 of that checkout, or pass -NoApp."
+    }
+}
 
 if (-not $Ncs) {
     if (-not $ncsVersion) { throw 'Cannot read NCS_VERSION from .github/workflows/build.yml. Pass -Ncs or set HS_NCS.' }
@@ -328,7 +344,6 @@ try {
 Remove-Item (Join-Path $Work 'summary.md') -ErrorAction SilentlyContinue
 
 $copy = Join-Path $Work 'firmware'
-$appBuild = Join-Path $Work 'b'
 $dk = if ($DkSerial) { " with DK $DkSerial$(if ($DkPort) { " on $DkPort" })" } else { '' }
 Write-Host "Verifying $Source at $head$(if ($dirty) { ' with uncommitted changes' }) in $Work$dk"
 Write-Host "NCS $Ncs, toolchain $Toolchain"
@@ -347,12 +362,12 @@ $userPythonPath = $env:PYTHONPATH
 Set-ToolchainEnv
 
 if (-not $NoApp -and -not $failed) {
-    $west = (Get-Command west).Source
-    $argList = @('build', '-p', 'always', '-b', $Board, $copy, '-d', $appBuild)
+    $powershell = (Get-Command powershell).Source
+    $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $CiDir 'linux.ps1'), 'build', '-p', 'always')
     if ($AppArgs.Count -gt 0) { $argList += @('--') + $AppArgs }
-    $log = "$appBuild.log"
+    $log = Join-Path $Work 'app-build.log'
     $start = Get-Date
-    $code = Invoke-Watched $west $argList $log
+    $code = Invoke-Watched $powershell $argList $log
     $secs = ((Get-Date) - $start).TotalSeconds
     if ($code -eq -1) {
         Add-Result 'app build' 'HUNG' "no output for $SilenceMinutes min, stopped. Log: $log" $secs
@@ -382,17 +397,22 @@ if (-not $NoTests -and -not $failed) {
 
 $appBuilt = @($results | Where-Object { $_.step -eq 'app build' -and $_.status -eq 'PASS' }).Count -gt 0
 if ($repo -and $appBuilt -and $AppArgs.Count -eq 0) {
-    Invoke-RepoScript 'size budget' 'firmware\tools\size_budget.py' @($appBuild)
+    Invoke-RepoScript 'size budget' 'firmware\tools\size_budget.py' @($appExport)
 } elseif ($repo -and $appBuilt) {
     Add-Result 'size budget' 'SKIP' 'the budget is for the default image; -AppArgs changed it' 0
 }
 if ($repo) {
-    $roots = @(@($appBuild, (Join-Path $Work 'p'), (Join-Path $Work 't'), (Join-Path $Work 'r')) | Where-Object { Test-Path $_ })
+    $roots = @(@((Join-Path $Work 'p'), (Join-Path $Work 't'), (Join-Path $Work 'r')) | Where-Object { Test-Path $_ })
+    if ($appBuilt) { $roots += @('--symbols', (Join-Path $appExport 'kconfig_symbols.txt')) }
     if ($roots.Count -gt 0) {
         Invoke-RepoScript 'CONFIG_ references' 'firmware\tools\kconfig_refs.py' $roots
     } else {
         Add-Result 'CONFIG_ references' 'SKIP' 'no build folder from this run' 0
     }
+}
+
+if (-not $NoFormat -and $repo) {
+    Invoke-RepoScript 'comments' 'firmware\tools\comment_ratchet.py' @()
 }
 
 if (-not $NoFormat -and -not $repo) {
@@ -434,7 +454,7 @@ if ($FlashApp -and -not $failed) {
     $out = New-Object System.Collections.Generic.List[string]
     $failure = $null
     try {
-        & (Join-Path $CiDir 'flash.ps1') -Build $appBuild -Toolchain $Toolchain -Bench:($AppArgs.Count -gt 0) *>&1 |
+        & (Join-Path $CiDir 'flash.ps1') -Toolchain $Toolchain -Bench:($AppArgs.Count -gt 0) *>&1 |
             ForEach-Object { $out.Add("$_"); Write-Host "$_" }
     } catch {
         $failure = $_.Exception.Message
@@ -443,7 +463,7 @@ if ($FlashApp -and -not $failed) {
     }
     $secs = ((Get-Date) - $start).TotalSeconds
     $summary = ($out | Where-Object { $_ -match '^Flashing ' } | Select-Object -First 1) -replace '^Flashing ', ''
-    if (-not $summary) { $summary = Join-Path $appBuild 'merged.hex' }
+    if (-not $summary) { $summary = Join-Path $appExport 'merged.hex' }
     if ($failure) {
         Add-Result 'flash app' 'FAIL' ("ci/flash.ps1: {0}`n{1}" -f $failure, (($out | Select-Object -Last 10) -join "`n")) $secs
     } else {

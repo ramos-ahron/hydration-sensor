@@ -21,6 +21,7 @@ Read this file before you propose a new thread, queue, cache or other optimizati
 | O11 | Can a flash page erase trip the watchdog? | 4 watchdog resets in 7 store runs of 300 Log write passes | - | - | Open, safety |
 | O12 | Is the app build or flash faster in Docker than on Windows? | Pristine build median 155 s, flash 17.5 s | Build in the `hs-ci` container | `ci/linux.ps1 build` 67 s pristine, 8.5 s one file, flash 17.3 s | Kept |
 | O13 | How long do the Crash report and the Failure report block the state machine? | - | Crash report module (`55587e1`, `a4d2101`) | Boot: 2.3 to 5.3 ms, or 25 to 33 ms with a report to save. ERROR or FAULT entry: 31 to 40 ms. Up to 137 ms with a page erase | Measured |
+| O14 | Can `ci/verify.ps1` and `ci/linux.ps1` start faster? | `verify.ps1` app build 225 s on Windows; `linux.ps1 build` with no change 4.0 s | App build in Docker; `docker build` only when `ci/Dockerfile` changed | App build 75 s; no-change build 2.2 s | Kept |
 
 The data, scripts and steps for every number dated 2026-12-08 are in [`docs/assets/operations/`](assets/operations/README.md).
 [`results.md`](assets/operations/results.md) has all the generated tables.
@@ -696,3 +697,47 @@ The cost occurs only after a crash or on entry to ERROR or FAULT, and these even
 The page erase risk belongs to O11 and [#55](https://github.com/ramos-ahron/hydration-sensor/issues/55), and a fix there also covers these saves.
 Decision: keep the design as built.
 Measure again if the report gets larger or if the saves move to another thread.
+
+## O14: Can `ci/verify.ps1` and `ci/linux.ps1` start faster?
+
+- Status: Kept
+- Date: 2026-12-09
+- Code: `ci/linux.ps1` (the `docker build` before each task) and the app build step of `ci/verify.ps1`.
+- Setup: the laptop and DK of O12 and O13, Docker Desktop 29.9.3 on WSL 2, the `hs-ci` image of `ci/Dockerfile`, NCS in the `hs-ncs` volume.
+  The default image of `0b849b7` plus the change, with the suites on DK `1050221418`.
+- Method: `Measure-Command { .\ci\linux.ps1 build }` after a build with no source change, 3 runs before and 5 after.
+  `Measure-Command { docker build --quiet -t hs-ci ci }` with a warm cache, 3 runs.
+  The `verify.ps1` step times are the `Seconds` column of its `summary.md`, one full run before and one after.
+  The raw times are in [`data/o14/times.csv`](assets/operations/data/o14/times.csv).
+
+| Metric | Before | After |
+|---|---|---|
+| `ci/linux.ps1 build`, no source change | 3.9, 4.2, 4.0 s | 2.2, 2.6, 3.2, 2.1, 2.2 s |
+| `docker build --quiet` with a warm cache, which `linux.ps1` ran on every call | 2.0, 1.9, 1.6 s | runs only when `ci/Dockerfile` changed |
+| `ci/linux.ps1 build` when the image label does not match, so the image is built again | - | 3.7 s |
+| `verify.ps1` app build, pristine | 225 s on Windows | 75 s in Docker |
+| `verify.ps1` suites on the DK (unchanged, for scale) | 573 s | 542 s |
+
+Findings:
+- `ci/Dockerfile` installs about 15 apt packages on a pinned Ubuntu image.
+  The NCS workspace and the Zephyr SDK are in the `hs-ncs` volume, not in the image.
+  A second, lighter image would not make a build faster: the time goes to the `docker build` check, the container start (1.4 s in O12) and the build itself.
+  The Zephyr SDK binaries need glibc, so an Alpine image cannot run them.
+- The `docker build --quiet` check took about 1.8 s of the 4.0 s of a build with no change.
+  `linux.ps1` now labels the image with the SHA-256 of `ci/Dockerfile` (`hs.dockerfile`) and runs `docker build` only when the label differs.
+  The Dockerfile has no `COPY`, so the image depends only on that file.
+- Windows PowerShell 5.1 drops the inner double quotes of `--format '{{ index .Config.Labels "hs.dockerfile" }}'` when it starts `docker`, so the label never matched.
+  `linux.ps1` reads `{{json .Config.Labels}}` and parses the JSON instead.
+- The app build in `verify.ps1` took 225 s on Windows in this run, against 155 s median in O12.
+  The cause of the difference was not measured.
+- In Docker the same step took 75 s, with `-p always` so that CMake arguments from an earlier bench build do not stay in the cache.
+- The Docker image was 319240 B of flash in this run and 319232 B in an earlier one on the same commit, while the Windows build was 319224 B.
+  The likely cause is the version string, which names a dirty tree when the working tree has changes, but this is not proved.
+- `kconfig_refs.py` cannot read the Linux paths in a Docker build folder.
+  `ci/linux.sh build` now writes the app's symbols to `kconfig_symbols.txt` with `kconfig_refs.py --write-symbols`, and `verify.ps1` passes the file with `--symbols`.
+  The check found the same 23472 symbols as the Windows run before the change.
+
+Proposal: build the app in Docker in `verify.ps1`, and skip `docker build` when the label matches.
+The suites still build on Windows, because twister flashes them from their build folders.
+Decision: keep.
+A full `verify.ps1` run is about 2.5 minutes shorter, and every `ci/linux.ps1` task starts about 1.8 s sooner.

@@ -39,7 +39,7 @@ Run `setup` once, then `twister`, `sanitize`, `coverage`, `fuzz packet`, `fuzz l
 To build and flash the app on Windows, use `.\ci\linux.ps1 build` and `.\ci\flash.ps1` instead of `west build` and `west flash`: they are faster and need no toolchain environment.
 `.\ci\flash.ps1 -EraseAll` also deletes the Log and the bonds; ask first.
 
-On Windows with a DK, `.claude/skills/dk-bench/verify.ps1` runs the app build, every suite on the DK and the format check in one command (see the `dk-bench` skill).
+On Windows with a DK, `ci/verify.ps1` runs the app build (in Docker), every suite on the DK, the size budget, the `CONFIG_` check, the comment ratchet and the format check in one command (see the `dk-bench` skill).
 Machine paths and personal preferences belong in `CLAUDE.local.md`.
 
 ## Architecture
@@ -151,7 +151,7 @@ If your output contradicts a rule in `.claude/rules/`, say so explicitly instead
 | `.claude/settings.json` | Model, permissions and hooks for everyone. Put your own overrides in `.claude/settings.local.json` (git ignores it). |
 | `.claude/rules/` | The coding standards, one file per topic, loaded by path. |
 | `.claude/commands/` | `/check`, `/review-change`, `/integrate`. |
-| `.claude/skills/` | `dk-bench` (board work and `verify.ps1`), `firmware-tdd` (test list first), `ponytail` (simplest durable design), `github-issues`, `delete-comment`. They load only when the task needs them. |
+| `.claude/skills/` | `dk-bench` (board work with `ci/verify.ps1`), `firmware-tdd` (test list first), `ponytail` (simplest durable design), `github-issues`, `delete-comment`. They load only when the task needs them. |
 | `.claude/agents/` | `firmware-reviewer`, `hardware-verifier`, `docs-checker`. |
 | `.claude/hooks/` | `guard_bash.py` blocks destructive git and baseline writes; `after_edit.py` formats C files and reports new comments. |
 | `.mcp.json` | The Atlassian (Jira) MCP server. Each person approves it once and signs in with `/mcp`. GitHub goes through the `gh` CLI. |

@@ -305,7 +305,7 @@ def selftest():
     assert language("ci/Dockerfile") == "hash"
     assert language(".clang-tidy") == "hash"
     assert language(".shellcheckrc") == "hash"
-    assert language(".claude/skills/dk-bench/verify.ps1") == "ps1"
+    assert language("ci/verify.ps1") == "ps1"
     assert language("docs/assets/operations/data/o4/head_drain.decoder.txt") is None
     print("selftest ok")
     return 0

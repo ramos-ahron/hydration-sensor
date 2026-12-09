@@ -66,17 +66,38 @@ def tracked_files(top: Path, pathspecs: tuple[str, ...]) -> dict[str, str]:
     return {name: (top / name).read_text(encoding="utf-8") for name in listing.split("\0") if name}
 
 
-def check(roots: list[Path]) -> int:
+def defined_by_builds(builds: list[Path]) -> set[str]:
+    defined: set[str] = set()
+    for build in builds:
+        defined |= build_symbols(build)
+    return defined
+
+
+def read_symbol_file(path: Path) -> set[str]:
+    return {line.strip() for line in path.read_text(encoding="utf-8").splitlines() if line.strip()}
+
+
+def write_symbols(roots: list[Path], out: Path) -> int:
     builds = build_folders(roots)
     if not builds:
         sys.exit(f"no Zephyr build folder under {', '.join(map(str, roots))}")
+    symbols = defined_by_builds(builds)
+    out.write_text("".join(f"{s}\n" for s in sorted(symbols)), encoding="utf-8")
+    print(f"wrote {len(symbols)} symbols of {len(builds)} builds to {out}")
+    return 0
+
+
+def check(roots: list[Path], symbol_files: list[Path]) -> int:
+    builds = build_folders(roots)
+    if not builds and not symbol_files:
+        sys.exit(f"no Zephyr build folder under {', '.join(map(str, roots))}")
     top = Path(__file__).resolve().parents[2]
     files = tracked_files(top, SCANNED)
-    defined: set[str] = set()
+    defined = defined_by_builds(builds)
     for text in tracked_files(top, KCONFIGS).values():
         defined |= kconfig_symbols(text)
-    for build in builds:
-        defined |= build_symbols(build)
+    for path in symbol_files:
+        defined |= read_symbol_file(path)
     missing = undefined(files, defined)
     for name, number, symbol in missing:
         print(f"::error file={name},line={number}::CONFIG_{symbol} is not defined by any Kconfig")
@@ -84,7 +105,8 @@ def check(roots: list[Path]) -> int:
     print(
         f"CONFIG_ references: {len(refs)} in {len({r[0] for r in refs})} files, "
         f"{len({r[2] for r in refs})} symbols, {len(missing)} undefined, "
-        f"{len(defined)} symbols defined by {len(builds)} builds and the tracked Kconfig files"
+        f"{len(defined)} symbols defined by {len(builds)} builds, {len(symbol_files)} symbol files "
+        "and the tracked Kconfig files"
     )
     return 1 if missing else 0
 
@@ -116,6 +138,9 @@ def selftest() -> None:
         (build / "other" / "zephyr").mkdir(parents=True)
         (build / "other" / "zephyr" / ".config").write_text("", encoding="utf-8")
         assert build_folders([build]) == [build, nested]
+        out = build / "symbols.txt"
+        write_symbols([build], out)
+        assert read_symbol_file(out) == {"FOO", "BAR_BAZ", "FROM_TEMPLATE_LOG_LEVEL", "OFF"}
     print("selftest ok")
 
 
@@ -126,14 +151,30 @@ def main() -> int:
         "that no Kconfig defines in the Zephyr build folders found under the given roots."
     )
     parser.add_argument("roots", nargs="*", type=Path, help="folders that hold Zephyr builds")
+    parser.add_argument(
+        "--symbols",
+        action="append",
+        default=[],
+        type=Path,
+        help="a file of symbol names, one per line, from --write-symbols on another machine",
+    )
+    parser.add_argument(
+        "--write-symbols",
+        type=Path,
+        help="write the symbols that the builds under the roots define to this file, and stop",
+    )
     parser.add_argument("--selftest", action="store_true")
     args = parser.parse_args()
     if args.selftest:
         selftest()
         return 0
-    if not args.roots:
-        parser.error("give at least one folder that holds a Zephyr build")
-    return check(args.roots)
+    if not args.roots and not args.symbols:
+        parser.error("give at least one folder that holds a Zephyr build, or --symbols")
+    if args.write_symbols:
+        if not args.roots:
+            parser.error("--write-symbols needs a folder that holds a Zephyr build")
+        return write_symbols(args.roots, args.write_symbols)
+    return check(args.roots, args.symbols)
 
 
 if __name__ == "__main__":

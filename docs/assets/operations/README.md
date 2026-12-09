@@ -22,6 +22,7 @@ Every number in `results.md` comes from a file in `data/`, through `scripts/anal
 | `patches/0009` | The O13 timing probe in BOOT and in `crash_failure_record()`. It applies on `bb0f5f4` without the other patches. |
 | `scripts/crash_time.ps1` | Drives the boots, crashes and Failure reports of O13 over the serial port. |
 | `data/o13/console.txt` | The serial capture of O13. |
+| `data/o14/times.csv` | The `linux.ps1` and `verify.ps1` times of O14, one row a run. |
 | `data/o12/` | The build and flash times of O12 (`times.csv`, one row a run), the image sizes and hashes (`images.csv`) and the ccache counts (`ccache.txt`). |
 | `data/` | The raw captures (`*.raw.log`), the parsed rows (`*.dump.txt`), and the size table. |
 | `results.md` | All the tables, generated. |
@@ -265,6 +266,18 @@ cd <repo>
 The script writes `data/o13/console.txt`.
 The committed copy has the terminal colour codes removed.
 Take the numbers from the lines that start with `probe`.
+
+### 13. Docker start and the verify app build (O14)
+
+Run each command from the repo root after a `.\ci\linux.ps1 build` with no source change since.
+
+```powershell
+foreach ($i in 1..5) { (Measure-Command { .\ci\linux.ps1 build *> $null }).TotalSeconds }
+foreach ($i in 1..3) { (Measure-Command { docker build --quiet -t hs-ci ci *> $null }).TotalSeconds }
+.\ci\verify.ps1
+```
+
+Take the app build and suite times from the `Seconds` column of `summary.md` in the work folder.
 
 ## Known limits
 

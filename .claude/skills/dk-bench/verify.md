@@ -21,17 +21,17 @@ A change uses the layers that its tier and its claim need.
 A comment-only change stops after layers 1 to 3.
 A change to what the device does also goes through layer 5 or 6.
 
-## verify.ps1: layers 1 to 3 in one command
+## ci/verify.ps1: layers 1 to 3 in one command
 
-`verify.ps1` in this folder runs on Windows PowerShell 5.1 with the nRF Connect SDK installed.
-It copies `firmware/` to a short folder, builds the app, runs every suite on the DK, checks the image size and the `CONFIG_` references, runs the CI format check, and prints one summary.
-The copy holds the working tree as it is, including uncommitted changes.
+`ci/verify.ps1` runs on Windows PowerShell 5.1 with Docker Desktop and the nRF Connect SDK installed.
+It builds the app in Docker with `ci/linux.ps1 build -p always`, copies `firmware/` to a short folder, builds and runs every suite on the DK from that copy, checks the image size and the `CONFIG_` references, runs the comment ratchet and the CI format check, and prints one summary.
+The Docker build and the copy both use the working tree as it is, including uncommitted changes.
 
 ```powershell
-.\.claude\skills\dk-bench\verify.ps1
+.\ci\verify.ps1
 ```
 
-From Git Bash: `powershell -NoProfile -File .claude/skills/dk-bench/verify.ps1`.
+From Git Bash: `powershell -NoProfile -File ci/verify.ps1`.
 
 A full run took about 9 minutes on the reference laptop (2026-12-05): 2 for the app build and 7 for 10 suites on the DK.
 
@@ -39,7 +39,7 @@ A full run took about 9 minutes on the reference laptop (2026-12-05): 2 for the 
 
 | Setting          | Found from                                                                | Override                          |
 | ---------------- | ------------------------------------------------------------------------- | --------------------------------- |
-| Firmware folder  | `firmware/` in the git checkout that holds the script                     | `-Source`                         |
+| Firmware folder  | `firmware/` in the git checkout that holds the script; the app build needs exactly that folder | `-Source` with `-NoApp` |
 | NCS version      | `NCS_VERSION` in `.github/workflows/build.yml`                            |                                   |
 | NCS install root | `C:\ncs`                                                                  | `-NcsRoot`, `HS_NCS_ROOT`         |
 | West workspace   | `<root>\<version>`                                                        | `-Ncs`, `HS_NCS`                  |
@@ -60,7 +60,7 @@ With more than one DK connected, pass `-DkSerial`.
 | `-BuildOnly`                                | Builds the suites with `--build-only` and does not use the DK.                                                       |
 | `-PreBuild`                                 | Builds every suite before the device run. Use it after a merge with conflicts: it finds a link error without the DK. |
 | `-RetryFlashTimeout`                        | Runs the failed suites once more when every failure was a flash timeout. The summary keeps both results.             |
-| `-FlashApp`                                 | Flashes the app at the end with `ci/flash.ps1 -Build`, using the `nrfutil` of the toolchain it resolved: sector erase, verify, reset pin enabled, pin reset. With `-AppArgs` it allows a bench image. |
+| `-FlashApp`                                 | Flashes the Docker build at the end with `ci/flash.ps1`, using the `nrfutil` of the toolchain it resolved: sector erase, verify, reset pin enabled, pin reset. With `-AppArgs` it allows a bench image. |
 | `-AppArgs '-DEXTRA_CONF_FILE=prj_bench.conf'` | Passes CMake arguments to the app build. Quote each one: PowerShell splits an unquoted argument that starts with `-` at its first dot. |
 | `-NoApp`, `-NoTests`, `-NoFormat`           | Skips that step.                                                                                                     |
 | `-SilenceMinutes 15`                        | How long a step can print nothing before the script stops it and marks it HUNG.                                      |
@@ -80,11 +80,13 @@ The script prints a table with one row per step: PASS, FAIL, HUNG or SKIP, the s
 The same table goes to `summary.md` in the work folder.
 The exit code is 0 only when no step failed or hung.
 A failed or hung step stops the remaining build and test steps; the format check still runs.
-The logs stay in the work folder: `b.log` for the app build, `t.log` for the device run, `p.log` and `r.log` for the optional passes.
+The logs stay in the work folder: `app-build.log` for the app build, `t.log` for the device run, `p.log` and `r.log` for the optional passes.
 
 ### Why it works the way it does
 
-- It builds in a short copy because the repo path breaks Windows MAX_PATH ("opening dependency file ... .obj.d"), and a long output folder can hang the assembler. Keep folder names short.
+- It builds the app in Docker, because a pristine Docker build is about 3 times faster than a Windows build and gives the same `zephyr.bin` (`docs/OPERATIONS.md` O12 and O14).
+  The suites still build on Windows, because twister flashes them from their build folders, and a Docker build folder holds Linux paths.
+- It builds the suites in a short copy because the repo path breaks Windows MAX_PATH ("opening dependency file ... .obj.d"), and a long output folder can hang the assembler. Keep folder names short.
 - It sets the toolchain environment from `environment.json` and sets `PYTHONHOME` to the toolchain's `opt\bin`. Without that, the toolchain Python loads the user's own Python and fails with "class must define a '_type_' attribute".
 - It finds clang-format before it puts the toolchain on PATH, because the toolchain's clang-format 17 cannot read `.clang-format`. It restores the user's Python variables for the format step, because the pip clang-format launcher needs them.
 - Device runs use `--pinreset`. The app's hardware watchdog survives the soft reset that `west flash` does, so without a pin reset the first suite is reset and its output spills into the next ("Testsuite mismatch", "RunID mismatch").
@@ -101,7 +103,8 @@ The logs stay in the work folder: `b.log` for the app build, `t.log` for the dev
 - `firmware/tools/kconfig_refs.py` fails when a tracked C, header, CMake or overlay file under `firmware/` names a `CONFIG_` symbol that no Kconfig defines.
   `IS_ENABLED(CONFIG_TYPO)` compiles and is always 0, so nothing else finds the typo.
   A `.conf` file needs no check: the build stops on an undefined symbol there.
-  It reads the Kconfig files that each build folder under the app build and the twister folders read, plus their `.config` for symbols that Kconfig templates generate.
+  It reads the Kconfig files that each twister build folder read, plus their `.config` for symbols that Kconfig templates generate.
+  The Docker app build holds Linux paths, so `ci/linux.sh build` writes the app's symbols to `kconfig_symbols.txt` in the export folder with `kconfig_refs.py --write-symbols`, and `verify.ps1` passes that file with `--symbols`.
   CI runs it on the ARM builds and the `native_sim` builds, so it also knows the `native_sim`-only symbols.
 
 ### What it does not do
@@ -138,14 +141,14 @@ It does not run `native_sim`; `ci/linux.ps1` does (layer 9).
 
 ## Layer 9: ci/linux.ps1
 
-`ci/linux.ps1 <task>` builds the image from `ci/Dockerfile` and runs `ci/linux.sh <task>` in a container.
+`ci/linux.ps1 <task>` builds the image from `ci/Dockerfile` only when the image's `hs.dockerfile` label is not the SHA-256 of `ci/Dockerfile`, then runs `ci/linux.sh <task>` in a container.
 CI runs the same `ci/linux.sh` tasks, so a local pass means the same commands passed.
 The container mounts the repo read-only; the NCS workspace and the build output stay in the Docker volumes `hs-ncs` and `hs-out`.
 
 | Task              | What it runs                                                       | Time on the reference laptop |
 | ----------------- | ------------------------------------------------------------------ | ---------------------------- |
 | `setup`           | NCS workspace, pinned tools (`ci/requirements.txt`), ARM toolchain | once; not timed              |
-| `build`           | app build into `hs-out`; `merged.hex` and `zephyr.elf` in `C:\ncs\tmp\lx\app` | 67 s pristine, 8.5 s after a one-file edit |
+| `build`           | app build into `hs-out`; `merged.hex`, `zephyr.elf`, `zephyr.map`, `.config` and `kconfig_symbols.txt` in `C:\ncs\tmp\lx\app` | 67 s pristine, 2.2 s with no change (O14) |
 | `twister`         | every suite on `native_sim/native/64`                              | 185 s                        |
 | `sanitize`        | every suite with ASan, LSan and UBSan                              | 219 s                        |
 | `coverage`        | every suite with gcovr; report in `C:\ncs\tmp\lx\coverage`         | 195 s                        |

@@ -84,12 +84,12 @@ def over(value: Usage, budget: Usage) -> list[str]:
 
 
 def image_usage(build: Path) -> Usage:
-    for zephyr in (build / "zephyr", build / "firmware" / "zephyr"):
+    for zephyr in (build / "zephyr", build / "firmware" / "zephyr", build):
         elf, map_file = zephyr / "zephyr.elf", zephyr / "zephyr.map"
         if elf.is_file() and map_file.is_file():
             found = regions(map_file.read_text(encoding="utf-8", errors="replace"))
             return usage(load_segments(elf.read_bytes()), found["FLASH"], found["RAM"])
-    sys.exit(f"no zephyr/zephyr.elf and zephyr.map under {build} or {build / 'firmware'}")
+    sys.exit(f"no zephyr.elf and zephyr.map in {build}, its zephyr/ or its firmware/zephyr/")
 
 
 def read_budget(path: Path) -> Usage:
