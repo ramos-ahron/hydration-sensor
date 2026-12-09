@@ -97,7 +97,7 @@ jobs:
             echo "::error::nm -l output has no safety_init in safety.c, so the check cannot see the image"
             exit 1
           fi
-          hooks='\b(safety_set_batt_override|safety_set_vbus_override|record_inject_fault|sensor_set_override)\b'
+          hooks='\b(safety_set_batt_override|safety_set_vbus_override|record_inject_fault|sensor_set_override|crash_bench_trigger|crash_test_fail_writes|crash_test_corrupt_block|record_test_fail_reads|record_test_fail_meta_writes)\b'
           store_fault='^[0-9a-f]+ [tT] cmd_fault(\.[^[:space:]]+)?[[:space:]].*/storage/record\.c:'
           if grep -E "$hooks|$store_fault" <<<"$syms"; then
             echo "::error::a bench or test hook is in the default image"
@@ -109,6 +109,8 @@ jobs:
             'Battery: hs batt [<mv>|auto]'
             'VBUS: hs vbus [0|1|auto]'
             '<0|1>'
+            'usage: hs crash test <panic|fault|assert>'
+            '<panic|fault|assert>'
           )
           for s in "${bench_strings[@]}"; do
             if grep -aqF -- "$s" firmware/zephyr/zephyr.elf; then
@@ -120,6 +122,10 @@ jobs:
       - name: Build with enum names off
         working-directory: ncs
         run: west build -p always -b "$BOARD" ../app/firmware -d ../build-enum-off -- -DCONFIG_FSM_ENUM_STRINGS=n
+
+      - name: Build with the Crash report off
+        working-directory: ncs
+        run: west build -p always -b "$BOARD" ../app/firmware -d ../build-crash-off -- -DCONFIG_CRASH_REPORT=n
 
       - name: Run clang-tidy on firmware/src through CodeChecker
         run: bash app/ci/linux.sh tidy build
@@ -142,8 +148,11 @@ jobs:
       - name: Fuzz the Log read path
         run: bash app/ci/linux.sh fuzz log 60
 
+      - name: Fuzz the Crash report decoder
+        run: bash app/ci/linux.sh fuzz report 60
+
       - name: Check that every CONFIG_ symbol the firmware uses is defined
-        run: python3 app/firmware/tools/kconfig_refs.py build build-enum-off twister-out
+        run: python3 app/firmware/tools/kconfig_refs.py build build-enum-off build-crash-off twister-out
 
       - uses: actions/upload-artifact@v6
         with:
