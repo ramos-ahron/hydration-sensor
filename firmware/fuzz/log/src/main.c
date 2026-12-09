@@ -111,6 +111,7 @@ static void check_reads(void)
     int rc;
 
     require(count <= CONFIG_RECORD_SLOTS);
+    require(record_unsent() <= count);
     do {
         require(calls++ <= count);
         rc = record_next_unsent(from, rec, &len, &id);

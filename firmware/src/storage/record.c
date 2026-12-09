@@ -326,8 +326,10 @@ uint16_t record_unsent(void)
     uint16_t n = 0;
 
     k_mutex_lock(&lock, K_FOREVER);
-    for (uint16_t i = 0; i < SLOTS; i++) {
-        n += mirror[i].valid && !mirror[i].sent;
+    for (uint16_t i = 0; i < m.count; i++) {
+        const uint16_t slot = (uint16_t)(oldest_id() + i) % SLOTS;
+
+        n += mirror[slot].valid && !mirror[slot].sent;
     }
     k_mutex_unlock(&lock);
     return n;

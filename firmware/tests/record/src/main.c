@@ -430,6 +430,6 @@ ZTEST(record, test_unsent_counts_a_slot_outside_the_live_range)
     snprintf(key, sizeof(key), ROOT "/r/%d", SLOTS - 1);
     zassert_ok(settings_save_one(key, slot, sizeof(slot)));
     zassert_ok(settings_load_subtree(ROOT));
-    zassert_equal(record_unsent(), 1, "unsent %u with one stray slot and count 0, want 1 as today",
+    zassert_equal(record_unsent(), 0, "unsent %u with one stray slot and count 0, want 0",
                   record_unsent());
 }
