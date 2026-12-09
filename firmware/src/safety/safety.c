@@ -29,6 +29,7 @@ static bool batt_adc_ok;
 static bool inited;
 static bool reset_read;
 static bool reset_wdt;
+static uint32_t reset_cause;
 static bool wdt_ok;
 static int wdt_id = -1;
 
@@ -50,6 +51,7 @@ static void reset_cause_read(void)
     }
     reset_read = true;
     if (hwinfo_get_reset_cause(&cause) == 0) {
+        reset_cause = cause;
         reset_wdt = (cause & RESET_WATCHDOG) != 0;
         (void)hwinfo_clear_reset_cause();
     }
@@ -215,6 +217,12 @@ bool safety_reset_was_watchdog(void)
 {
     reset_cause_read();
     return reset_wdt;
+}
+
+uint32_t safety_reset_cause(void)
+{
+    reset_cause_read();
+    return reset_cause;
 }
 
 int battery_mv(void)

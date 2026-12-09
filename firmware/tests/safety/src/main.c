@@ -4,6 +4,7 @@
 
 #include <errno.h>
 
+#include <zephyr/drivers/hwinfo.h>
 #include <zephyr/ztest.h>
 
 static int batt_events;
@@ -44,6 +45,24 @@ ZTEST(safety, test_init_idempotent)
 {
     zassert_equal(safety_init(), 0, "a second safety_init() failed");
     zassert_equal(safety_init(), 0, "a third safety_init() failed");
+}
+
+ZTEST(safety, test_reset_cause_is_the_same_after_clear)
+{
+    const uint32_t first = safety_reset_cause();
+    const bool wdt = (first & RESET_WATCHDOG) != 0;
+    uint32_t supported;
+
+    if (hwinfo_get_supported_reset_cause(&supported) != 0) {
+        ztest_test_skip();
+    }
+    zassert_not_equal(first, 0, "reset cause 0 on a platform that reports causes 0x%x", supported);
+    (void)hwinfo_clear_reset_cause();
+    zassert_equal(safety_reset_cause(), first,
+                  "reset cause 0x%x after the register was cleared, want 0x%x as read at init",
+                  safety_reset_cause(), first);
+    zassert_equal(safety_reset_was_watchdog(), wdt, "was_watchdog %d, want %d for cause 0x%x",
+                  safety_reset_was_watchdog(), wdt, first);
 }
 
 ZTEST(safety, test_low_hysteresis)
