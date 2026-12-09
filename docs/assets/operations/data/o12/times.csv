@@ -40,3 +40,12 @@ windows,0.17.0,bind_mount,linux_ps1_build_pristine,66.6,0
 windows,0.17.0,bind_mount,linux_ps1_build_one_file,8.5,0
 windows,0.17.0,bind_mount,linux_ps1_build_noop,8.3,0
 windows,-,-,flash_ps1,17.3,0
+windows,-,-,flash_ps1_nrfutil,13.9,0
+windows,-,-,flash_ps1_nrfutil,14.0,0
+windows,-,-,flash_ps1_nrfutil_3step,14.6,0
+windows,-,-,flash_ps1_nrfutil_3step,14.6,0
+windows,-,-,flash_ps1_nrfutil_3step,14.6,0
+windows,-,-,flash_ps1_nrfutil_3step,14.4,0
+windows,-,-,flash_ps1_nrfutil_eraseall,7.8,0
+windows,-,-,flash_ps1_nrfjprog_pinresetenable,17.5,0
+windows,-,-,flash_ps1_nrfjprog_eraseall_pinresetenable,8.2,0

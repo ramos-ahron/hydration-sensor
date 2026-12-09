@@ -239,7 +239,10 @@ These rows of `data/o12/times.csv` came from commands run by hand:
 | `docker_run_true` | `Measure-Command { docker run --rm -v hs-ncs:/ncs -v hs-out:/out hs-ci true }` |
 | `docker_build_cached` | `Measure-Command { docker build --quiet -t hs-ci ci }` |
 | `linux_ps1_build_*` | `Measure-Command { .\ci\linux.ps1 build -p always }`, then the same without `-p always` after a `touch` of `src/ui/led.c`, then with no change |
-| `flash_ps1` | `Measure-Command { .\ci\flash.ps1 }` |
+| `flash_ps1` | `Measure-Command { .\ci\flash.ps1 }` with `nrfjprog`, before `flash.ps1` switched to `nrfutil` |
+| `flash_ps1_nrfutil` | `Measure-Command { .\ci\flash.ps1 }` with the toolchain `nrfutil`, as one `device program` call with a pin reset |
+| `flash_ps1_nrfutil_3step`, `flash_ps1_nrfutil_eraseall` | `Measure-Command { .\ci\flash.ps1 }` and `Measure-Command { .\ci\flash.ps1 -EraseAll }`: `device program`, `device pinreset-enable`, `device reset --reset-kind RESET_PIN` |
+| `flash_ps1_nrfjprog_*` | The same with `HS_NCS_ROOT` set to an empty folder, so `flash.ps1` uses `nrfjprog` (`--sectorerase` or `--chiperase`, `--pinresetenable`, `--pinreset`) |
 
 ## Known limits
 

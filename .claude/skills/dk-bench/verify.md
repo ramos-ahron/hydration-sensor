@@ -162,7 +162,9 @@ Run `ci/linux.ps1 build -p always` to return to the default image.
 After a change of `NCS_VERSION` or `SDK_VERSION`, run `ci/linux.ps1 setup` again, then `ci/linux.ps1 build -p always`.
 It checks out the new NCS tag in the `nrf` repo and updates the workspace, and it installs a new SDK.
 Until then `build` and `tidy` use the old NCS, and stop with a missing Zephyr SDK after an SDK change.
-`ci/flash.ps1` flashes that `merged.hex` to the DK from Windows with a sector erase, then resets it.
+`ci/flash.ps1` flashes that `merged.hex` to the DK from Windows with a sector erase and a read-back verify, then a pin reset.
+It uses the `nrfutil` of an nRF Connect toolchain under `C:\ncs\toolchains` (or `HS_NCS_ROOT`), and `nrfjprog` when there is none.
+`ci/flash.ps1 -EraseAll` erases the whole chip first, so the Log and the bonds are deleted; with `nrfutil` it takes about 8 s.
 The nRF Connect extension cannot flash this build: `west flash` rebuilds first, and the build folder holds Linux paths.
 `docs/OPERATIONS.md` O12 has the measurements.
 The fuzz corpus stays in `hs-out` between runs, and a crash input is written as `fuzz-crash-<target>-*` there.

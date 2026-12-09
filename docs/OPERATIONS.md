@@ -630,7 +630,12 @@ After: `ci/linux.ps1 build` and `ci/flash.ps1`, timed from Windows with the cont
 | `ci/linux.ps1 build -p always` | 66.6 s |
 | `ci/linux.ps1 build` after a `touch` of `src/ui/led.c` | 8.5 s |
 | `ci/linux.ps1 build` with no change | 8.3 s |
-| `ci/flash.ps1` | 17.3 s |
+| `ci/flash.ps1` with `nrfjprog` | 17.3 s |
+| `ci/flash.ps1` with `nrfutil`, one call | 13.9, 14.0 s |
+| `ci/flash.ps1` with `nrfutil`: program, enable the reset pin, pin reset | 14.6, 14.6, 14.6, 14.4 s |
+| `ci/flash.ps1 -EraseAll` with `nrfutil` | 7.8 s |
+| `ci/flash.ps1` with `nrfjprog`, also enabling the reset pin | 17.5 s |
+| `ci/flash.ps1 -EraseAll` with `nrfjprog`, also enabling the reset pin | 8.2 s |
 
 - The `zephyr.bin` of `ci/linux.ps1 build` has the same SHA-256 as the Windows build.
   The two `merged.hex` files differ only in line ends.

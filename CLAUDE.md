@@ -36,6 +36,9 @@ Run `setup` once, then `twister`, `sanitize`, `coverage`, `fuzz packet`, `fuzz l
 .\ci\flash.ps1
 ```
 
+To build and flash the app on Windows, use `.\ci\linux.ps1 build` and `.\ci\flash.ps1` instead of `west build` and `west flash`: they are faster and need no toolchain environment.
+`.\ci\flash.ps1 -EraseAll` also deletes the Log and the bonds; ask first.
+
 On Windows with a DK, `.claude/skills/dk-bench/verify.ps1` runs the app build, every suite on the DK and the format check in one command (see the `dk-bench` skill).
 Machine paths and personal preferences belong in `CLAUDE.local.md`.
 

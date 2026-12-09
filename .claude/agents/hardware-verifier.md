@@ -22,7 +22,7 @@ Do not edit tracked files. Make copies under the short work path, never in the r
 
 ## Ask first
 
-- A full chip erase (`nrfjprog --eraseall` or `--recover`). It removes the bonds and the Log.
+- A full chip erase (`ci/flash.ps1 -EraseAll`, `nrfjprog --eraseall` or `--recover`). It removes the bonds and the Log.
 - Switching the laptop's Bluetooth radio off or on.
 - Anything that writes to GitHub.
 
