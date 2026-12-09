@@ -8,8 +8,7 @@ int main(void)
 
     for (;;) {
         state_event_e event;
-        k_msgq_get(&fsm_msgq, &event, K_FOREVER);
+        (void)k_msgq_get(&fsm_msgq, &event, K_FOREVER);
         state_machine_process_event(event);
     }
-    return 0;
 }

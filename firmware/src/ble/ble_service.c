@@ -296,11 +296,6 @@ int ble_disconnect(void)
     return err;
 }
 
-bool ble_subscribed(void)
-{
-    return subscribed(current_conn);
-}
-
 int ble_send(const uint8_t *rec, size_t len, uint16_t session_id, uint16_t sequence, size_t *frag)
 {
     struct bt_conn *conn = current_conn;
@@ -360,7 +355,8 @@ static int cmd_stat(const struct shell *sh, size_t argc, char **argv)
     struct bt_conn *conn = current_conn;
 
     shell_print(sh, "connected=%d subscribed=%d bonds=%zu pairing_open=%d mtu=%u", conn != NULL,
-                ble_subscribed(), bond_count(), pairing_open, conn ? bt_gatt_get_mtu(conn) : 0);
+                subscribed(current_conn), bond_count(), pairing_open,
+                conn ? bt_gatt_get_mtu(conn) : 0);
     return 0;
 }
 
