@@ -1,6 +1,6 @@
 #include "ble/ble_service.h"
 #include "ble/packet.h"
-#include "fsm/state_machine.h"
+#include "fsm/fsm_post.h"
 #include "fsm/uplink.h"
 #include "storage/record.h"
 

@@ -1,6 +1,6 @@
 #ifdef CONFIG_SHELL
 #include "common/enum_to_string.h"
-#include "fsm/state_machine.h"
+#include "fsm/fsm_post.h"
 #include "ui/led.h"
 
 #include <string.h>

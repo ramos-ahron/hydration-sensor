@@ -1,6 +1,7 @@
 #ifndef STATE_MACHINE_H
 #define STATE_MACHINE_H
 
+#include "fsm/fsm_post.h"
 #include "fsm/state_common.h"
 
 #include <zephyr/kernel.h>
@@ -14,8 +15,6 @@ typedef enum {
     FSM_TIMER_PAIRING,
     FSM_TIMER_COUNT,
 } fsm_timer_e;
-
-void fsm_post(state_event_e event);
 
 void state_machine_init(void);
 

@@ -1,4 +1,4 @@
-#include "fsm/state_machine.h"
+#include "fsm/fsm_post.h"
 
 #include <zephyr/dt-bindings/input/input-event-codes.h>
 #include <zephyr/input/input.h>
