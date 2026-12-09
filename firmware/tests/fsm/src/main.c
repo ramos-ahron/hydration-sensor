@@ -334,6 +334,18 @@ ZTEST(fsm, test_short_press_in_pairing_starts_no_measurement)
     zassert_equal(fake_calls()->pipeline_measure, 1, "no measurement outside PAIRING");
 }
 
+ZTEST(fsm, test_measure_triggers_in_pairing_start_no_measurement)
+{
+    go_to(STATE_PAIRING);
+    process(STATE_EVENT_TIMER_TRIGGER);
+    assert_state(STATE_PAIRING, "TIMER_TRIGGER in PAIRING");
+    process(STATE_EVENT_AUTO_TRIGGER);
+    assert_state(STATE_PAIRING, "AUTO_TRIGGER in PAIRING");
+    zassert_equal(fake_calls()->pipeline_measure, 0,
+                  "a measure trigger in PAIRING started %d measurements",
+                  fake_calls()->pipeline_measure);
+}
+
 ZTEST(fsm, test_pairing_ends_when_a_laptop_connects_or_times_out)
 {
     go_to(STATE_PAIRING);
