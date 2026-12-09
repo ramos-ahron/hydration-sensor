@@ -113,6 +113,26 @@ static void block_clear(crash_slot_e slot)
     blocks[slot].len = 0;
 }
 
+static bool block_decode(crash_slot_e slot, const char *what)
+{
+    if (crash_report_decode(blocks[slot].bytes, blocks[slot].len, &scratch) == 0) {
+        return true;
+    }
+    LOG_WRN("%s in RAM is not valid, dropped", what);
+    block_clear(slot);
+    return false;
+}
+
+static int block_copy(crash_slot_e slot, uint8_t *buf, size_t cap, size_t *len)
+{
+    if (blocks[slot].len > cap) {
+        return -EMSGSIZE;
+    }
+    memcpy(buf, blocks[slot].bytes, blocks[slot].len);
+    *len = blocks[slot].len;
+    return 0;
+}
+
 static uint32_t uptime_now_s(void)
 {
     return (uint32_t)(k_uptime_get() / MSEC_PER_SEC);
@@ -206,13 +226,8 @@ static int copy_crash(uint32_t reset_cause)
     int rc;
 
     if (block_valid(CRASH_SLOT_CRASH)) {
-        if (crash_report_decode(blocks[CRASH_SLOT_CRASH].bytes, blocks[CRASH_SLOT_CRASH].len,
-                                &scratch)
-            == 0) {
+        if (block_decode(CRASH_SLOT_CRASH, "Crash report")) {
             kind = (crash_kind_e)scratch.kind;
-        } else {
-            LOG_WRN("Crash report in RAM is not valid, dropped");
-            block_clear(CRASH_SLOT_CRASH);
         }
     } else if ((reset_cause & RESET_CRASH_MASK) != 0) {
         kind = (reset_cause & RESET_WATCHDOG) != 0 ? CRASH_KIND_WATCHDOG : CRASH_KIND_LOCKUP;
@@ -235,14 +250,7 @@ static int copy_failure(void)
 {
     int rc;
 
-    if (!block_valid(CRASH_SLOT_FAILURE)) {
-        return 0;
-    }
-    if (crash_report_decode(blocks[CRASH_SLOT_FAILURE].bytes, blocks[CRASH_SLOT_FAILURE].len,
-                            &scratch)
-        != 0) {
-        LOG_WRN("Failure report in RAM is not valid, dropped");
-        block_clear(CRASH_SLOT_FAILURE);
+    if (!block_valid(CRASH_SLOT_FAILURE) || !block_decode(CRASH_SLOT_FAILURE, "Failure report")) {
         return 0;
     }
     rc = save(CRASH_SLOT_FAILURE, blocks[CRASH_SLOT_FAILURE].bytes, blocks[CRASH_SLOT_FAILURE].len);
@@ -343,19 +351,11 @@ int crash_report_read(crash_slot_e slot, uint8_t *buf, size_t cap, size_t *len)
     const bool ram_first = slot == CRASH_SLOT_FAILURE;
 
     if (ram_first && block_valid(slot)) {
-        rc = blocks[slot].len <= cap ? 0 : -EMSGSIZE;
-        if (rc == 0) {
-            memcpy(buf, blocks[slot].bytes, blocks[slot].len);
-            *len = blocks[slot].len;
-        }
+        rc = block_copy(slot, buf, cap, len);
     } else {
         rc = load(slot, buf, cap, len);
         if (rc == -ENOENT && block_valid(slot)) {
-            rc = blocks[slot].len <= cap ? 0 : -EMSGSIZE;
-            if (rc == 0) {
-                memcpy(buf, blocks[slot].bytes, blocks[slot].len);
-                *len = blocks[slot].len;
-            }
+            rc = block_copy(slot, buf, cap, len);
         }
     }
     k_mutex_unlock(&lock);
