@@ -121,7 +121,21 @@ jobs:
 
       - name: Build with enum names off
         working-directory: ncs
-        run: west build -p always -b "$BOARD" ../app/firmware -d ../build-enum-off -- -DCONFIG_FSM_ENUM_STRINGS=n
+        run: |
+          west build -p always -b "$BOARD" ../app/firmware -d ../build-enum-off -- -DCONFIG_FSM_ENUM_STRINGS=n
+          if ! grep -qx '# CONFIG_FSM_ENUM_STRINGS is not set' ../build-enum-off/firmware/zephyr/.config; then
+            echo "::error::CONFIG_FSM_ENUM_STRINGS did not reach the enum-off .config"
+            exit 1
+          fi
+
+      - name: Build the bench image
+        working-directory: ncs
+        run: |
+          west build -p always -b "$BOARD" ../app/firmware -d ../build-bench -- -DEXTRA_CONF_FILE=prj_bench.conf
+          if ! grep -qx 'CONFIG_BENCH_HOOKS=y' ../build-bench/firmware/zephyr/.config; then
+            echo "::error::CONFIG_BENCH_HOOKS did not reach the bench .config"
+            exit 1
+          fi
 
       - name: Build with the Crash report off
         working-directory: ncs
