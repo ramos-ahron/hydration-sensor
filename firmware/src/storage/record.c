@@ -9,6 +9,7 @@
 #include <zephyr/logging/log.h>
 #include <zephyr/settings/settings.h>
 #include <zephyr/sys/byteorder.h>
+#include <zephyr/sys/util.h>
 
 #define SLOTS        CONFIG_RECORD_SLOTS
 #define ROOT         CONFIG_RECORD_SETTINGS_ROOT
@@ -92,6 +93,7 @@ static int set_cb(const char *key, size_t len, settings_read_cb read_cb, void *a
             return -EIO;
         }
         meta_decode(bytes, &m);
+        m.count = MIN(m.count, SLOTS);
         return 0;
     }
 

@@ -416,8 +416,8 @@ ZTEST(record, test_meta_count_above_the_log_size)
     sys_put_le16(record_session_id(), &meta[8]);
     zassert_ok(settings_save_one(ROOT "/meta", meta, sizeof(meta)));
     zassert_ok(settings_load_subtree(ROOT));
-    zassert_equal(record_count(), 2 * SLOTS, "count %u after a meta count of %d, want %d as stored",
-                  record_count(), 2 * SLOTS, 2 * SLOTS);
+    zassert_equal(record_count(), SLOTS, "count %u after a meta count of %d, want the Log size %d",
+                  record_count(), 2 * SLOTS, SLOTS);
     zassert_equal(record_next_id(), 3 * SLOTS, "next ID %u, want %d", record_next_id(), 3 * SLOTS);
 }
 
