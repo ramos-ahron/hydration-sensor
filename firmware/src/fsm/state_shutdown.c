@@ -1,8 +1,5 @@
-#include "ble/ble_service.h"
 #include "fsm/state_machine.h"
 #include "fsm/state_shutdown.h"
-#include "fsm/uplink.h"
-#include "pipeline/pipeline.h"
 #include "safety/safety.h"
 #include "ui/led.h"
 
@@ -28,10 +25,7 @@ void state_shutdown_run(state_top_e from)
              "SHUTDOWN entered from %d", from);
 
     needs_press = from == STATE_FAULT;
-    pipeline_stop();
-    ble_adv_stop();
-    (void)ble_disconnect();
-    uplink_link_lost();
+    fsm_stop_activity();
 }
 
 bool state_shutdown_process_event(state_event_e *event)

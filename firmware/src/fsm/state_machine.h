@@ -26,4 +26,6 @@ void fsm_timer_start(fsm_timer_e timer, state_event_e event, uint32_t ms);
 
 void fsm_timer_stop(fsm_timer_e timer);
 
+void fsm_stop_activity(void);
+
 #endif

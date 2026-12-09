@@ -12,6 +12,7 @@
 #include "fsm/state_shutdown.h"
 #include "fsm/state_sleep.h"
 #include "fsm/uplink.h"
+#include "pipeline/pipeline.h"
 #include "safety/safety.h"
 #include "ui/led.h"
 
@@ -270,4 +271,12 @@ void fsm_timer_start(fsm_timer_e timer, state_event_e event, uint32_t ms)
 void fsm_timer_stop(fsm_timer_e timer)
 {
     (void)k_work_cancel_delayable(&timers[timer].dwork);
+}
+
+void fsm_stop_activity(void)
+{
+    pipeline_stop();
+    ble_adv_stop();
+    (void)ble_disconnect();
+    uplink_link_lost();
 }
