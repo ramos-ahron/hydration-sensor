@@ -43,7 +43,7 @@ endlegend
 
 state BOOT : Start the modules. Post init ok or init fail.\nLED: white, steady
 state FAULT : LED: red, fast
-state IDLE : Start the interval timer or the sleep guard.\nIf no link is up, advertise to the bonded laptop.\nLED: hydration result for 10 s\nInternal: sleep guard [Uplink sends] / restart timer
+state IDLE : Start the interval timer or the sleep guard.\nIf no link is up, advertise to the bonded laptop.\nLED: none yet (the hydration result waits for bioz_score())\nInternal: sleep guard [Uplink sends] / restart timer
 state MEASURING : Start the pipeline.\nLED: magenta, slow
 state PROCESSING : Start the calculation.\nLED: magenta, fast
 state ERROR : LED: red, slow (sensor). Yellow, slow (storage).
