@@ -147,8 +147,8 @@ The board does not drive the electrodes while charger power is present (VBUS).
 When a measurement starts, the board reads the VBUS detect bit of the nRF52840.
 If VBUS is present, the board skips the measurement and stores a Record with reject reason 1.
 `CONFIG_BENCH_ALLOW_USB` turns this lockout off.
+It depends on `CONFIG_BENCH_HOOKS`, so only a bench build (`prj_bench.conf`) can turn it on.
 It is `n` in `prj.conf`.
-Set it to `y` for bench work only.
 `hs vbus` prints `vbus present`, the override, and `bench_allow`, the value of `CONFIG_BENCH_ALLOW_USB`.
 
 Every Record has a reject reason in the `reject` byte of the [BLE packet](#ble-packet).

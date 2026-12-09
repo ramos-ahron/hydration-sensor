@@ -34,8 +34,10 @@ config MEASURE_INTERVAL_S
 
 config BENCH_ALLOW_USB
 	bool "Allow measuring while connected"
+	depends on BENCH_HOOKS
 	help
-	  Lets a measurement start while charger power is present.
+	  Lets a measurement start while charger power (VBUS) is present, so it turns the VBUS
+	  measurement lockout off. It needs CONFIG_BENCH_HOOKS, so a device build cannot turn it on.
 
 config BENCH_HOOKS
 	bool "Bench hooks that bypass the lockouts and fail record writes"

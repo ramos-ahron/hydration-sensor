@@ -31,6 +31,8 @@ paths:
   `firmware/tests/Kconfig.faults`, so neither is in the device image.
   Bench hooks: the setters behind `hs batt <mv>`, `hs vbus 0|1` and `hs store fault`, and
   `crash_bench_trigger()` behind `hs crash test`.
+  A bench option that turns a safety lockout off and adds no symbol (`CONFIG_BENCH_ALLOW_USB`)
+  `depends on BENCH_HOOKS`, because the `nm` check cannot see it.
   Test hooks: `CONFIG_RECORD_TEST_READ_FAULT`, `CONFIG_RECORD_TEST_META_WRITE_FAULT`,
   `CONFIG_SENSOR_TEST_OVERRIDE`, `CONFIG_CRASH_TEST_WRITE_FAULT`,
   `CONFIG_CRASH_TEST_CORRUPT_BLOCK`.
