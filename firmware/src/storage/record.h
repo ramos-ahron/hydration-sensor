@@ -19,13 +19,13 @@ int record_mark_sent(uint16_t id);
 
 int record_next_unsent(uint16_t from, uint8_t *rec, size_t *len, uint16_t *id);
 
-int record_store_peek(uint16_t back, uint8_t *rec, size_t *len, uint16_t *id, bool *sent);
+int record_peek(uint16_t back, uint8_t *rec, size_t *len, uint16_t *id, bool *sent);
 
 uint16_t record_count(void);
 
-uint16_t record_unsent(void);
+uint16_t record_unsent_count(void);
 
-uint32_t record_lost(void);
+uint32_t record_lost_count(void);
 
 uint16_t record_session_id(void);
 

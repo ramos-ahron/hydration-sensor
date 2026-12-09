@@ -314,7 +314,7 @@ int record_next_unsent(uint16_t from, uint8_t *rec, size_t *len, uint16_t *id)
     return rc;
 }
 
-int record_store_peek(uint16_t back, uint8_t *rec, size_t *len, uint16_t *id, bool *sent)
+int record_peek(uint16_t back, uint8_t *rec, size_t *len, uint16_t *id, bool *sent)
 {
     int rc = -ENOENT;
 
@@ -341,7 +341,7 @@ uint16_t record_count(void)
     return count;
 }
 
-uint16_t record_unsent(void)
+uint16_t record_unsent_count(void)
 {
     uint16_t n = 0;
 
@@ -355,7 +355,7 @@ uint16_t record_unsent(void)
     return n;
 }
 
-uint32_t record_lost(void)
+uint32_t record_lost_count(void)
 {
     uint32_t lost;
 
@@ -455,7 +455,7 @@ static int cmd_list(const struct shell *sh, size_t argc, char **argv)
         uint16_t id;
         bool sent;
 
-        if (record_store_peek(b, rec, &len, &id, &sent)) {
+        if (record_peek(b, rec, &len, &id, &sent)) {
             break;
         }
         for (size_t i = 0; i < len; i++) {
@@ -469,7 +469,7 @@ static int cmd_list(const struct shell *sh, size_t argc, char **argv)
 static int cmd_stat(const struct shell *sh, size_t argc, char **argv)
 {
     shell_print(sh, "count=%u unsent=%u lost=%u session=%u slots=%d", record_count(),
-                record_unsent(), (unsigned)record_lost(), record_session_id(), SLOTS);
+                record_unsent_count(), (unsigned)record_lost_count(), record_session_id(), SLOTS);
     return 0;
 }
 

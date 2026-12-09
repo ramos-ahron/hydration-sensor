@@ -73,14 +73,15 @@ ZTEST(record, test_roundtrip)
     bool sent;
 
     zassert_ok(record_put(in, 5, true, &id), "put of a 5-byte Record failed");
-    zassert_ok(record_store_peek(0, out, &len, &id2, &sent), "peek of the newest Record failed");
+    zassert_ok(record_peek(0, out, &len, &id2, &sent), "peek of the newest Record failed");
     zassert_equal(len, 5, "peek returned %zu bytes, want 5", len);
     zassert_mem_equal(in, out, 5, "peek returned other bytes than were put");
     zassert_equal(id, id2, "peek returned ID %u, put returned %u", id2, id);
     zassert_true(sent, "a Record put as sent peeks as unsent");
     zassert_equal(put_n(9, false), (uint16_t)(id + 1), "the next put did not get ID %u", id + 1);
     zassert_equal(record_count(), 2, "count %u after 2 puts, want 2", record_count());
-    zassert_equal(record_unsent(), 1, "unsent %u after 1 unsent put, want 1", record_unsent());
+    zassert_equal(record_unsent_count(), 1, "unsent %u after 1 unsent put, want 1",
+                  record_unsent_count());
     zassert_not_equal(record_session_id(), 0, "session ID 0 after record_init");
 }
 
@@ -106,9 +107,10 @@ ZTEST(record, test_unsent_order)
                   "an unsent Record found after all were marked");
     zassert_equal(record_mark_sent((uint16_t)(c + 1)), -ENOENT, "mark of a future ID succeeded");
     zassert_equal(record_mark_sent((uint16_t)(a - 1)), -ENOENT, "mark of an older ID succeeded");
-    zassert_equal(record_store_peek(3, out, &len, &id, NULL), -ENOENT,
+    zassert_equal(record_peek(3, out, &len, &id, NULL), -ENOENT,
                   "peek past the oldest Record succeeded");
-    zassert_equal(record_unsent(), 0, "unsent %u after all were marked, want 0", record_unsent());
+    zassert_equal(record_unsent_count(), 0, "unsent %u after all were marked, want 0",
+                  record_unsent_count());
 }
 
 ZTEST(record, test_next_unsent_from)
@@ -189,11 +191,12 @@ ZTEST(record, test_wraparound)
     }
     zassert_equal(record_count(), SLOTS, "count %u after %d puts, want %d", record_count(),
                   SLOTS + 3, SLOTS);
-    zassert_equal(record_lost(), 3, "lost %u after 3 unsent overwrites, want 3", record_lost());
+    zassert_equal(record_lost_count(), 3, "lost %u after 3 unsent overwrites, want 3",
+                  record_lost_count());
     zassert_ok(record_next_unsent(ids[0], out, &len, &id), "search from the lost %u failed",
                ids[0]);
     zassert_equal(id, ids[3], "search from the lost %u found %u, want %u", ids[0], id, ids[3]);
-    zassert_ok(record_store_peek(0, out, &len, &id, NULL), "peek of the newest Record failed");
+    zassert_ok(record_peek(0, out, &len, &id, NULL), "peek of the newest Record failed");
     zassert_equal(id, ids[SLOTS + 2], "newest ID %u, want %u", id, ids[SLOTS + 2]);
     zassert_equal(out[0], SLOTS + 2, "newest tag %u, want %d", out[0], SLOTS + 2);
 }
@@ -205,8 +208,10 @@ ZTEST(record, test_overwrite_sent)
     }
     zassert_equal(record_count(), SLOTS, "count %u after %d sent puts, want %d", record_count(),
                   SLOTS + 3, SLOTS);
-    zassert_equal(record_lost(), 0, "lost %u after sent overwrites, want 0", record_lost());
-    zassert_equal(record_unsent(), 0, "unsent %u after sent puts, want 0", record_unsent());
+    zassert_equal(record_lost_count(), 0, "lost %u after sent overwrites, want 0",
+                  record_lost_count());
+    zassert_equal(record_unsent_count(), 0, "unsent %u after sent puts, want 0",
+                  record_unsent_count());
 }
 
 ZTEST(record, test_fault)
@@ -219,7 +224,8 @@ ZTEST(record, test_fault)
     record_inject_fault(true);
     zassert_equal(record_put(r, 2, false, NULL), -EIO, "put with the fault set did not fail");
     zassert_equal(record_count(), 1, "count %u after a failed put, want 1", record_count());
-    zassert_equal(record_lost(), 0, "lost %u after a failed put, want 0", record_lost());
+    zassert_equal(record_lost_count(), 0, "lost %u after a failed put, want 0",
+                  record_lost_count());
     zassert_equal(record_next_id(), next, "next ID %u after a failed put, want %u",
                   record_next_id(), next);
     record_inject_fault(false);
@@ -240,17 +246,17 @@ ZTEST(record, test_meta_write_fault)
     }
     oldest = record_oldest_id();
     next = record_next_id();
-    lost = record_lost();
+    lost = record_lost_count();
 
     record_test_fail_meta_writes(1);
     zassert_equal(record_put(fresh, sizeof(fresh), false, NULL), -EIO,
                   "put with a failed meta write did not fail");
 
-    zassert_ok(record_store_peek(SLOTS - 1, out, &len, &id, NULL), "peek of the oldest failed");
+    zassert_ok(record_peek(SLOTS - 1, out, &len, &id, NULL), "peek of the oldest failed");
     zassert_equal(id, oldest, "oldest ID %u, want %u", id, oldest);
     zassert_equal(len, sizeof(fresh), "oldest is %zu bytes, want %zu", len, sizeof(fresh));
     zassert_mem_equal(out, fresh, sizeof(fresh), "the oldest slot does not hold the new bytes");
-    zassert_equal(record_lost(), lost, "lost %u, want %u", record_lost(), lost);
+    zassert_equal(record_lost_count(), lost, "lost %u, want %u", record_lost_count(), lost);
     zassert_equal(record_count(), SLOTS, "count %u, want %d", record_count(), SLOTS);
 
     zassert_ok(record_next_unsent(oldest, out, &len, &id), "search from %u failed", oldest);
@@ -259,8 +265,8 @@ ZTEST(record, test_meta_write_fault)
 
     zassert_equal(record_next_id(), next, "next ID %u, want %u", record_next_id(), next);
     zassert_equal(put_n(0xB0, false), next, "the next put did not reuse ID %u", next);
-    zassert_equal(record_lost(), lost + 1, "lost %u after the next put, want %u", record_lost(),
-                  lost + 1);
+    zassert_equal(record_lost_count(), lost + 1, "lost %u after the next put, want %u",
+                  record_lost_count(), lost + 1);
 }
 
 ZTEST(record, test_meta_write_fault_not_full)
@@ -277,9 +283,9 @@ ZTEST(record, test_meta_write_fault_not_full)
                   "put with a failed meta write did not fail");
 
     zassert_equal(record_count(), 1, "count %u, want 1", record_count());
-    zassert_ok(record_store_peek(0, out, &len, NULL, NULL), "peek of the newest failed");
+    zassert_ok(record_peek(0, out, &len, NULL, NULL), "peek of the newest failed");
     zassert_equal(out[0], 10, "newest tag %u, want 10", out[0]);
-    zassert_equal(record_store_peek(1, out, &len, NULL, NULL), -ENOENT,
+    zassert_equal(record_peek(1, out, &len, NULL, NULL), -ENOENT,
                   "the failed put is visible to peek");
     zassert_equal(record_next_id(), next, "next ID %u, want %u", record_next_id(), next);
 }
@@ -296,15 +302,15 @@ ZTEST(record, test_reload)
     }
     zassert_ok(settings_load_subtree(ROOT));
     zassert_equal(record_count(), SLOTS, "count %u after reload, want %d", record_count(), SLOTS);
-    zassert_equal(record_lost(), 1, "lost %u after reload, want 1", record_lost());
+    zassert_equal(record_lost_count(), 1, "lost %u after reload, want 1", record_lost_count());
     zassert_equal(record_next_id(), (uint16_t)(last + 1), "next ID %u after reload, want %u",
                   record_next_id(), last + 1);
-    zassert_ok(record_store_peek(0, out, &len, &id, &sent), "peek of the newest failed");
+    zassert_ok(record_peek(0, out, &len, &id, &sent), "peek of the newest failed");
     zassert_equal(id, last, "newest ID %u after reload, want %u", id, last);
     zassert_equal(out[0], SLOTS + 1, "newest tag %u, want %d", out[0], SLOTS + 1);
     zassert_equal(sent, (SLOTS + 1) % 2, "newest sent %d, want %d", sent, (SLOTS + 1) % 2);
-    zassert_equal(record_unsent(), SLOTS / 2, "unsent %u after reload, want %d", record_unsent(),
-                  SLOTS / 2);
+    zassert_equal(record_unsent_count(), SLOTS / 2, "unsent %u after reload, want %d",
+                  record_unsent_count(), SLOTS / 2);
 }
 
 ZTEST(record, test_clear_keeps_the_next_id)
@@ -316,8 +322,8 @@ ZTEST(record, test_clear_keeps_the_next_id)
     next = record_next_id();
     zassert_ok(record_clear(), "clear failed");
     zassert_equal(record_count(), 0, "count %u after clear, want 0", record_count());
-    zassert_equal(record_unsent(), 0, "unsent %u after clear, want 0", record_unsent());
-    zassert_equal(record_lost(), 0, "lost %u after clear, want 0", record_lost());
+    zassert_equal(record_unsent_count(), 0, "unsent %u after clear, want 0", record_unsent_count());
+    zassert_equal(record_lost_count(), 0, "lost %u after clear, want 0", record_lost_count());
     zassert_equal(record_next_id(), next, "next ID %u after clear, want %u", record_next_id(),
                   next);
     zassert_equal(put_n(3, false), next, "the first put after clear did not get ID %u", next);
@@ -333,11 +339,11 @@ ZTEST(record, test_missing_slot)
     missing = put_n(2, false);
     newer = put_n(3, false);
     delete_slot_of(missing);
-    zassert_equal(record_store_peek(1, out, &len, NULL, NULL), -EIO,
+    zassert_equal(record_peek(1, out, &len, NULL, NULL), -EIO,
                   "peek of the missing Record %u did not fail", missing);
     zassert_equal(record_mark_sent(missing), -EIO, "mark of the missing Record %u did not fail",
                   missing);
-    zassert_ok(record_store_peek(2, out, &len, NULL, NULL), "peek of Record %u failed", older);
+    zassert_ok(record_peek(2, out, &len, NULL, NULL), "peek of Record %u failed", older);
     zassert_equal(len, 3, "Record %u is %zu bytes, want 3", older, len);
 
     id = older;
@@ -361,7 +367,7 @@ ZTEST(record, test_short_slot)
     id = put_n(1, false);
     snprintf(key, sizeof(key), ROOT "/r/%u", id % SLOTS);
     zassert_ok(settings_save_one(key, hdr, sizeof(hdr)));
-    zassert_equal(record_store_peek(0, out, &len, NULL, NULL), -EIO,
+    zassert_equal(record_peek(0, out, &len, NULL, NULL), -EIO,
                   "peek of a 2-byte slot did not fail");
     zassert_equal(record_mark_sent(id), -EIO, "mark of a 2-byte slot did not fail");
 }
@@ -378,8 +384,8 @@ ZTEST(record, test_meta_bytes)
                   sys_get_le16(&meta[0]), record_next_id());
     zassert_equal(sys_get_le16(&meta[2]), record_count(), "meta count %u, want %u",
                   sys_get_le16(&meta[2]), record_count());
-    zassert_equal(sys_get_le32(&meta[4]), record_lost(), "meta lost %u, want %u",
-                  sys_get_le32(&meta[4]), record_lost());
+    zassert_equal(sys_get_le32(&meta[4]), record_lost_count(), "meta lost %u, want %u",
+                  sys_get_le32(&meta[4]), record_lost_count());
     zassert_equal(sys_get_le16(&meta[8]), record_session_id(), "meta boot %u, want %u",
                   sys_get_le16(&meta[8]), record_session_id());
     zassert_equal(sys_get_le16(&meta[10]), 0, "meta padding 0x%04x, want 0",
@@ -425,8 +431,8 @@ ZTEST(record, test_unsent_counts_a_slot_outside_the_live_range)
     snprintf(key, sizeof(key), ROOT "/r/%d", SLOTS - 1);
     zassert_ok(settings_save_one(key, slot, sizeof(slot)));
     zassert_ok(settings_load_subtree(ROOT));
-    zassert_equal(record_unsent(), 0, "unsent %u with one stray slot and count 0, want 0",
-                  record_unsent());
+    zassert_equal(record_unsent_count(), 0, "unsent %u with one stray slot and count 0, want 0",
+                  record_unsent_count());
 }
 
 ZTEST(record, test_oldest_id)

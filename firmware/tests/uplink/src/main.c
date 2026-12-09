@@ -173,7 +173,7 @@ ZTEST(uplink, test_delivers_oldest_first)
         zassert_equal(sent_seq[i], good[i], "send %d: sequence %u, want %u", i, sent_seq[i],
                       good[i]);
     }
-    zassert_equal(record_unsent(), 0);
+    zassert_equal(record_unsent_count(), 0);
 }
 
 ZTEST(uplink, test_unsendable_head)
@@ -198,7 +198,7 @@ ZTEST(uplink, test_unsendable_head)
                       good[i]);
     }
     zassert_equal(uplink_skip_count() - skips, 1);
-    zassert_equal(record_unsent(), 1);
+    zassert_equal(record_unsent_count(), 1);
 }
 
 ZTEST(uplink, test_read_error_skipped)
@@ -233,7 +233,7 @@ ZTEST(uplink, test_read_error_skipped)
                       good[i + 1]);
     }
     zassert_equal(uplink_skip_count() - skips, 1);
-    zassert_equal(record_unsent(), 1);
+    zassert_equal(record_unsent_count(), 1);
 }
 
 ZTEST(uplink, test_read_error_retried)
@@ -255,7 +255,7 @@ ZTEST(uplink, test_read_error_retried)
                       good[i]);
     }
     zassert_equal(uplink_skip_count() - skips, 0);
-    zassert_equal(record_unsent(), 0);
+    zassert_equal(record_unsent_count(), 0);
 }
 
 ZTEST(uplink, test_reconnect_searches_from_oldest)
@@ -285,7 +285,7 @@ ZTEST(uplink, test_reconnect_searches_from_oldest)
     zassert_equal(sent_seq[GOOD - 1], good[0], "last send: sequence %u, want %u",
                   sent_seq[GOOD - 1], good[0]);
     zassert_equal(uplink_skip_count() - skips, 1);
-    zassert_equal(record_unsent(), 0);
+    zassert_equal(record_unsent_count(), 0);
 }
 
 ZTEST(uplink, test_reconnect_retries_read_error)
@@ -314,7 +314,7 @@ ZTEST(uplink, test_reconnect_retries_read_error)
     zassert_equal(record_test_failed_reads(), 2 * READ_ATTEMPTS);
     zassert_equal(sends, GOOD - 1, "%zu Records sent, want %d", sends, GOOD - 1);
     zassert_equal(uplink_skip_count() - skips, 2);
-    zassert_equal(record_unsent(), 1);
+    zassert_equal(record_unsent_count(), 1);
 }
 
 ZTEST(uplink, test_link_lost_in_flight_sends_the_record_again)
@@ -339,7 +339,7 @@ ZTEST(uplink, test_link_lost_in_flight_sends_the_record_again)
         zassert_equal(sent_seq[i + 1], good[i], "send %d: sequence %u, want %u", i + 1,
                       sent_seq[i + 1], good[i]);
     }
-    zassert_equal(record_unsent(), 0, "%u Records unsent, want 0", record_unsent());
+    zassert_equal(record_unsent_count(), 0, "%u Records unsent, want 0", record_unsent_count());
 }
 
 ZTEST(uplink, test_sleep_period_holds_until_the_last_record_is_sent)
@@ -380,7 +380,7 @@ ZTEST(uplink, test_sleep_period_ignores_unsendable_records)
     pump(K_MSEC(2 * READ_RETRY_MS));
 
     zassert_equal(sends, 0, "%zu Records sent, want 0", sends);
-    zassert_equal(record_unsent(), 2);
+    zassert_equal(record_unsent_count(), 2);
     zassert_false(uplink_end_sleep_period(), "holds sleep with only Unsendable Records left");
 }
 
@@ -416,7 +416,7 @@ ZTEST(uplink, test_sleep_period_ignores_a_failed_mark)
     record_test_fail_reads(first, 1);
     zassert_true(uplink_process_event(STATE_EVENT_TX_DONE));
     zassert_equal(sends, 2, "%zu sends, want 2", sends);
-    zassert_equal(record_unsent(), 1);
+    zassert_equal(record_unsent_count(), 1);
     zassert_false(uplink_end_sleep_period(), "holds sleep after a failed mark");
 }
 
@@ -452,5 +452,5 @@ ZTEST(uplink, test_sleep_period_releases_an_unsubscribed_peer)
     zassert_true(uplink_process_event(STATE_EVENT_BLE_SUBSCRIBED));
     pump(K_NO_WAIT);
     zassert_equal(sends, 1, "%zu Records sent, want 1", sends);
-    zassert_equal(record_unsent(), 0);
+    zassert_equal(record_unsent_count(), 0);
 }

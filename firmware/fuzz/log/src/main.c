@@ -111,7 +111,7 @@ static void check_reads(void)
     int rc;
 
     require(count <= CONFIG_RECORD_SLOTS);
-    require(record_unsent() <= count);
+    require(record_unsent_count() <= count);
     do {
         require(calls++ <= count);
         rc = record_next_unsent(from, rec, &len, &id);
@@ -123,15 +123,14 @@ static void check_reads(void)
             if (rc == 0) {
                 uint16_t peek_id = 0;
 
-                require(record_store_peek((uint16_t)(next_id - 1 - id), rec, &len, &peek_id, &sent)
-                        == 0);
+                require(record_peek((uint16_t)(next_id - 1 - id), rec, &len, &peek_id, &sent) == 0);
                 require(peek_id == id && !sent);
             }
             from = (uint16_t)(id + 1);
         }
     } while (rc != -ENOENT);
     for (uint16_t back = 0; back <= MIN(count, 2 * CONFIG_RECORD_SLOTS); back++) {
-        check_read(record_store_peek(back, rec, &len, &id, &sent), len);
+        check_read(record_peek(back, rec, &len, &id, &sent), len);
     }
 }
 
