@@ -8,6 +8,7 @@
 
 #include <zephyr/ztest.h>
 ZTEST_SUITE(sensor_motion, NULL, NULL, NULL, NULL, NULL);
+ZTEST_SUITE(sensor_temp, NULL, NULL, NULL, NULL, NULL);
 
 static void before(void *f)
 {
@@ -88,6 +89,51 @@ ZTEST(sensor_motion, test_one_different_sample_is_not_stuck)
     const struct sensor_motion m = motion_of(a, 4);
 
     zassert_false(sensor_motion_stuck(&m), "z = 3, 3, 3.001, 3: stuck, want not stuck");
+}
+
+ZTEST(sensor_temp, test_temp_rounds_to_the_nearest_centi_degree)
+{
+    static const struct {
+        int32_t val1;
+        int32_t val2_micro;
+        int16_t want;
+    } cases[] = {
+        { 25, 0, 2500 },        { 25, 4999, 2500 },        { 25, 5000, 2501 },
+        { -25, -4999, -2500 },  { -25, -5000, -2501 },     { 0, -5000, -1 },
+        { 327, 670000, 32767 }, { -327, -670000, -32767 },
+    };
+
+    for (size_t i = 0; i < ARRAY_SIZE(cases); i++) {
+        int16_t centi_c = 0;
+        const int err = sensor_temp_centi_c(cases[i].val1, cases[i].val2_micro, &centi_c);
+
+        zassert_ok(err, "temp %d + %d/1e6 returned %d, want 0", cases[i].val1, cases[i].val2_micro,
+                   err);
+        zassert_equal(centi_c, cases[i].want, "temp %d + %d/1e6 gave %d, want %d", cases[i].val1,
+                      cases[i].val2_micro, centi_c, cases[i].want);
+    }
+}
+
+ZTEST(sensor_temp, test_temp_outside_int16_is_an_error)
+{
+    static const struct {
+        int32_t val1;
+        int32_t val2_micro;
+    } cases[] = {
+        { 327, 680000 },
+        { -327, -680000 },
+        { 400, 0 },
+    };
+
+    for (size_t i = 0; i < ARRAY_SIZE(cases); i++) {
+        int16_t centi_c = 7;
+        const int err = sensor_temp_centi_c(cases[i].val1, cases[i].val2_micro, &centi_c);
+
+        zassert_equal(err, -EIO, "temp %d + %d/1e6 returned %d, want -EIO", cases[i].val1,
+                      cases[i].val2_micro, err);
+        zassert_equal(centi_c, 7, "temp %d + %d/1e6 wrote %d on failure, want it untouched",
+                      cases[i].val1, cases[i].val2_micro, centi_c);
+    }
 }
 
 ZTEST(sensor_motion, test_sampling_keeps_going_below_the_window)

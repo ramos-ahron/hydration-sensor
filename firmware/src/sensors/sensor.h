@@ -27,6 +27,8 @@ bool sensor_motion_stuck(const struct sensor_motion *m);
 
 bool sensor_sampling_done(uint32_t samples, bool stop_requested);
 
+int sensor_temp_centi_c(int32_t val1, int32_t val2_micro, int16_t *centi_c);
+
 int sensor_init(void);
 
 int sensor_sampling_begin(k_timeout_t timeout);

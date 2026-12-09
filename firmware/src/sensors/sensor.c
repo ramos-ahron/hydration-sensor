@@ -152,6 +152,17 @@ bool sensor_sampling_done(uint32_t samples, bool stop_requested)
     return samples >= ACCEL_MAX_SAMPLES || (samples >= ACCEL_WINDOW_SAMPLES && stop_requested);
 }
 
+int sensor_temp_centi_c(int32_t val1, int32_t val2_micro, int16_t *centi_c)
+{
+    int32_t cc = val1 * 100 + (val2_micro + (val2_micro >= 0 ? 5000 : -5000)) / 10000;
+
+    if (cc <= INT16_MIN || cc > INT16_MAX) {
+        return -EIO;
+    }
+    *centi_c = (int16_t)cc;
+    return 0;
+}
+
 int sensor_init(void)
 {
     LOG_INF("accel0 %s, temp0 %s", dev_usable(accel_dev) ? "ready" : "missing",
@@ -218,13 +229,7 @@ int sensor_get_temp(int16_t *centi_c)
         || sensor_channel_get(temp_dev, SENSOR_CHAN_AMBIENT_TEMP, &v) != 0) {
         return -EIO;
     }
-
-    int32_t cc = v.val1 * 100 + (v.val2 + (v.val2 >= 0 ? 5000 : -5000)) / 10000;
-    if (cc <= INT16_MIN || cc > INT16_MAX) {
-        return -EIO;
-    }
-    *centi_c = (int16_t)cc;
-    return 0;
+    return sensor_temp_centi_c(v.val1, v.val2, centi_c);
 }
 
 #ifdef CONFIG_SENSOR_TEST_OVERRIDE
