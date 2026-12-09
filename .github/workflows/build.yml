@@ -12,6 +12,7 @@ concurrency:
 
 env:
   NCS_VERSION: v3.2.4
+  SDK_VERSION: 0.17.0
   BOARD: nrf52840dk/nrf52840
   HS_SRC: ${{ github.workspace }}/app
   HS_NCS: ${{ github.workspace }}/ncs
@@ -50,7 +51,7 @@ jobs:
             ~/zephyr-sdk-*
             ~/.cmake/packages
             ~/.cache/pip
-          key: ncs-${{ env.NCS_VERSION }}-ubuntu24
+          key: ncs-${{ env.NCS_VERSION }}-sdk-${{ env.SDK_VERSION }}-ubuntu24
 
       - name: West init
         if: steps.cache-ncs.outputs.cache-hit != 'true'
@@ -70,7 +71,7 @@ jobs:
       - name: Install Zephyr SDK
         if: steps.cache-ncs.outputs.cache-hit != 'true'
         working-directory: ncs
-        run: west sdk install --toolchains arm-zephyr-eabi
+        run: west sdk install --version "$SDK_VERSION" --toolchains arm-zephyr-eabi
 
       - name: Build
         working-directory: ncs

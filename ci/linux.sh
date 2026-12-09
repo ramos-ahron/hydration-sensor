@@ -8,10 +8,13 @@ PLATFORM=native_sim/native/64
 BOARD=nrf52840dk/nrf52840
 TESTS="$HS_SRC/firmware/tests"
 NCS_VERSION=$(sed -n 's/^  NCS_VERSION: *//p' "$HS_SRC/.github/workflows/build.yml")
+SDK_VERSION=$(sed -n 's/^  SDK_VERSION: *//p' "$HS_SRC/.github/workflows/build.yml")
+[[ $SDK_VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "no SDK_VERSION in build.yml" >&2; exit 2; }
+SDK_DIR="$HS_NCS/zephyr-sdk-$SDK_VERSION"
 
 export ZEPHYR_TOOLCHAIN_VARIANT=${ZEPHYR_TOOLCHAIN_VARIANT:-host}
-if [ -d "$HS_NCS/zephyr-sdk" ]; then
-    export ZEPHYR_SDK_INSTALL_DIR="$HS_NCS/zephyr-sdk"
+if [ -d "$SDK_DIR" ]; then
+    export ZEPHYR_SDK_INSTALL_DIR="$SDK_DIR"
 fi
 
 usage() {
@@ -43,9 +46,9 @@ setup() {
         -r nrf/scripts/requirements.txt \
         -r bootloader/mcuboot/scripts/requirements.txt
     west zephyr-export
-    if [ ! -d "$HS_NCS/zephyr-sdk/arm-zephyr-eabi" ]; then
-        rm -rf "$HS_NCS/zephyr-sdk"
-        west sdk install -H -t arm-zephyr-eabi -d "$HS_NCS/zephyr-sdk"
+    if [ ! -d "$SDK_DIR/arm-zephyr-eabi" ]; then
+        rm -rf "$SDK_DIR"
+        west sdk install --version "$SDK_VERSION" -H -t arm-zephyr-eabi -d "$SDK_DIR"
     fi
 }
 
