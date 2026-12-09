@@ -28,8 +28,6 @@ void safety_drive_feed(void);
 
 void safety_drive_end(void);
 
-bool safety_reset_was_watchdog(void);
-
 uint32_t safety_reset_cause(void);
 
 int battery_mv(void);

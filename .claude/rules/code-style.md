@@ -266,8 +266,7 @@ All identifiers are `snake_case` except macros, Kconfig symbols, and enum consta
   `_us`, `_s`, `_hz`, `_pct`. Example: `period_ms`, `BATT_MARGIN_MV`. Do not mix units without an
   explicit conversion (`CONFIG_MEASURE_INTERVAL_S * MSEC_PER_SEC`).
 - Booleans and predicate functions read as a true statement: `inited`, `wdt_ok`,
-  `safety_vbus_present()`, `safety_reset_was_watchdog()`. Do not use inverted names such as
-  `not_ready`.
+  `safety_vbus_present()`. Do not use inverted names such as `not_ready`.
 - Name functions by what they do, including side effects: a function that can block has a name
   that says so (`*_wait`), and a function named like a query MUST NOT change state.
 - Use full words for public APIs. Accepted abbreviations: `batt`, `lvl`, `ms`/`mv`/units, `wdt`,

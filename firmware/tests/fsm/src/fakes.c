@@ -241,11 +241,6 @@ int safety_init(void)
     return 0;
 }
 
-bool safety_reset_was_watchdog(void)
-{
-    return false;
-}
-
 uint32_t safety_reset_cause(void)
 {
     return reset_cause;

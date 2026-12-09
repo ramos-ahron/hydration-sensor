@@ -11,6 +11,7 @@
 
 #include <errno.h>
 
+#include <zephyr/drivers/hwinfo.h>
 #include <zephyr/logging/log.h>
 #include <zephyr/sys/__assert.h>
 #include <zephyr/sys/util.h>
@@ -29,7 +30,7 @@ void state_boot_run(state_top_e from)
         "BOOT entered from %d", from);
 
     led_request(LED_PRIO_POWER, LED_WHITE, LED_PAT_STEADY, 0, 0);
-    if (from == STATE_BOOT && safety_reset_was_watchdog()) {
+    if (from == STATE_BOOT && (safety_reset_cause() & RESET_WATCHDOG) != 0) {
         LOG_WRN("BOOT after watchdog reset");
     }
 
