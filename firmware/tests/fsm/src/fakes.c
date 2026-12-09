@@ -1,5 +1,6 @@
 #include "ble/ble_service.h"
 #include "ble/packet.h"
+#include "crash/crash.h"
 #include "fakes.h"
 #include "pipeline/pipeline.h"
 #include "safety/safety.h"
@@ -21,6 +22,8 @@ static int record_put_err;
 static int record_init_err;
 static int afe_init_err;
 static int ble_disconnect_err;
+static int crash_init_err;
+static uint32_t reset_cause;
 
 void fake_reset(void)
 {
@@ -32,6 +35,8 @@ void fake_reset(void)
     record_init_err = 0;
     afe_init_err = 0;
     ble_disconnect_err = -ENOTCONN;
+    crash_init_err = 0;
+    reset_cause = 0;
 }
 
 const struct fake_calls *fake_calls(void)
@@ -72,6 +77,16 @@ void fake_afe_init_return_set(int err)
 void fake_ble_disconnect_return_set(int err)
 {
     ble_disconnect_err = err;
+}
+
+void fake_crash_init_return_set(int err)
+{
+    crash_init_err = err;
+}
+
+void fake_reset_cause_set(uint32_t cause)
+{
+    reset_cause = cause;
 }
 
 void led_request(led_prio_e prio, led_color_e color, led_pattern_e pattern, uint32_t period_ms,
@@ -229,6 +244,25 @@ int safety_init(void)
 bool safety_reset_was_watchdog(void)
 {
     return false;
+}
+
+uint32_t safety_reset_cause(void)
+{
+    return reset_cause;
+}
+
+int crash_init(uint32_t cause)
+{
+    calls.crash_init++;
+    calls.crash_init_cause_last = cause;
+    return crash_init_err;
+}
+
+int crash_failure_record(crash_kind_e kind, crash_init_step_e step, int err)
+{
+    calls.crash_failure_record++;
+    calls.failure_last = (struct fake_failure_record){ kind, step, err };
+    return 0;
 }
 
 battery_level_e battery_level(void)

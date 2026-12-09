@@ -11,6 +11,7 @@
 #include <errno.h>
 #include <stdio.h>
 
+#include <zephyr/drivers/hwinfo.h>
 #include <zephyr/kernel.h>
 #include <zephyr/ztest.h>
 
@@ -211,6 +212,19 @@ static void assert_state(state_top_e want, const char *after)
 {
     zassert_equal(state_machine_state(), want, "%s: state %d, want %d", after,
                   state_machine_state(), want);
+}
+
+static void assert_failure_report(crash_kind_e kind, crash_init_step_e step, int err,
+                                  const char *after)
+{
+    const struct fake_failure_record *rec = &fake_calls()->failure_last;
+
+    zassert_equal(fake_calls()->crash_failure_record, 1,
+                  "%s: crash_failure_record called %d times, want 1", after,
+                  fake_calls()->crash_failure_record);
+    zassert_equal(rec->kind, kind, "%s: Failure report kind %d, want %d", after, rec->kind, kind);
+    zassert_equal(rec->step, step, "%s: init step %d, want %d", after, rec->step, step);
+    zassert_equal(rec->err, err, "%s: err %d, want %d", after, rec->err, err);
 }
 
 static void before(void *f)
@@ -659,9 +673,18 @@ ZTEST(fsm, test_link_lost_outside_the_radio_states_does_not_advertise)
 
 ZTEST(fsm, test_press_in_fault_restarts_boot)
 {
+    fake_reset_cause_set(RESET_WATCHDOG);
+    restart_init();
+    zassert_equal(fake_calls()->crash_init_cause_last, RESET_WATCHDOG,
+                  "power-up BOOT gave the crash module cause 0x%x, want RESET_WATCHDOG",
+                  fake_calls()->crash_init_cause_last);
     go_to(STATE_FAULT);
+    assert_failure_report(CRASH_KIND_INIT_FAIL, CRASH_INIT_STEP_NONE, 0, "INIT_FAIL in BOOT");
     process(STATE_EVENT_BUTTON_SHORT);
     assert_state(STATE_BOOT, "press in FAULT");
+    zassert_equal(fake_calls()->crash_init_cause_last, 0,
+                  "BOOT after FAULT gave the crash module cause 0x%x, want 0",
+                  fake_calls()->crash_init_cause_last);
 }
 
 ZTEST(fsm, test_init_ok_in_idle_is_ignored)
@@ -700,6 +723,7 @@ ZTEST(fsm, test_sensor_fault_stores_a_reject_and_kicks_the_uplink)
     fake_pipeline_result_set(&r);
     go_to(STATE_ERROR);
     assert_led_last(LED_PRIO_FAULT, LED_RED, LED_PAT_SLOW);
+    assert_failure_report(CRASH_KIND_SENSOR_FAULT, CRASH_INIT_STEP_NONE, 0, "SENSOR_FAULT");
     zassert_true(process_posted(STATE_EVENT_TX_KICK), "no TX_KICK after the Reject was stored");
     assert_stored(&r);
 
@@ -720,6 +744,7 @@ ZTEST(fsm, test_write_error_shows_the_storage_led_until_a_press)
     zassert_equal(fake_calls()->record_put, 1, "record_put called %d times, want 1",
                   fake_calls()->record_put);
     assert_led_last(LED_PRIO_STORAGE, LED_YELLOW, LED_PAT_SLOW);
+    assert_failure_report(CRASH_KIND_WRITE_ERROR, CRASH_INIT_STEP_NONE, 0, "WRITE_ERROR");
     assert_state(STATE_ERROR, "a write error");
 
     const int clears = fake_calls()->led_clear_all;
@@ -736,7 +761,8 @@ ZTEST(fsm, test_init_posts_init_fail_when_a_module_fails)
     const struct {
         int record_init_err;
         int afe_init_err;
-    } cases[] = { { -EIO, 0 }, { 0, -EIO } };
+        crash_init_step_e step;
+    } cases[] = { { -EIO, 0, CRASH_INIT_STEP_RECORD }, { 0, -EIO, CRASH_INIT_STEP_AFE } };
 
     for (size_t i = 0; i < ARRAY_SIZE(cases); i++) {
         fake_reset();
@@ -746,7 +772,21 @@ ZTEST(fsm, test_init_posts_init_fail_when_a_module_fails)
         zassert_true(event_posted_within(STATE_EVENT_INIT_FAIL, INIT_EVENT_WAIT_MS),
                      "record_init %d, afe_init %d: no INIT_FAIL within %d ms",
                      cases[i].record_init_err, cases[i].afe_init_err, INIT_EVENT_WAIT_MS);
+        process(STATE_EVENT_INIT_FAIL);
+        assert_state(STATE_FAULT, "INIT_FAIL");
+        assert_failure_report(CRASH_KIND_INIT_FAIL, cases[i].step, -EIO, "INIT_FAIL");
     }
+}
+
+ZTEST(fsm, test_init_ok_when_the_crash_copy_fails)
+{
+    fake_reset();
+    fake_crash_init_return_set(-EIO);
+    restart_init();
+    zassert_equal(fake_calls()->crash_init, 1, "crash_init called %d times, want 1",
+                  fake_calls()->crash_init);
+    zassert_true(event_posted_within(STATE_EVENT_INIT_OK, INIT_EVENT_WAIT_MS),
+                 "crash_init returned -EIO: no INIT_OK within %d ms", INIT_EVENT_WAIT_MS);
 }
 
 ZTEST(fsm, test_init_treats_an_afe_without_support_as_ok)

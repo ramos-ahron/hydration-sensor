@@ -1,4 +1,6 @@
 #include "ble/ble_service.h"
+#include "common/enum_to_string.h"
+#include "crash/crash.h"
 #include "fsm/state_boot.h"
 #include "fsm/state_machine.h"
 #include "safety/safety.h"
@@ -16,6 +18,9 @@
 #define BOOT_DWELL_MS 500
 
 LOG_MODULE_DECLARE(fsm, LOG_LEVEL_INF);
+
+static crash_init_step_e failed_step;
+static int failed_err;
 
 void state_boot_run(state_top_e from)
 {
@@ -37,15 +42,38 @@ void state_boot_run(state_top_e from)
         afe_err = 0;
     }
 
+    crash_init_step_e step = CRASH_INIT_STEP_SAFETY;
     int err = safety_init();
-    err = err ? err : record_init();
-    err = err ? err : ble_init();
-    err = err ? err : sensor_init();
-    err = err ? err : afe_err;
 
+    (void)crash_init(from == STATE_BOOT ? safety_reset_cause() : 0);
+    if (err == 0) {
+        step = CRASH_INIT_STEP_RECORD;
+        err = record_init();
+    }
+    if (err == 0) {
+        step = CRASH_INIT_STEP_BLE;
+        err = ble_init();
+    }
+    if (err == 0) {
+        step = CRASH_INIT_STEP_SENSOR;
+        err = sensor_init();
+    }
+    if (err == 0) {
+        step = CRASH_INIT_STEP_AFE;
+        err = afe_err;
+    }
+
+    failed_step = err != 0 ? step : CRASH_INIT_STEP_NONE;
+    failed_err = err;
     if (err) {
-        LOG_ERR("init failed (err %d)", err);
+        LOG_ERR("init failed at %s (err %d)", crash_init_step_to_string(step), err);
     }
     fsm_timer_start(FSM_TIMER_BOOT, err ? STATE_EVENT_INIT_FAIL : STATE_EVENT_INIT_OK,
                     BOOT_DWELL_MS);
+}
+
+void state_boot_failure(crash_init_step_e *step, int *err)
+{
+    *step = failed_step;
+    *err = failed_err;
 }

@@ -2,6 +2,7 @@
 #define FAKES_H
 
 #include "ble/packet.h"
+#include "crash/crash_report.h"
 #include "pipeline/pipeline.h"
 #include "safety/safety.h"
 #include "ui/led.h"
@@ -24,6 +25,12 @@ struct fake_record_put {
     bool sent;
 };
 
+struct fake_failure_record {
+    crash_kind_e kind;
+    crash_init_step_e step;
+    int err;
+};
+
 struct fake_calls {
     int led_request;
     int led_clear;
@@ -37,6 +44,10 @@ struct fake_calls {
     int pipeline_measure;
     int pipeline_stop;
     int record_put;
+    int crash_init;
+    int crash_failure_record;
+    uint32_t crash_init_cause_last;
+    struct fake_failure_record failure_last;
     struct fake_led_request led_last;
     struct fake_record_put record_put_last;
 };
@@ -58,5 +69,9 @@ void fake_record_init_return_set(int err);
 void fake_afe_init_return_set(int err);
 
 void fake_ble_disconnect_return_set(int err);
+
+void fake_crash_init_return_set(int err);
+
+void fake_reset_cause_set(uint32_t cause);
 
 #endif
