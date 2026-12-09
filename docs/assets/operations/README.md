@@ -16,7 +16,10 @@ Every number in `results.md` comes from a file in `data/`, through `scripts/anal
 | `scripts/obench_host.py` | Drives the `ob` shell commands over the serial port and writes the captures. |
 | `scripts/drain.sh` | Builds a backlog of Records and lets the laptop drain it over BLE. |
 | `scripts/analyze.py` | Reads `data/` and writes `results.md` and the charts in `img/`. |
+| `scripts/build_time.ps1`, `scripts/build_time.sh` | Time pristine, no-op and one-file app builds on Windows and in the `hs-ci` container (O12). |
+| `scripts/flash_time.ps1` | Times `west flash` and `nrfjprog` on the DK (O12). |
 | `scripts/console.py` | Renders parts of the serial captures as images in `img/`. |
+| `data/o12/` | The build and flash times of O12 (`times.csv`, one row a run), the image sizes and hashes (`images.csv`) and the ccache counts (`ccache.txt`). |
 | `data/` | The raw captures (`*.raw.log`), the parsed rows (`*.dump.txt`), and the size table. |
 | `results.md` | All the tables, generated. |
 | `img/` | The charts and console images that OPERATIONS.md links. |
@@ -216,6 +219,27 @@ bash scripts/drain.sh C:/ncs/tmp/ob/b_sent_key/merged.hex sent_key 64
 uv run --quiet --no-project --with matplotlib python scripts/analyze.py
 uv run --quiet --no-project --with matplotlib python scripts/console.py
 ```
+
+### 11. Build and flash time (O12)
+
+On Windows, from the repo root, with Docker Desktop running and the DK connected:
+
+```powershell
+.\docs\assets\operations\scripts\build_time.ps1 -Repo (Get-Location).Path
+docker run --rm -v "${PWD}:/src:ro" -v hs-ncs:/ncs -v hs-out:/out -v "${PWD}\docs\assets\operations\scripts:/s:ro" hs-ci bash /s/build_time.sh
+.\docs\assets\operations\scripts\flash_time.ps1
+```
+
+These rows of `data/o12/times.csv` came from commands run by hand:
+
+| Rows | Command |
+|---|---|
+| `nrfjprog_sectorerase_noverify` | `Measure-Command { nrfjprog -f NRF52 --snr <serial> --program <build>\merged.hex --sectorerase }`, no reset inside the timing |
+| `nrfjprog_memrd_connect` | `Measure-Command { nrfjprog -f NRF52 --snr <serial> --memrd 0x0 }` |
+| `docker_run_true` | `Measure-Command { docker run --rm -v hs-ncs:/ncs -v hs-out:/out hs-ci true }` |
+| `docker_build_cached` | `Measure-Command { docker build --quiet -t hs-ci ci }` |
+| `linux_ps1_build_*` | `Measure-Command { .\ci\linux.ps1 build -p always }`, then the same without `-p always` after a `touch` of `src/ui/led.c`, then with no change |
+| `flash_ps1` | `Measure-Command { .\ci\flash.ps1 }` |
 
 ## Known limits
 

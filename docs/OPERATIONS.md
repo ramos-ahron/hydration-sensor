@@ -19,6 +19,7 @@ Read this file before you propose a new thread, queue, cache or other optimizati
 | O9 | Does motion sampling need its own thread? | MEASURING 1332 ms, 0 samples in the sweep | Sensor thread during the sweep (`b297be2`) | 1012 ms, 97 samples in the sweep | Kept |
 | O10 | Does the Log need a RAM copy of the sent flags? | `record_unsent` 2772 ms | RAM mirror (since `f80eeab`) | 0.03 ms | Kept |
 | O11 | Can a flash page erase trip the watchdog? | 4 watchdog resets in 7 store runs of 300 Log write passes | - | - | Open, safety |
+| O12 | Is the app build or flash faster in Docker than on Windows? | Pristine build median 155 s, flash 17.5 s | Build in the `hs-ci` container | `ci/linux.ps1 build` 67 s pristine, 8.5 s one file, flash 17.3 s | Kept |
 
 The data, scripts and steps for every number dated 2026-12-08 are in [`docs/assets/operations/`](assets/operations/README.md).
 [`results.md`](assets/operations/results.md) has all the generated tables.
@@ -562,3 +563,84 @@ Proposal options, not built and not measured:
 After a change, run the stall probe and three store runs of 300 passes again, and expect 0 resets.
 Decision: none yet.
 Tracked in [#55](https://github.com/ramos-ahron/hydration-sensor/issues/55).
+
+## O12: Is the app build or flash faster in Docker than on Windows?
+
+- Status: Kept
+- Date: 2026-12-08
+- Code: the app build (`west build -b nrf52840dk/nrf52840 firmware`) and `west flash`.
+- Setup: one Windows 11 laptop with 8 logical CPUs.
+  Windows: NCS v3.2.4, toolchain `fd21892d0f` (Zephyr SDK 0.17.0), no ccache, a copy of `firmware/` in `C:\ncs\tmp\bt`.
+  Docker: Docker Desktop on WSL 2 with 8 CPUs and 31 GiB, the `hs-ci` image of `ci/Dockerfile`, NCS in the `hs-ncs` volume.
+  The source is either the read-only bind mount of the repo (`/src`) or a copy in the `hs-out` volume.
+  Flash: nRF52840 DK, J-Link serial `1050221418`, sector erase, the settings partition stays.
+- Method: [`build_time.ps1`](assets/operations/scripts/build_time.ps1) and [`build_time.sh`](assets/operations/scripts/build_time.sh) time each build from the start of `west build` to its exit.
+  A pristine build is `-p always`: it deletes the build folder and runs CMake, devicetree, Kconfig and every compile again.
+  A no-op build runs `west build` with no change.
+  A one-file build runs `west build` after a `touch` of `src/ui/led.c`.
+  [`flash_time.ps1`](assets/operations/scripts/flash_time.ps1) times `west flash` and `nrfjprog` on the same `merged.hex`.
+  The raw times are in [`data/o12/times.csv`](assets/operations/data/o12/times.csv), the image sizes and hashes in [`images.csv`](assets/operations/data/o12/images.csv), and the ccache counts in [`ccache.txt`](assets/operations/data/o12/ccache.txt).
+  The rows `nrfjprog_sectorerase_noverify`, `nrfjprog_memrd_connect`, `docker_run_true`, `docker_build_cached` and `linux_ps1_*` come from commands run by hand, which the assets README lists.
+
+| Build | Windows | Docker, SDK 0.17.0 | Docker, SDK 0.17.4 |
+|---|---|---|---|
+| Pristine, source in a volume | - | 74.0, 63.1, 56.3 s | 49.9, 49.7, 49.9 s |
+| Pristine, source on the bind mount | - | - | 61.8, 67.1, 57.0 s |
+| Pristine, short Windows path | 130.4, 161.6, 154.9 s | - | - |
+| Pristine, ccache warm | - | - | 53.9, 59.6 s (22.7 % hits) |
+| No-op | 3.3, 2.7 s | - | 0.4 s (volume), 1.0 s (bind mount) |
+| One file | 11.0 s | 4.4 s | 4.2 s |
+
+| Extra cost of a Docker build from Windows | Time |
+|---|---|
+| `docker run --rm hs-ci true` | 1.4 to 1.5 s |
+| `docker build --quiet` with a warm cache, which `ci/linux.ps1` runs each call | 2.3 to 2.6 s |
+
+| Flash from Windows | Runs |
+|---|---|
+| `west flash` (nrfutil runner) | 25.4 (first run), 17.6, 17.5 s |
+| `nrfjprog --program --sectorerase --verify`, then `--pinreset` | 17.7, 16.7, 17.0 s |
+| `nrfjprog --program --sectorerase`, no verify | 13.6 s |
+| `nrfjprog --memrd 0x0` (connect to the probe only) | 0.8, 0.8, 0.8 s |
+
+Findings:
+- A pristine build in Docker takes about 2.5 times less time than on Windows: median 63 s with SDK 0.17.0, against 155 s.
+- A one-file build takes 4.4 s in Docker and 11.0 s on Windows.
+  With the 3.9 s of container start and image check, the Docker build is about 8 s, so this gain is small.
+- The Docker image used SDK 0.17.4, and its app image is 60 B smaller than the Windows image (314040 B against 314100 B of flash).
+  With SDK 0.17.0 in Docker, `zephyr.bin` has the same SHA-256 as the Windows build.
+  A Docker build script must pin SDK 0.17.0 to flash the same image as `verify.ps1` builds.
+- ccache gives no gain on a pristine build: the warm runs took 54 and 60 s, against 50 s without ccache.
+  Only 22.7 % of the compiles were hits.
+  The cause was not investigated.
+- A pristine build from the bind mount takes about 12 s more than from a volume (median 61.8 s against 49.9 s).
+  The likely cause is that the bind mount reads each source file through the Windows file system.
+- The cause of the slow Windows build was not measured.
+  Likely causes are the cost of process start on Windows and the scan of each new file by the virus scanner.
+- Flashing takes about 17.5 s, and the connection to the probe takes 0.8 s of that.
+  `--verify` and the separate `--pinreset` call add about 3.4 s together, from one run without both.
+- Flashing from Docker was not measured.
+  The container cannot see the J-Link without `usbipd-win`, which installs a USB driver on Windows, and it is not installed.
+  The probe writes the same bytes over the same SWD link, so a gain is not expected, but this is not proved.
+
+After: `ci/linux.ps1 build` and `ci/flash.ps1`, timed from Windows with the container start included.
+
+| Step | Time |
+|---|---|
+| `ci/linux.ps1 build -p always` | 66.6 s |
+| `ci/linux.ps1 build` after a `touch` of `src/ui/led.c` | 8.5 s |
+| `ci/linux.ps1 build` with no change | 8.3 s |
+| `ci/flash.ps1` | 17.3 s |
+
+- The `zephyr.bin` of `ci/linux.ps1 build` has the same SHA-256 as the Windows build.
+  The two `merged.hex` files differ only in line ends.
+- The DK booted the flashed image: the shell showed the NCS v3.2.4 banner and `fsm: start -> BOOT`.
+- The nRF Connect for VS Code extension cannot flash this build.
+  `west flash -d` on a copy of the Docker build folder failed with `re-build ... failed`, because `west flash` rebuilds first and the folder holds Linux paths.
+
+Proposal: add a `build` task to `ci/linux.sh` that builds the app with SDK 0.17.0 into the `hs-out` volume and copies `merged.hex` to the export folder.
+Flash from Windows, as now.
+This saves about 90 s for each pristine build, and about 3 s for each one-file build.
+The `verify.ps1` suites on the DK also build in Windows, but a build of those suites in Docker was not measured.
+Decision: keep.
+The build task and `ci/flash.ps1` are built, and flashing stays on Windows.
