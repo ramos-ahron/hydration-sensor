@@ -216,6 +216,52 @@ static void record_sent(struct bt_conn *conn, void *user_data)
     fsm_post(STATE_EVENT_TX_DONE);
 }
 
+static int send_frags(struct bt_conn *conn, const uint8_t *rec, size_t len, uint16_t session_id,
+                      uint16_t sequence, size_t *frag)
+{
+    uint8_t buf[FRAG_MAX];
+
+    if (!subscribed(conn)) {
+        return -EACCES;
+    }
+    const uint16_t mtu = bt_gatt_get_mtu(conn);
+    const size_t payload = MIN((size_t)mtu - 3, sizeof(buf));
+    size_t n;
+    int err = packet_frag_count(len, payload, &n);
+
+    if (err) {
+        return err;
+    }
+
+    for (; *frag < n; (*frag)++) {
+        size_t frag_len;
+
+        err = packet_frag_build(rec, len, session_id, sequence, (uint8_t)*frag, payload, buf,
+                                &frag_len);
+        if (err) {
+            return err;
+        }
+
+        struct bt_gatt_notify_params params = {
+            .attr = RECORD_ATTR,
+            .data = buf,
+            .len = frag_len,
+            .func = *frag + 1 == n ? record_sent : NULL,
+        };
+        err = bt_gatt_notify_cb(conn, &params);
+
+        if (err == -ENOMEM) {
+            return err;
+        }
+        if (err) {
+            LOG_ERR("Packet seq %u fragment %zu/%zu failed (err %d)", sequence, *frag + 1, n, err);
+            return err;
+        }
+    }
+    LOG_INF("Packet seq %u queued: %zu B in %zu fragments, MTU %u", sequence, len, n, mtu);
+    return 0;
+}
+
 int ble_init(void)
 {
     if (ready) {
@@ -299,50 +345,18 @@ int ble_disconnect(void)
 int ble_send(const uint8_t *rec, size_t len, uint16_t session_id, uint16_t sequence, size_t *frag)
 {
     struct bt_conn *conn = current_conn;
-    uint8_t buf[FRAG_MAX];
+    int err;
 
     if (!conn) {
         return -ENOTCONN;
     }
-    if (!subscribed(conn)) {
-        return -EACCES;
+    conn = bt_conn_ref(conn);
+    if (!conn) {
+        return -ENOTCONN;
     }
-    const uint16_t mtu = bt_gatt_get_mtu(conn);
-    const size_t payload = MIN((size_t)mtu - 3, sizeof(buf));
-    size_t n;
-    int err = packet_frag_count(len, payload, &n);
-
-    if (err) {
-        return err;
-    }
-
-    for (; *frag < n; (*frag)++) {
-        size_t frag_len;
-
-        err = packet_frag_build(rec, len, session_id, sequence, (uint8_t)*frag, payload, buf,
-                                &frag_len);
-        if (err) {
-            return err;
-        }
-
-        struct bt_gatt_notify_params params = {
-            .attr = RECORD_ATTR,
-            .data = buf,
-            .len = frag_len,
-            .func = *frag + 1 == n ? record_sent : NULL,
-        };
-        err = bt_gatt_notify_cb(conn, &params);
-
-        if (err == -ENOMEM) {
-            return err;
-        }
-        if (err) {
-            LOG_ERR("Packet seq %u fragment %zu/%zu failed (err %d)", sequence, *frag + 1, n, err);
-            return err;
-        }
-    }
-    LOG_INF("Packet seq %u queued: %zu B in %zu fragments, MTU %u", sequence, len, n, mtu);
-    return 0;
+    err = send_frags(conn, rec, len, session_id, sequence, frag);
+    bt_conn_unref(conn);
+    return err;
 }
 
 #ifdef CONFIG_SHELL
