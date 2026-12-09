@@ -10,8 +10,12 @@
     (DT_NODE_EXISTS(DT_ALIAS(red_led))                                                             \
      && DT_NODE_EXISTS(DT_ALIAS(green_led))                                                        \
      && DT_NODE_EXISTS(DT_ALIAS(blue_led)))
-#define LED_FLASH_MS 100
-#define LED_NEVER    INT64_MAX
+#define LED_FLASH_MS       100
+#define LED_SLOW_HALF_MS   500
+#define LED_FAST_HALF_MS   125
+#define LED_TRIPLE_FLASHES 3
+#define LED_TRIPLE_MS      ((2 * LED_TRIPLE_FLASHES - 1) * LED_FLASH_MS)
+#define LED_NEVER          INT64_MAX
 
 struct led_slot {
     bool active;
@@ -44,15 +48,15 @@ static bool led_phase(const struct led_slot *s, int64_t now, int64_t *next, bool
 
     switch (s->pattern) {
         case LED_PAT_SLOW:
-            half = 500;
+            half = LED_SLOW_HALF_MS;
             break;
 
         case LED_PAT_FAST:
-            half = 125;
+            half = LED_FAST_HALF_MS;
             break;
 
         case LED_PAT_TRIPLE:
-            if (t >= 5 * (int64_t)LED_FLASH_MS) {
+            if (t >= (int64_t)LED_TRIPLE_MS) {
                 *done = true;
                 return false;
             }
