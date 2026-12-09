@@ -19,6 +19,9 @@ Every number in `results.md` comes from a file in `data/`, through `scripts/anal
 | `scripts/build_time.ps1`, `scripts/build_time.sh` | Time pristine, no-op and one-file app builds on Windows and in the `hs-ci` container (O12). |
 | `scripts/flash_time.ps1` | Times `west flash` and `nrfjprog` on the DK (O12). |
 | `scripts/console.py` | Renders parts of the serial captures as images in `img/`. |
+| `patches/0009` | The O13 timing probe in BOOT and in `crash_failure_record()`. It applies on `bb0f5f4` without the other patches. |
+| `scripts/crash_time.ps1` | Drives the boots, crashes and Failure reports of O13 over the serial port. |
+| `data/o13/console.txt` | The serial capture of O13. |
 | `data/o12/` | The build and flash times of O12 (`times.csv`, one row a run), the image sizes and hashes (`images.csv`) and the ccache counts (`ccache.txt`). |
 | `data/` | The raw captures (`*.raw.log`), the parsed rows (`*.dump.txt`), and the size table. |
 | `results.md` | All the tables, generated. |
@@ -243,6 +246,25 @@ These rows of `data/o12/times.csv` came from commands run by hand:
 | `flash_ps1_nrfutil` | `Measure-Command { .\ci\flash.ps1 }` with the toolchain `nrfutil`, as one `device program` call with a pin reset |
 | `flash_ps1_nrfutil_3step`, `flash_ps1_nrfutil_eraseall` | `Measure-Command { .\ci\flash.ps1 }` and `Measure-Command { .\ci\flash.ps1 -EraseAll }`: `device program`, `device pinreset-enable`, `device reset --reset-kind RESET_PIN` |
 | `flash_ps1_nrfjprog_*` | The same with `HS_NCS_ROOT` set to an empty folder, so `flash.ps1` uses `nrfjprog` (`--sectorerase` or `--chiperase`, `--pinresetenable`, `--pinreset`) |
+
+### 12. Crash report and Failure report time (O13)
+
+The probe is patch `0009`, on the commit that the O13 entry names.
+It logs the time of `crash_init()` in BOOT, and the time of `log_flush()` and of all of `crash_failure_record()`.
+
+```powershell
+git archive bb0f5f4 firmware ci .github | tar -x -C C:\ncs\tmp\o13
+cd C:\ncs\tmp\o13
+git apply -p0 <repo>\docs\assets\operations\patches\0009-Crash-report-timing-probe.patch
+.\ci\linux.ps1 build -p always '--' '-DEXTRA_CONF_FILE=prj_bench.conf'
+.\ci\flash.ps1 -Bench
+cd <repo>
+.\docs\assets\operations\scripts\crash_time.ps1
+```
+
+The script writes `data/o13/console.txt`.
+The committed copy has the terminal colour codes removed.
+Take the numbers from the lines that start with `probe`.
 
 ## Known limits
 

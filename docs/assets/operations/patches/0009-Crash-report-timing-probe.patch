@@ -1,0 +1,33 @@
+--- firmware/src/fsm/state_boot.c
++++ firmware/src/fsm/state_boot.c
+@@ -45,7 +45,9 @@
+     crash_init_step_e step = CRASH_INIT_STEP_SAFETY;
+     int err = safety_init();
+ 
+-    (void)crash_init(from == STATE_BOOT ? safety_reset_cause() : 0);
++    const uint32_t probe_start = k_cycle_get_32();
++    const int probe_rc = crash_init(from == STATE_BOOT ? safety_reset_cause() : 0);
++    LOG_INF("probe crash_init %u us rc %d", k_cyc_to_us_floor32(k_cycle_get_32() - probe_start), probe_rc);
+     if (err == 0) {
+         step = CRASH_INIT_STEP_RECORD;
+         err = record_init();
+--- firmware/src/crash/crash.c
++++ firmware/src/crash/crash.c
+@@ -311,7 +311,9 @@
+     if (step >= CRASH_INIT_STEP_COUNT) {
+         return -EINVAL;
+     }
++    const uint32_t probe_start = k_cycle_get_32();
+     log_flush();
++    const uint32_t probe_flushed = k_cycle_get_32();
+     k_mutex_lock(&lock, K_FOREVER);
+     report_start(&scratch, kind, uptime_now_s());
+     scratch.init_step = (uint8_t)step;
+@@ -326,6 +328,7 @@
+         block_clear(CRASH_SLOT_FAILURE);
+     }
+     k_mutex_unlock(&lock);
++    LOG_INF("probe failure_record flush %u us total %u us rc %d", k_cyc_to_us_floor32(probe_flushed - probe_start), k_cyc_to_us_floor32(k_cycle_get_32() - probe_start), rc);
+     if (rc != 0) {
+         LOG_WRN("Failure report not saved (err %d), kept in RAM", rc);
+     }

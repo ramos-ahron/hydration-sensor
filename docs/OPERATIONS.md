@@ -20,6 +20,7 @@ Read this file before you propose a new thread, queue, cache or other optimizati
 | O10 | Does the Log need a RAM copy of the sent flags? | `record_unsent` 2772 ms | RAM mirror (since `f80eeab`) | 0.03 ms | Kept |
 | O11 | Can a flash page erase trip the watchdog? | 4 watchdog resets in 7 store runs of 300 Log write passes | - | - | Open, safety |
 | O12 | Is the app build or flash faster in Docker than on Windows? | Pristine build median 155 s, flash 17.5 s | Build in the `hs-ci` container | `ci/linux.ps1 build` 67 s pristine, 8.5 s one file, flash 17.3 s | Kept |
+| O13 | How long do the Crash report and the Failure report block the state machine? | - | Crash report module (`55587e1`, `a4d2101`) | Boot: 2.3 to 5.3 ms, or 25 to 33 ms with a report to save. ERROR or FAULT entry: 31 to 40 ms. Up to 137 ms with a page erase | Measured |
 
 The data, scripts and steps for every number dated 2026-12-08 are in [`docs/assets/operations/`](assets/operations/README.md).
 [`results.md`](assets/operations/results.md) has all the generated tables.
@@ -649,3 +650,49 @@ This saves about 90 s for each pristine build, and about 3 s for each one-file b
 The `verify.ps1` suites on the DK also build in Windows, but a build of those suites in Docker was not measured.
 Decision: keep.
 The build task and `ci/flash.ps1` are built, and flashing stays on Windows.
+
+## O13: How long do the Crash report and the Failure report block the state machine?
+
+- Status: Measured
+- Date: 2026-12-09
+- Code: `crash_init()` in `state_boot_run()`, and `crash_failure_record()` in ERROR and FAULT (`crash/crash.c`, `fsm/state_boot.c`).
+  Both run on the main thread, after `safety_init()` starts the watchdog.
+- Setup: nRF52840 DK, J-Link `1050221418`, shell on `COM12` at 115200 baud.
+  Bench image of `bb0f5f4` with patch `0009`, built with `ci/linux.ps1 build` and flashed with `ci/flash.ps1 -Bench` (sector erase, the settings partition stays).
+  No BLE connection, no bonds.
+- Method: patch `0009` reads `k_cycle_get_32()` before and after each call and logs the time.
+  [`crash_time.ps1`](assets/operations/scripts/crash_time.ps1) runs 5 boots of each case:
+  A, a pin reset with no report in RAM and none stored;
+  B, `hs crash test panic` with no report stored;
+  C, `hs crash test panic` with a Crash report already stored, so the device only counts the crash;
+  D, `hs store fault 1` and `hs press short`, so the Log write fails and the state machine enters ERROR with a `WRITE_ERROR` Failure report.
+  After each D run a pin reset boots the device with that Failure report stored.
+  The capture is [`data/o13/console.txt`](assets/operations/data/o13/console.txt).
+
+| Case | 5 runs | Median |
+|---|---|---|
+| A: `crash_init`, nothing waiting, nothing stored | 5.07, 5.07, 5.10, 5.10, 5.13 ms | 5.10 ms |
+| D boot: `crash_init`, nothing waiting, a Failure report stored | 2.35, 2.47, 3.75, 5.16, 5.25 ms | 3.75 ms |
+| B: `crash_init`, a Crash report to save | 31.2, 31.7, 32.5, 33.1, 136.3 ms | 32.5 ms |
+| C: `crash_init`, a crash to count | 24.8, 26.1, 26.2, 115.5, 115.9 ms | 26.2 ms |
+| D: `crash_failure_record`, all of it | 31.1, 31.1, 39.6, 122.0, 137.0 ms | 39.6 ms |
+| D: the `log_flush()` part of it | 10.13, 10.19, 10.19, 10.19, 10.16 ms | 10.19 ms |
+
+Findings:
+- A normal boot spends about 2.3 to 5.3 ms in `crash_init()`.
+  This time was not split further.
+  The likely cause is the read of the two settings keys, but this is not proved.
+- A boot after a crash spends about 25 to 33 ms, because it writes the report to flash.
+- Entering ERROR or FAULT spends about 31 to 40 ms in `crash_failure_record()`.
+  About 10 ms of that is `log_flush()`, which processes the waiting log messages first, so the ring has the lines that led to the error.
+- 4 of the 15 saves took 115 to 137 ms.
+  The extra time of about 90 to 105 ms fits a flash page erase, as in O11.
+  The CPU stops during a page erase, so these saves have the same watchdog risk that O11 describes.
+  No watchdog reset occurred in these 15 saves.
+- All saves returned 0.
+
+Proposal: none.
+The cost occurs only after a crash or on entry to ERROR or FAULT, and these events are rare.
+The page erase risk belongs to O11 and [#55](https://github.com/ramos-ahron/hydration-sensor/issues/55), and a fix there also covers these saves.
+Decision: keep the design as built.
+Measure again if the report gets larger or if the saves move to another thread.
