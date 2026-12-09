@@ -53,6 +53,9 @@ thread rules in `concurrency-and-memory.md`).
   (`batt_classify()` in `safety/battery.c` is the model to follow).
 - Lower-level modules (`ui/`, `safety/`, `common/`) SHOULD NOT depend on higher-level ones. The
   one allowed upward path is posting events to the FSM with `fsm_post()`.
+- `common/enum_to_string` is the one exception: it includes the headers of the enums it names,
+  so that every enum name lives in one table (`api-design.md`). It reads those enums and calls
+  nothing in their modules.
 
 ## Optimize from evidence
 
