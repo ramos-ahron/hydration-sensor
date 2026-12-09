@@ -26,6 +26,32 @@ The UART console has a shell. Every command starts with `hs`.
 | `hs ble stat`, `hs ble unpair`                       | Shows the link state, or removes the bond.                                                                                                |
 | `hs ctx`                                             | Reads the accelerometer and the temperature sensor. Prints motion rc=-16 (busy) while a measurement samples.                              |
 
+## LED
+
+Each state sets the LED when the board enters it.
+When two requests are active, the higher priority shows (`led_prio_e` in `src/ui/led.h`).
+
+| State or event                               | LED                                                |
+| -------------------------------------------- | -------------------------------------------------- |
+| BOOT                                         | White, steady                                      |
+| FAULT (init failed)                          | Red, FAST                                          |
+| IDLE                                         | Off                                                |
+| MEASURING                                    | Magenta, SLOW                                      |
+| PROCESSING                                   | Magenta, FAST                                      |
+| ERROR after a sensor fault                   | Red, SLOW                                          |
+| ERROR after a Log write error                | Yellow, SLOW                                       |
+| PAIRING                                      | Blue, SLOW                                         |
+| A laptop connects                            | Blue, three flashes                                |
+| SLEEP                                        | White, one flash every 4 s                         |
+| SHUTDOWN                                     | Off                                                |
+| A short press that SHUTDOWN refuses          | Red, FAST for 2 s                                  |
+| LOW battery (not in BOOT, SLEEP or SHUTDOWN) | Yellow, one flash every 5 s, under the state's LED |
+
+After a shutdown from FAULT, the LED stays off and the board does not restart by itself, also when the cell has recovered.
+Only a short press brings it back.
+A dark board is not always a dead board: press the button once.
+IDLE does not show a hydration result yet, because `bioz_score()` is a stub.
+
 ## Bonds
 
 The board pairs only while the pairing window is open (long press, blue SLOW).
