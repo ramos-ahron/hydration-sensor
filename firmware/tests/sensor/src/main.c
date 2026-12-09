@@ -120,11 +120,7 @@ ZTEST(sensor_temp, test_temp_outside_int16_is_an_error)
         int32_t val1;
         int32_t val2_micro;
     } cases[] = {
-        { 327, 680000 },
-        { -327, -680000 },
-        { 400, 0 },
-        { INT32_MAX, 0 },
-        { INT32_MIN, 0 },
+        { 327, 680000 }, { -327, -680000 }, { 400, 0 }, { INT32_MAX, 0 }, { INT32_MIN, 0 },
     };
 
     for (size_t i = 0; i < ARRAY_SIZE(cases); i++) {
