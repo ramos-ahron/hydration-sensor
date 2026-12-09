@@ -34,7 +34,7 @@ static int wdt_id = -1;
 
 static int batt_mv_last = BATT_UNKNOWN;
 static int batt_override = BATT_UNKNOWN;
-static int vbus_override = -1;
+static safety_vbus_override_e vbus_override = SAFETY_VBUS_OVERRIDE_OFF;
 static battery_level_e batt_lvl = BATTERY_LEVEL_OK;
 static K_MUTEX_DEFINE(batt_lock);
 
@@ -101,15 +101,21 @@ static void batt_work_fn(struct k_work *work)
 }
 
 #ifdef CONFIG_BENCH_HOOKS
-void safety_set_batt_override(int mv)
+void safety_set_batt_override(uint16_t mv)
 {
-    batt_override = mv < 0 ? BATT_UNKNOWN : mv;
+    batt_override = mv;
     batt_evaluate(false);
 }
 
-void safety_set_vbus_override(int v)
+void safety_clear_batt_override(void)
 {
-    vbus_override = v < 0 ? -1 : (v != 0);
+    batt_override = BATT_UNKNOWN;
+    batt_evaluate(false);
+}
+
+void safety_set_vbus_override(safety_vbus_override_e override)
+{
+    vbus_override = override;
 }
 #endif
 
@@ -156,8 +162,13 @@ int safety_init(void)
 
 bool safety_vbus_present(void)
 {
-    if (vbus_override >= 0) {
-        return vbus_override != 0;
+    switch (vbus_override) {
+        case SAFETY_VBUS_OVERRIDE_ABSENT:
+            return false;
+        case SAFETY_VBUS_OVERRIDE_PRESENT:
+            return true;
+        case SAFETY_VBUS_OVERRIDE_OFF:
+            break;
     }
 #if defined(NRF_POWER) && NRF_POWER_HAS_USBREG
     return nrf_power_usbregstatus_vbusdet_get(NRF_POWER);
@@ -241,15 +252,15 @@ static int cmd_batt(const struct shell *sh, size_t argc, char **argv)
 
     if (argc > 1) {
         if (strcmp(argv[1], "auto") == 0) {
-            safety_set_batt_override(-1);
+            safety_clear_batt_override();
         } else {
             const long mv = shell_strtol(argv[1], 10, &err);
 
-            if (err || mv < 0) {
+            if (err || mv < 0 || mv > UINT16_MAX) {
                 shell_error(sh, "usage: hs batt [<mv>|auto]");
                 return -EINVAL;
             }
-            safety_set_batt_override((int)mv);
+            safety_set_batt_override((uint16_t)mv);
         }
     }
 #endif
@@ -268,9 +279,11 @@ static int cmd_vbus(const struct shell *sh, size_t argc, char **argv)
 #ifdef CONFIG_BENCH_HOOKS
     if (argc > 1) {
         if (strcmp(argv[1], "auto") == 0) {
-            safety_set_vbus_override(-1);
-        } else if (strcmp(argv[1], "0") == 0 || strcmp(argv[1], "1") == 0) {
-            safety_set_vbus_override(argv[1][0] - '0');
+            safety_set_vbus_override(SAFETY_VBUS_OVERRIDE_OFF);
+        } else if (strcmp(argv[1], "0") == 0) {
+            safety_set_vbus_override(SAFETY_VBUS_OVERRIDE_ABSENT);
+        } else if (strcmp(argv[1], "1") == 0) {
+            safety_set_vbus_override(SAFETY_VBUS_OVERRIDE_PRESENT);
         } else {
             shell_error(sh, "usage: hs vbus [0|1|auto]");
             return -EINVAL;
@@ -279,9 +292,9 @@ static int cmd_vbus(const struct shell *sh, size_t argc, char **argv)
 #endif
     const int bench = IS_ENABLED(CONFIG_BENCH_ALLOW_USB);
 
-    if (vbus_override >= 0) {
+    if (vbus_override != SAFETY_VBUS_OVERRIDE_OFF) {
         shell_print(sh, "vbus present=%d override=%d bench_allow=%d", safety_vbus_present(),
-                    vbus_override, bench);
+                    vbus_override == SAFETY_VBUS_OVERRIDE_PRESENT, bench);
     } else {
         shell_print(sh, "vbus present=%d override=off bench_allow=%d", safety_vbus_present(),
                     bench);

@@ -13,7 +13,7 @@ static void step(int mv, battery_level_e want, int want_events)
 {
     const int before = batt_events;
 
-    safety_set_batt_override(mv);
+    safety_set_batt_override((uint16_t)mv);
     zassert_equal(battery_level(), want, "mv %d: level %d, want %d", mv, battery_level(), want);
     zassert_equal(batt_events - before, want_events, "mv %d: %d events", mv, batt_events - before);
     zassert_equal(battery_mv(), mv, "mv %d: battery_mv() %d", mv, battery_mv());
@@ -29,7 +29,7 @@ static void before(void *f)
 {
     ARG_UNUSED(f);
     safety_set_batt_override(BATT_LOW_MV + BATT_MARGIN_MV);
-    safety_set_vbus_override(0);
+    safety_set_vbus_override(SAFETY_VBUS_OVERRIDE_ABSENT);
 }
 
 ZTEST_SUITE(safety, NULL, setup, before, NULL, NULL);
@@ -91,7 +91,7 @@ ZTEST(safety, test_auto_restores_unknown)
     step(BATT_LOW_MV - 1, BATTERY_LEVEL_LOW, 1);
     const int before = batt_events;
 
-    safety_set_batt_override(-1);
+    safety_clear_batt_override();
     zassert_true(battery_mv() < 0, "auto with no ADC: battery_mv() %d, want unknown", battery_mv());
     zassert_equal(battery_level(), BATTERY_LEVEL_LOW, "unknown reading changed the level to %d",
                   battery_level());
@@ -100,13 +100,13 @@ ZTEST(safety, test_auto_restores_unknown)
 
 ZTEST(safety, test_charging_lockout)
 {
-    zassert_false(safety_vbus_present(), "VBUS present with the override at 0");
+    zassert_false(safety_vbus_present(), "VBUS present with the override at absent");
     zassert_equal(safety_check(), 0, "check without VBUS returned %d, want 0", safety_check());
-    safety_set_vbus_override(1);
-    zassert_true(safety_vbus_present(), "VBUS absent with the override at 1");
+    safety_set_vbus_override(SAFETY_VBUS_OVERRIDE_PRESENT);
+    zassert_true(safety_vbus_present(), "VBUS absent with the override at present");
     zassert_equal(safety_check(), -EPERM, "check with VBUS returned %d, want -EPERM",
                   safety_check());
-    safety_set_vbus_override(0);
+    safety_set_vbus_override(SAFETY_VBUS_OVERRIDE_ABSENT);
     zassert_equal(safety_check(), 0, "check after VBUS left returned %d, want 0", safety_check());
 }
 

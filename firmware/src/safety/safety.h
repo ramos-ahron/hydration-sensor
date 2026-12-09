@@ -10,10 +10,18 @@ typedef enum {
     BATTERY_LEVEL_CRITICAL,
 } battery_level_e;
 
-#ifdef CONFIG_BENCH_HOOKS
-void safety_set_batt_override(int mv);
+typedef enum {
+    SAFETY_VBUS_OVERRIDE_OFF,
+    SAFETY_VBUS_OVERRIDE_ABSENT,
+    SAFETY_VBUS_OVERRIDE_PRESENT,
+} safety_vbus_override_e;
 
-void safety_set_vbus_override(int v);
+#ifdef CONFIG_BENCH_HOOKS
+void safety_set_batt_override(uint16_t mv);
+
+void safety_clear_batt_override(void);
+
+void safety_set_vbus_override(safety_vbus_override_e override);
 #endif
 
 int safety_init(void);

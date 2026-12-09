@@ -42,9 +42,9 @@ config BENCH_ALLOW_USB
 config BENCH_HOOKS
 	bool "Bench hooks that bypass the lockouts and fail record writes"
 	help
-	  Adds the bench hooks safety_set_batt_override(), safety_set_vbus_override() and
-	  record_inject_fault(). With CONFIG_SHELL, it also adds the setter arguments of "hs batt"
-	  and "hs vbus" and the command "hs store fault". The hooks can bypass the battery lockout
+	  Adds the bench hooks safety_set_batt_override(), safety_clear_batt_override(),
+	  safety_set_vbus_override() and record_inject_fault(). With CONFIG_SHELL, it also adds the
+	  setter arguments of "hs batt" and "hs vbus" and the command "hs store fault". The hooks can bypass the battery lockout
 	  and the VBUS lockout, and can make every record write fail. Keep it off in a device build.
 	  prj_bench.conf turns it on for bench work. Test suites that call a hook turn it on.
 

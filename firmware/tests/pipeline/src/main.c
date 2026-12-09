@@ -127,7 +127,7 @@ static void before(void *f)
 #ifndef CONFIG_TASK_WDT
     wdt_add_calls = 0;
 #endif
-    safety_set_vbus_override(0);
+    safety_set_vbus_override(SAFETY_VBUS_OVERRIDE_ABSENT);
     safety_set_batt_override(FAKE_BATTERY_MV);
 }
 
@@ -247,14 +247,14 @@ int task_wdt_feed(int channel_id)
 
 ZTEST(pipeline, test_measure_while_charging_is_a_charging_reject)
 {
-    safety_set_vbus_override(1);
+    safety_set_vbus_override(SAFETY_VBUS_OVERRIDE_PRESENT);
     measure_and_wait();
     assert_reject_without_values(PIPELINE_REJECT_CHARGING, STATE_EVENT_ACQUIRED_SAMPLES);
 }
 
 ZTEST(pipeline, test_process_keeps_an_earlier_reject)
 {
-    safety_set_vbus_override(1);
+    safety_set_vbus_override(SAFETY_VBUS_OVERRIDE_PRESENT);
     measure_and_wait();
     process_and_wait();
 
