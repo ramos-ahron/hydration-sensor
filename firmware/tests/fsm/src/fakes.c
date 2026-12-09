@@ -191,6 +191,11 @@ uint16_t record_next_id(void)
     return 0;
 }
 
+uint16_t record_oldest_id(void)
+{
+    return 0;
+}
+
 int record_mark_sent(uint16_t id)
 {
     ARG_UNUSED(id);

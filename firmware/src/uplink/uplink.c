@@ -108,7 +108,7 @@ static void reset(void)
     drained = false;
     (void)k_work_cancel_delayable(&tx_retry);
     atomic_clear(&read_wait);
-    tx_from = (uint16_t)(record_next_id() - record_count());
+    tx_from = record_oldest_id();
 }
 
 void uplink_grant_wake_credit(void)

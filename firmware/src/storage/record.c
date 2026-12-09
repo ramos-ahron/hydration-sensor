@@ -254,7 +254,22 @@ int record_put(const uint8_t *rec, size_t len, bool sent, uint16_t *id)
 
 uint16_t record_next_id(void)
 {
-    return m.next_id;
+    uint16_t next_id;
+
+    k_mutex_lock(&lock, K_FOREVER);
+    next_id = m.next_id;
+    k_mutex_unlock(&lock);
+    return next_id;
+}
+
+uint16_t record_oldest_id(void)
+{
+    uint16_t oldest;
+
+    k_mutex_lock(&lock, K_FOREVER);
+    oldest = oldest_id();
+    k_mutex_unlock(&lock);
+    return oldest;
 }
 
 int record_mark_sent(uint16_t id)
@@ -318,7 +333,12 @@ int record_store_peek(uint16_t back, uint8_t *rec, size_t *len, uint16_t *id, bo
 
 uint16_t record_count(void)
 {
-    return m.count;
+    uint16_t count;
+
+    k_mutex_lock(&lock, K_FOREVER);
+    count = m.count;
+    k_mutex_unlock(&lock);
+    return count;
 }
 
 uint16_t record_unsent(void)
@@ -337,12 +357,22 @@ uint16_t record_unsent(void)
 
 uint32_t record_lost(void)
 {
-    return m.lost;
+    uint32_t lost;
+
+    k_mutex_lock(&lock, K_FOREVER);
+    lost = m.lost;
+    k_mutex_unlock(&lock);
+    return lost;
 }
 
 uint16_t record_session_id(void)
 {
-    return m.boot;
+    uint16_t boot;
+
+    k_mutex_lock(&lock, K_FOREVER);
+    boot = m.boot;
+    k_mutex_unlock(&lock);
+    return boot;
 }
 
 int record_clear(void)

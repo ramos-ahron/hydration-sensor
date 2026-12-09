@@ -57,11 +57,6 @@ static uint16_t put_n(uint8_t tag, bool sent)
     return id;
 }
 
-static uint16_t log_oldest(void)
-{
-    return (uint16_t)(record_next_id() - record_count());
-}
-
 static void delete_slot_of(uint16_t id)
 {
     char key[KEY_LEN];
@@ -95,19 +90,19 @@ ZTEST(record, test_unsent_order)
     size_t len;
     uint16_t id, a, c;
 
-    zassert_equal(record_next_unsent(log_oldest(), out, &len, &id), -ENOENT,
+    zassert_equal(record_next_unsent(record_oldest_id(), out, &len, &id), -ENOENT,
                   "an empty Log found an unsent Record");
     a = put_n(10, false);
     (void)put_n(20, true);
     c = put_n(30, false);
-    zassert_ok(record_next_unsent(log_oldest(), out, &len, &id), "no unsent Record found");
+    zassert_ok(record_next_unsent(record_oldest_id(), out, &len, &id), "no unsent Record found");
     zassert_equal(id, a, "first unsent ID %u, want %u", id, a);
     zassert_equal(out[0], 10, "first unsent tag %u, want 10", out[0]);
     zassert_ok(record_mark_sent(a), "mark of Record %u failed", a);
-    zassert_ok(record_next_unsent(log_oldest(), out, &len, &id), "no unsent Record found");
+    zassert_ok(record_next_unsent(record_oldest_id(), out, &len, &id), "no unsent Record found");
     zassert_equal(id, c, "unsent ID %u after marking %u, want %u", id, a, c);
     zassert_ok(record_mark_sent(c), "mark of Record %u failed", c);
-    zassert_equal(record_next_unsent(log_oldest(), out, &len, &id), -ENOENT,
+    zassert_equal(record_next_unsent(record_oldest_id(), out, &len, &id), -ENOENT,
                   "an unsent Record found after all were marked");
     zassert_equal(record_mark_sent((uint16_t)(c + 1)), -ENOENT, "mark of a future ID succeeded");
     zassert_equal(record_mark_sent((uint16_t)(a - 1)), -ENOENT, "mark of an older ID succeeded");
@@ -243,7 +238,7 @@ ZTEST(record, test_meta_write_fault)
     for (int i = 0; i < SLOTS; i++) {
         put_n(i, false);
     }
-    oldest = log_oldest();
+    oldest = record_oldest_id();
     next = record_next_id();
     lost = record_lost();
 
@@ -432,4 +427,22 @@ ZTEST(record, test_unsent_counts_a_slot_outside_the_live_range)
     zassert_ok(settings_load_subtree(ROOT));
     zassert_equal(record_unsent(), 0, "unsent %u with one stray slot and count 0, want 0",
                   record_unsent());
+}
+
+ZTEST(record, test_oldest_id)
+{
+    uint16_t first = 0;
+    uint16_t last = 0;
+
+    zassert_equal(record_oldest_id(), record_next_id(), "oldest ID %u of an empty Log, want %u",
+                  record_oldest_id(), record_next_id());
+    first = put_n(1, false);
+    zassert_equal(record_oldest_id(), first, "oldest ID %u after one put, want %u",
+                  record_oldest_id(), first);
+    for (int i = 0; i < SLOTS; i++) {
+        last = put_n(i, false);
+    }
+    zassert_equal(record_oldest_id(), (uint16_t)(last - SLOTS + 1),
+                  "oldest ID %u of a full Log ending at %u, want %u", record_oldest_id(), last,
+                  (uint16_t)(last - SLOTS + 1));
 }

@@ -13,6 +13,8 @@ int record_put(const uint8_t *rec, size_t len, bool sent, uint16_t *id);
 
 uint16_t record_next_id(void);
 
+uint16_t record_oldest_id(void);
+
 int record_mark_sent(uint16_t id);
 
 int record_next_unsent(uint16_t from, uint8_t *rec, size_t *len, uint16_t *id);
