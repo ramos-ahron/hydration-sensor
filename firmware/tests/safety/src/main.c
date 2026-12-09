@@ -7,6 +7,8 @@
 #include <zephyr/drivers/hwinfo.h>
 #include <zephyr/ztest.h>
 
+#define PERIOD_SLACK_MS 100
+
 static int batt_events;
 
 static void step(int mv, battery_level_e want, int want_events)
@@ -84,6 +86,20 @@ ZTEST(safety, test_critical_to_ok)
     step(BATT_LOW_MV + BATT_MARGIN_MV - 1, BATTERY_LEVEL_LOW, 1);
     step(BATT_CRITICAL_MV - 1, BATTERY_LEVEL_CRITICAL, 1);
     step(BATT_LOW_MV + BATT_MARGIN_MV, BATTERY_LEVEL_OK, 1);
+}
+
+ZTEST(safety, test_critical_posts_again_at_each_periodic_check)
+{
+    int before;
+
+    step(BATT_CRITICAL_MV - 1, BATTERY_LEVEL_CRITICAL, 1);
+    before = batt_events;
+    k_sleep(K_MSEC(BATTERY_PERIOD_MS + PERIOD_SLACK_MS));
+    zassert_equal(batt_events - before, 1,
+                  "CRITICAL with no change: %d events in one battery period, want 1",
+                  batt_events - before);
+    zassert_equal(battery_level(), BATTERY_LEVEL_CRITICAL,
+                  "level %d after the period, want CRITICAL", battery_level());
 }
 
 ZTEST(safety, test_auto_restores_unknown)
