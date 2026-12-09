@@ -145,13 +145,24 @@ The container mounts the repo read-only; the NCS workspace and the build output 
 | Task              | What it runs                                                       | Time on the reference laptop |
 | ----------------- | ------------------------------------------------------------------ | ---------------------------- |
 | `setup`           | NCS workspace, pinned tools (`ci/requirements.txt`), ARM toolchain | once; not timed              |
+| `build`           | app build into `hs-out`; `merged.hex` and `zephyr.elf` in `C:\ncs\tmp\lx\app` | 67 s pristine, 8.5 s after a one-file edit |
 | `twister`         | every suite on `native_sim/native/64`                              | 185 s                        |
 | `sanitize`        | every suite with ASan, LSan and UBSan                              | 219 s                        |
 | `coverage`        | every suite with gcovr; report in `C:\ncs\tmp\lx\coverage`         | 195 s                        |
 | `fuzz packet\|log` | one libFuzzer target for 60 s, or the seconds you give             | the build, then 60 s         |
 | `tidy`            | app build, then clang-tidy on `firmware/src` through CodeChecker   | not timed                    |
 
-Extra arguments go to twister, for example `ci/linux.ps1 twister -s hs.record`.
+Extra arguments go to twister, for example `ci/linux.ps1 twister -s hs.record`, or to `west build`, for example `ci/linux.ps1 build -p always`.
+`build` uses the Zephyr SDK in `SDK_VERSION` of `.github/workflows/build.yml` (0.17.0), the version in the nRF Connect toolchain bundle, so its `zephyr.bin` is the same as a Windows build.
+CMake arguments go after `'--'`, each in quotes: `ci/linux.ps1 build '--' '-DEXTRA_CONF_FILE=prj_bench.conf'`.
+PowerShell drops an unquoted `--`.
+The build folder keeps them, so a later `ci/linux.ps1 build` still makes the bench image.
+Run `ci/linux.ps1 build -p always` to return to the default image.
+`ci/flash.ps1` refuses an image that has `CONFIG_BENCH_HOOKS` unless you pass `-Bench`.
+After a change of `SDK_VERSION`, run `ci/linux.ps1 setup` again; until then `build` and `tidy` stop with a missing Zephyr SDK.
+`ci/flash.ps1` flashes that `merged.hex` to the DK from Windows with a sector erase, then resets it.
+The nRF Connect extension cannot flash this build: `west flash` rebuilds first, and the build folder holds Linux paths.
+`docs/OPERATIONS.md` O12 has the measurements.
 The fuzz corpus stays in `hs-out` between runs, and a crash input is written as `fuzz-crash-<target>-*` there.
 The fuzz targets use ASan without UBSan: Zephyr's llvm build puts the UBSan runtime into the partial link, which then fails.
 

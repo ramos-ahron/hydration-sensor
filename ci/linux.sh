@@ -19,6 +19,7 @@ fi
 
 usage() {
     echo "usage: linux.sh setup|twister|sanitize|coverage [twister arguments]" >&2
+    echo "       linux.sh build [west build arguments]" >&2
     echo "       linux.sh fuzz packet|log [seconds]" >&2
     echo "       linux.sh tidy [app build folder in HS_OUT]" >&2
     exit 2
@@ -49,6 +50,21 @@ setup() {
     if [ ! -d "$SDK_DIR/arm-zephyr-eabi" ]; then
         rm -rf "$SDK_DIR"
         west sdk install --version "$SDK_VERSION" -H -t arm-zephyr-eabi -d "$SDK_DIR"
+    fi
+}
+
+build() {
+    local build="$HS_OUT/build-app"
+    local export_dir="${HS_EXPORT:+$HS_EXPORT/app}"
+    if [ -n "$export_dir" ]; then
+        mkdir -p "$export_dir"
+        rm -f "$export_dir/merged.hex" "$export_dir/zephyr.elf" "$export_dir/.config"
+    fi
+    activate
+    cd "$HS_NCS"
+    ZEPHYR_TOOLCHAIN_VARIANT=zephyr west build -b "$BOARD" "$HS_SRC/firmware" -d "$build" "$@"
+    if [ -n "$export_dir" ]; then
+        cp "$build/merged.hex" "$build/firmware/zephyr/zephyr.elf" "$build/firmware/zephyr/.config" "$export_dir/"
     fi
 }
 
@@ -102,6 +118,7 @@ task=${1:-}
 [ $# -gt 0 ] && shift
 case "$task" in
     setup) setup ;;
+    build) build "$@" ;;
     twister) twister twister-out "$@" ;;
     sanitize) twister twister-san --enable-asan --enable-lsan --enable-ubsan "$@" ;;
     coverage) coverage "$@" ;;

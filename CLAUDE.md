@@ -27,11 +27,13 @@ uv run pytest
 ```
 
 On Windows with Docker Desktop, `ci/linux.ps1` runs the tasks that need Linux.
-Run `setup` once, then `twister`, `sanitize`, `coverage`, `fuzz packet`, `fuzz log` or `tidy`:
+Run `setup` once, then `twister`, `sanitize`, `coverage`, `fuzz packet`, `fuzz log`, `tidy` or `build`, and flash a `build` image with `ci/flash.ps1`:
 
 ```powershell
 .\ci\linux.ps1 setup
 .\ci\linux.ps1 sanitize
+.\ci\linux.ps1 build
+.\ci\flash.ps1
 ```
 
 On Windows with a DK, `.claude/skills/dk-bench/verify.ps1` runs the app build, every suite on the DK and the format check in one command (see the `dk-bench` skill).
