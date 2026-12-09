@@ -12,6 +12,7 @@
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
 #include <zephyr/settings/settings.h>
+#include <zephyr/sys/atomic.h>
 #include <zephyr/sys/util.h>
 
 #define FRAG_MAX        (CONFIG_BT_L2CAP_TX_MTU - 3)
@@ -46,17 +47,18 @@ static const struct bt_data sd[] = {
     BT_DATA_BYTES(BT_DATA_UUID128_ALL, SVC_UUID_VAL),
 };
 
-static struct bt_conn *current_conn;
-static volatile bool ccc_notify;
-static volatile ble_adv_mode_e adv_mode;
-static volatile bool pairing_open;
+static atomic_ptr_t current_conn = ATOMIC_PTR_INIT(NULL);
+static atomic_t ccc_notify;
+static atomic_t adv_mode = ATOMIC_INIT(ADV_OFF);
+static atomic_t pairing_open;
 static bool ready;
 
 static void adv_start(void)
 {
+    const ble_adv_mode_e mode = (ble_adv_mode_e)atomic_get(&adv_mode);
     int err = -EINVAL;
 
-    switch (adv_mode) {
+    switch (mode) {
         case ADV_PAIRING:
             err = bt_le_adv_start(BT_LE_ADV_CONN_FAST_1, ad, ARRAY_SIZE(ad), sd, ARRAY_SIZE(sd));
             break;
@@ -75,14 +77,14 @@ static void adv_start(void)
     } else if (err && err != -EALREADY) {
         LOG_ERR("Advertising start failed (err %d)", err);
     } else {
-        LOG_INF("Advertising %s", adv_mode == ADV_PAIRING ? "open for pairing" : "to bonded peers");
+        LOG_INF("Advertising %s", mode == ADV_PAIRING ? "open for pairing" : "to bonded peers");
     }
 }
 
 static void stop_adv(void)
 {
-    adv_mode = ADV_OFF;
-    pairing_open = false;
+    atomic_set(&adv_mode, ADV_OFF);
+    atomic_clear(&pairing_open);
     int err = bt_le_adv_stop();
     if (err) {
         LOG_ERR("Advertising stop failed (err %d)", err);
@@ -115,10 +117,12 @@ static size_t bond_count(void)
 static ssize_t ccc_write(struct bt_conn *conn, const struct bt_gatt_attr *attr, uint16_t value)
 {
     ARG_UNUSED(attr);
-    if (conn == current_conn) {
-        ccc_notify = (value & BT_GATT_CCC_NOTIFY) != 0;
-        LOG_INF("Notifications %s", ccc_notify ? "on" : "off");
-        if (ccc_notify) {
+    if (conn == atomic_ptr_get(&current_conn)) {
+        const bool notify = (value & BT_GATT_CCC_NOTIFY) != 0;
+
+        atomic_set(&ccc_notify, notify);
+        LOG_INF("Notifications %s", notify ? "on" : "off");
+        if (notify) {
             fsm_post(STATE_EVENT_BLE_SUBSCRIBED);
         }
     }
@@ -131,14 +135,14 @@ static void connected(struct bt_conn *conn, uint8_t err)
         LOG_WRN("Connection failed (err 0x%02x)", err);
         return;
     }
-    if (!pairing_open && !bt_le_bond_exists(BT_ID_DEFAULT, bt_conn_get_dst(conn))) {
+    if (!atomic_get(&pairing_open) && !bt_le_bond_exists(BT_ID_DEFAULT, bt_conn_get_dst(conn))) {
         LOG_WRN("Unbonded peer outside the pairing window, disconnecting");
         (void)bt_conn_disconnect(conn, BT_HCI_ERR_REMOTE_USER_TERM_CONN);
         return;
     }
-    adv_mode = ADV_OFF;
-    ccc_notify = false;
-    current_conn = bt_conn_ref(conn);
+    atomic_set(&adv_mode, ADV_OFF);
+    atomic_clear(&ccc_notify);
+    atomic_ptr_set(&current_conn, bt_conn_ref(conn));
     LOG_INF("Connected, ATT MTU %u", bt_gatt_get_mtu(conn));
     fsm_post(STATE_EVENT_CONNECTION_COMPLETE);
 }
@@ -146,18 +150,18 @@ static void connected(struct bt_conn *conn, uint8_t err)
 static void disconnected(struct bt_conn *conn, uint8_t reason)
 {
     LOG_INF("Disconnected (reason 0x%02x)", reason);
-    if (conn != current_conn) {
+    if (conn != atomic_ptr_get(&current_conn)) {
         return;
     }
-    current_conn = NULL;
+    atomic_ptr_clear(&current_conn);
     bt_conn_unref(conn);
-    ccc_notify = false;
+    atomic_clear(&ccc_notify);
     fsm_post(STATE_EVENT_LINK_LOST);
 }
 
 static void recycled(void)
 {
-    if (adv_mode != ADV_OFF && !current_conn) {
+    if (atomic_get(&adv_mode) != ADV_OFF && !atomic_ptr_get(&current_conn)) {
         adv_start();
     }
 }
@@ -173,7 +177,7 @@ static enum bt_security_err pairing_accept(struct bt_conn *conn,
 {
     ARG_UNUSED(conn);
     ARG_UNUSED(feat);
-    if (!pairing_open) {
+    if (!atomic_get(&pairing_open)) {
         LOG_WRN("Pairing refused: window closed");
         return BT_SECURITY_ERR_PAIR_NOT_ALLOWED;
     }
@@ -204,8 +208,8 @@ static struct bt_conn_auth_info_cb auth_info_cb = {
 static bool subscribed(struct bt_conn *conn)
 {
     return conn
-           && conn == current_conn
-           && ccc_notify
+           && conn == atomic_ptr_get(&current_conn)
+           && atomic_get(&ccc_notify)
            && bt_conn_get_security(conn) >= BT_SECURITY_L2;
 }
 
@@ -305,7 +309,7 @@ void ble_adv_bonded(void)
         return;
     }
     bt_foreach_bond(BT_ID_DEFAULT, accept_bond, NULL);
-    adv_mode = ADV_BONDED;
+    atomic_set(&adv_mode, ADV_BONDED);
     adv_start();
 }
 
@@ -315,8 +319,8 @@ void ble_adv_pairing(void)
         return;
     }
     stop_adv();
-    pairing_open = true;
-    adv_mode = ADV_PAIRING;
+    atomic_set(&pairing_open, true);
+    atomic_set(&adv_mode, ADV_PAIRING);
     adv_start();
 }
 
@@ -330,7 +334,7 @@ void ble_adv_stop(void)
 
 int ble_disconnect(void)
 {
-    struct bt_conn *conn = current_conn;
+    struct bt_conn *conn = atomic_ptr_get(&current_conn);
 
     if (!conn) {
         return -ENOTCONN;
@@ -344,7 +348,7 @@ int ble_disconnect(void)
 
 int ble_send(const uint8_t *rec, size_t len, uint16_t session_id, uint16_t sequence, size_t *frag)
 {
-    struct bt_conn *conn = current_conn;
+    struct bt_conn *conn = atomic_ptr_get(&current_conn);
     int err;
 
     if (!conn) {
@@ -366,10 +370,10 @@ static int cmd_stat(const struct shell *sh, size_t argc, char **argv)
 {
     ARG_UNUSED(argc);
     ARG_UNUSED(argv);
-    struct bt_conn *conn = current_conn;
+    struct bt_conn *conn = atomic_ptr_get(&current_conn);
 
     shell_print(sh, "connected=%d subscribed=%d bonds=%zu pairing_open=%d mtu=%u", conn != NULL,
-                subscribed(current_conn), bond_count(), pairing_open,
+                subscribed(conn), bond_count(), (int)atomic_get(&pairing_open),
                 conn ? bt_gatt_get_mtu(conn) : 0);
     return 0;
 }
@@ -380,7 +384,7 @@ static int cmd_unpair(const struct shell *sh, size_t argc, char **argv)
     ARG_UNUSED(argv);
     int err = bt_unpair(BT_ID_DEFAULT, BT_ADDR_LE_ANY);
 
-    if (adv_mode == ADV_BONDED) {
+    if (atomic_get(&adv_mode) == ADV_BONDED) {
         ble_adv_stop();
     }
     shell_print(sh, "unpair rc=%d bonds=%zu", err, bond_count());
