@@ -27,7 +27,7 @@ uv run pytest
 ```
 
 On Windows with Docker Desktop, `ci/linux.ps1` runs the tasks that need Linux.
-Run `setup` once, then `twister`, `sanitize`, `coverage`, `fuzz packet`, `fuzz log`, `tidy` or `build`, and flash a `build` image with `ci/flash.ps1`:
+Run `setup` once, then `twister`, `sanitize`, `coverage`, `fuzz packet`, `fuzz log`, `fuzz report`, `tidy` or `build`, and flash a `build` image with `ci/flash.ps1`:
 
 ```powershell
 .\ci\linux.ps1 setup

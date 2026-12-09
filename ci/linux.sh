@@ -21,7 +21,7 @@ fi
 usage() {
     echo "usage: linux.sh setup|twister|sanitize|coverage [twister arguments]" >&2
     echo "       linux.sh build [west build arguments]" >&2
-    echo "       linux.sh fuzz packet|log [seconds]" >&2
+    echo "       linux.sh fuzz packet|log|report [seconds]" >&2
     echo "       linux.sh tidy [app build folder in HS_OUT]" >&2
     exit 2
 }

@@ -149,7 +149,7 @@ The container mounts the repo read-only; the NCS workspace and the build output 
 | `twister`         | every suite on `native_sim/native/64`                              | 185 s                        |
 | `sanitize`        | every suite with ASan, LSan and UBSan                              | 219 s                        |
 | `coverage`        | every suite with gcovr; report in `C:\ncs\tmp\lx\coverage`         | 195 s                        |
-| `fuzz packet\|log` | one libFuzzer target for 60 s, or the seconds you give             | the build, then 60 s         |
+| `fuzz packet\|log\|report` | one libFuzzer target for 60 s, or the seconds you give             | the build, then 60 s         |
 | `tidy`            | app build, then clang-tidy on `firmware/src` through CodeChecker   | not timed                    |
 
 Extra arguments go to twister, for example `ci/linux.ps1 twister -s hs.record`, or to `west build`, for example `ci/linux.ps1 build -p always`.
