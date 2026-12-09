@@ -386,18 +386,22 @@ ZTEST(record, test_meta_bytes)
                   sys_get_le32(&meta[4]), record_lost());
     zassert_equal(sys_get_le16(&meta[8]), record_session_id(), "meta boot %u, want %u",
                   sys_get_le16(&meta[8]), record_session_id());
+    zassert_equal(sys_get_le16(&meta[10]), 0, "meta padding 0x%04x, want 0",
+                  sys_get_le16(&meta[10]));
 }
 
 ZTEST(record, test_meta_of_another_length)
 {
     uint8_t meta[SHORT_META_LEN] = { 0 };
+    uint16_t next_id;
 
     (void)put_n(1, false);
+    next_id = record_next_id();
     sys_put_le16(500, &meta[0]);
     sys_put_le16(0, &meta[2]);
     sys_put_le16(record_session_id(), &meta[8]);
     zassert_ok(settings_save_one(ROOT "/meta", meta, sizeof(meta)));
     zassert_ok(settings_load_subtree(ROOT));
-    zassert_equal(record_next_id(), 500, "next ID %u after a %d-byte meta, want 500 as stored",
-                  record_next_id(), SHORT_META_LEN);
+    zassert_equal(record_next_id(), next_id, "next ID %u after a %d-byte meta, want %u as before",
+                  record_next_id(), SHORT_META_LEN, next_id);
 }

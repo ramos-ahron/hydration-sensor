@@ -8,14 +8,17 @@
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
 #include <zephyr/settings/settings.h>
+#include <zephyr/sys/byteorder.h>
 
 #define SLOTS        CONFIG_RECORD_SLOTS
 #define ROOT         CONFIG_RECORD_SETTINGS_ROOT
 #define HDR          2
 #define SLOT_KEY_LEN 16
 #define SLOT_BUF_LEN (HDR + RECORD_MAX_LEN)
+#define META_PAD_LEN 2
+#define META_LEN     (3 * sizeof(uint16_t) + sizeof(uint32_t) + META_PAD_LEN)
 
-struct meta {
+struct record_meta {
     uint16_t next_id;
     uint16_t count;
     uint32_t lost;
@@ -39,7 +42,7 @@ BUILD_ASSERT(sizeof(ROOT "/r/") + SLOT_DIGITS <= SLOT_KEY_LEN,
 BUILD_ASSERT(sizeof(ROOT "/meta") <= SLOT_KEY_LEN,
              "CONFIG_RECORD_SETTINGS_ROOT is too long for the meta key buffer");
 
-static struct meta m;
+static struct record_meta m;
 static struct slot mirror[SLOTS];
 static bool inited;
 static bool fault;
@@ -55,12 +58,41 @@ static uint32_t read_fault_hits;
 static uint32_t meta_fault_left;
 #endif
 
+static void meta_decode(const uint8_t *in, struct record_meta *meta)
+{
+    meta->next_id = sys_get_le16(in);
+    in += sizeof(uint16_t);
+    meta->count = sys_get_le16(in);
+    in += sizeof(uint16_t);
+    meta->lost = sys_get_le32(in);
+    in += sizeof(uint32_t);
+    meta->boot = sys_get_le16(in);
+}
+
+static void meta_encode(const struct record_meta *meta, uint8_t *out)
+{
+    memset(out, 0, META_LEN);
+    sys_put_le16(meta->next_id, out);
+    out += sizeof(uint16_t);
+    sys_put_le16(meta->count, out);
+    out += sizeof(uint16_t);
+    sys_put_le32(meta->lost, out);
+    out += sizeof(uint32_t);
+    sys_put_le16(meta->boot, out);
+}
+
 static int set_cb(const char *key, size_t len, settings_read_cb read_cb, void *arg)
 {
     const char *next;
 
     if (settings_name_steq(key, "meta", &next) && !next) {
-        return read_cb(arg, &m, sizeof(m)) < 0 ? -EIO : 0;
+        uint8_t bytes[META_LEN];
+
+        if (len != META_LEN || read_cb(arg, bytes, sizeof(bytes)) != (ssize_t)META_LEN) {
+            return -EIO;
+        }
+        meta_decode(bytes, &m);
+        return 0;
     }
 
     if (settings_name_steq(key, "r", &next) && next) {
@@ -121,7 +153,7 @@ static int wr_slot(uint16_t id, bool sent, const uint8_t *rec, size_t len)
     return settings_save_one(key, buf, HDR + len) ? -EIO : 0;
 }
 
-static int wr_meta(const struct meta *nm)
+static int wr_meta(const struct record_meta *nm)
 {
 #ifdef CONFIG_RECORD_TEST_META_WRITE_FAULT
     if (meta_fault_left > 0) {
@@ -129,7 +161,10 @@ static int wr_meta(const struct meta *nm)
         return -EIO;
     }
 #endif
-    return settings_save_one(ROOT "/meta", nm, sizeof(*nm)) ? -EIO : 0;
+    uint8_t bytes[META_LEN];
+
+    meta_encode(nm, bytes);
+    return settings_save_one(ROOT "/meta", bytes, sizeof(bytes)) ? -EIO : 0;
 }
 
 static uint16_t oldest_id(void)
@@ -158,7 +193,7 @@ int record_init(void)
 
     k_mutex_lock(&lock, K_FOREVER);
     if (!inited) {
-        struct meta nm;
+        struct record_meta nm;
 
         rc = settings_subsys_init();
         if (!rc) {
@@ -179,7 +214,7 @@ int record_init(void)
 
 int record_put(const uint8_t *rec, size_t len, bool sent, uint16_t *id)
 {
-    struct meta nm;
+    struct record_meta nm;
     uint16_t slot;
     int rc;
 
@@ -308,7 +343,7 @@ uint16_t record_session_id(void)
 
 int record_clear(void)
 {
-    struct meta nm;
+    struct record_meta nm;
     char key[SLOT_KEY_LEN];
     int rc = 0;
 
