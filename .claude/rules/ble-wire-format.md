@@ -12,7 +12,8 @@ paths:
 - The firmware header is the single source of a wire format.
   Host tools (`firmware/tools/`) read the layout constants from it, as `ble_decode.py` reads
   `PACKET_FIELDS`, `PACKET_VERSION`, `PACKET_CRC_INIT` and `PACKET_FRAG_HDR_LEN` from
-  `ble/packet.h`.
+  `ble/packet.h`, `RECORD_UUID_VAL` from `ble/ble_service.c` and `CONFIG_BT_DEVICE_NAME` from
+  `prj.conf`.
   Do not copy a layout constant into a tool. When a tool must still hold a copy, it MUST check
   the copy against the header and stop on a mismatch.
 - `ble_decode.py` reads `ble/packet.h` as text, so any change to `packet.h` runs

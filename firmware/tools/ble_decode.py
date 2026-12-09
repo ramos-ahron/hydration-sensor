@@ -10,9 +10,9 @@ import tempfile
 
 SRC_DIR = pathlib.Path(__file__).resolve().parent.parent / "src"
 RECORD_HEADER = SRC_DIR / "ble/packet.h"
+SERVICE_SOURCE = SRC_DIR / "ble/ble_service.c"
+PRJ_CONF = SRC_DIR.parent / "prj.conf"
 
-DEVICE_NAME = "Hydration"
-RECORD_UUID = "3f6c0002-8a4e-4b5d-9c2a-6e1f0b7d4a21"
 REPAIR_WAIT_S = 60
 REPAIR_RETRY_S = 2
 
@@ -23,6 +23,13 @@ WIRE_FORMAT = {"u8": "B", "u16": "H", "i16": "h", "u32": "I"}
 FIELD_ROW = re.compile(
     r'^\s*X\((\w+),\s*(\w+),\s*(-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?),\s*"([^"]*)"\)\s*\\?\s*$'
 )
+
+RECORD_UUID_DEFINE = re.compile(
+    r"#define RECORD_UUID_VAL\s+BT_UUID_128_ENCODE\(\s*0x([0-9A-Fa-f]{8}),\s*0x([0-9A-Fa-f]{4}),"
+    r"\s*0x([0-9A-Fa-f]{4}),\s*0x([0-9A-Fa-f]{4}),\s*0x([0-9A-Fa-f]{12})\s*\)"
+)
+
+DEVICE_NAME_SETTING = re.compile(r'^CONFIG_BT_DEVICE_NAME="([^"]+)"\s*$', re.MULTILINE)
 
 NA_I16 = -32768
 
@@ -64,6 +71,20 @@ def load_table(path=RECORD_HEADER):
             f"reads a {FRAGMENT_HEADER.size}-byte fragment header"
         )
     return Table(int(version.group(1)), fields, int(crc_seed.group(1), 16))
+
+
+def load_record_uuid(path=SERVICE_SOURCE):
+    match = RECORD_UUID_DEFINE.search(path.read_text())
+    if not match:
+        sys.exit(f"cannot parse RECORD_UUID_VAL from {path}")
+    return "-".join(match.groups()).lower()
+
+
+def load_device_name(path=PRJ_CONF):
+    match = DEVICE_NAME_SETTING.search(path.read_text())
+    if not match:
+        sys.exit(f"cannot parse CONFIG_BT_DEVICE_NAME from {path}")
+    return match.group(1)
 
 
 def record_format(fields):
@@ -143,7 +164,7 @@ def gap(last, session, sequence):
     return None
 
 
-async def run(name, count):
+async def run(name, record_uuid, count):
     from bleak import BleakClient, BleakScanner
     from bleak.exc import BleakError
 
@@ -198,7 +219,7 @@ async def run(name, count):
             async with BleakClient(
                 device, disconnected_callback=on_disconnect, pair=True
             ) as client:
-                await client.start_notify(RECORD_UUID, on_notify)
+                await client.start_notify(record_uuid, on_notify)
                 live = True
                 print(f"connected, MTU {client.mtu_size}", flush=True)
                 await done.wait()
@@ -367,6 +388,32 @@ def test_header_constants(tmp_dir):
     raise AssertionError("load_table() accepted PACKET_FRAG_HDR_LEN 7")
 
 
+def test_firmware_constants(tmp_dir):
+    uuid = load_record_uuid()
+    if not re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", uuid):
+        raise AssertionError(f"load_record_uuid() gave {uuid!r}, not a UUID")
+    if not load_device_name():
+        raise AssertionError("load_device_name() gave an empty name")
+    source = tmp_dir / "ble_service.c"
+    source.write_text(
+        "#define RECORD_UUID_VAL BT_UUID_128_ENCODE(0x0A0B0C0D, 0x1111, 0x2222, 0x3333, "
+        "0x444455556666)\n"
+    )
+    uuid = load_record_uuid(source)
+    if uuid != "0a0b0c0d-1111-2222-3333-444455556666":
+        raise AssertionError(f"load_record_uuid() gave {uuid!r} for a known define")
+    conf = tmp_dir / "prj.conf"
+    conf.write_text('CONFIG_BT=y\nCONFIG_BT_DEVICE_NAME="Bench 2"\n')
+    if load_device_name(conf) != "Bench 2":
+        raise AssertionError("load_device_name() did not read CONFIG_BT_DEVICE_NAME")
+    for loader, path in ((load_record_uuid, conf), (load_device_name, source)):
+        try:
+            loader(path)
+        except SystemExit:
+            continue
+        raise AssertionError(f"{loader.__name__}() accepted {path.name} with no such value")
+
+
 def test_reassembly():
     golden = bytes.fromhex(GOLDEN)
     assert len(fragment(0x0708, 0x0D0E, 0, 2, golden[:14])) == 20
@@ -421,12 +468,13 @@ def selftest():
     test_row_regex()
     with tempfile.TemporaryDirectory() as tmp_dir:
         test_header_constants(pathlib.Path(tmp_dir))
+        test_firmware_constants(pathlib.Path(tmp_dir))
     test_reassembly()
     test_gaps()
     size = struct.calcsize(record_format(table.fields))
     print(
         f"selftest ok: v{table.version}, {size} B, {len(table.fields)} fields, crc, golden, "
-        "reassembly, gaps"
+        "firmware constants, reassembly, gaps"
     )
 
 
@@ -434,7 +482,7 @@ def main():
     parser = argparse.ArgumentParser(
         description="Connect to the hydration sensor over BLE and decode its records (packet v3)."
     )
-    parser.add_argument("--name", default=DEVICE_NAME)
+    parser.add_argument("--name", help="device name (default: CONFIG_BT_DEVICE_NAME in prj.conf)")
     parser.add_argument("--count", type=int, default=0, help="stop after N records (0 = forever)")
     parser.add_argument("--hex", help="decode one serialized record given as hex")
     parser.add_argument("--selftest", action="store_true")
@@ -449,7 +497,7 @@ def main():
         except ValueError as e:
             sys.exit(f"error: {e}")
     else:
-        asyncio.run(run(args.name, args.count))
+        asyncio.run(run(args.name or load_device_name(), load_record_uuid(), args.count))
 
 
 if __name__ == "__main__":
