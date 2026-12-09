@@ -154,7 +154,8 @@ bool sensor_sampling_done(uint32_t samples, bool stop_requested)
 
 int sensor_temp_centi_c(int32_t val1, int32_t val2_micro, int16_t *centi_c)
 {
-    int32_t cc = val1 * 100 + (val2_micro + (val2_micro >= 0 ? 5000 : -5000)) / 10000;
+    const int64_t cc =
+        (int64_t)val1 * 100 + ((int64_t)val2_micro + (val2_micro >= 0 ? 5000 : -5000)) / 10000;
 
     if (cc <= INT16_MIN || cc > INT16_MAX) {
         return -EIO;

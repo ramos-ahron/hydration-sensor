@@ -123,6 +123,8 @@ ZTEST(sensor_temp, test_temp_outside_int16_is_an_error)
         { 327, 680000 },
         { -327, -680000 },
         { 400, 0 },
+        { INT32_MAX, 0 },
+        { INT32_MIN, 0 },
     };
 
     for (size_t i = 0; i < ARRAY_SIZE(cases); i++) {
