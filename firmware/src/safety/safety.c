@@ -10,6 +10,7 @@
 #include <zephyr/drivers/hwinfo.h>
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
+#include <zephyr/sys/atomic.h>
 #include <zephyr/task_wdt/task_wdt.h>
 
 #if defined(CONFIG_HAS_NRFX)
@@ -34,7 +35,7 @@ static int wdt_id = -1;
 
 static int batt_mv_last = BATT_UNKNOWN;
 static int batt_override = BATT_UNKNOWN;
-static safety_vbus_override_e vbus_override = SAFETY_VBUS_OVERRIDE_OFF;
+static atomic_t vbus_override = ATOMIC_INIT(SAFETY_VBUS_OVERRIDE_OFF);
 static battery_level_e batt_lvl = BATTERY_LEVEL_OK;
 static K_MUTEX_DEFINE(batt_lock);
 
@@ -115,7 +116,7 @@ void safety_clear_batt_override(void)
 
 void safety_set_vbus_override(safety_vbus_override_e override)
 {
-    vbus_override = override;
+    atomic_set(&vbus_override, override);
 }
 #endif
 
@@ -162,7 +163,7 @@ int safety_init(void)
 
 bool safety_vbus_present(void)
 {
-    switch (vbus_override) {
+    switch ((safety_vbus_override_e)atomic_get(&vbus_override)) {
         case SAFETY_VBUS_OVERRIDE_ABSENT:
             return false;
         case SAFETY_VBUS_OVERRIDE_PRESENT:
@@ -292,9 +293,11 @@ static int cmd_vbus(const struct shell *sh, size_t argc, char **argv)
 #endif
     const int bench = IS_ENABLED(CONFIG_BENCH_ALLOW_USB);
 
-    if (vbus_override != SAFETY_VBUS_OVERRIDE_OFF) {
+    const safety_vbus_override_e override = (safety_vbus_override_e)atomic_get(&vbus_override);
+
+    if (override != SAFETY_VBUS_OVERRIDE_OFF) {
         shell_print(sh, "vbus present=%d override=%d bench_allow=%d", safety_vbus_present(),
-                    vbus_override == SAFETY_VBUS_OVERRIDE_PRESENT, bench);
+                    override == SAFETY_VBUS_OVERRIDE_PRESENT, bench);
     } else {
         shell_print(sh, "vbus present=%d override=off bench_allow=%d", safety_vbus_present(),
                     bench);
