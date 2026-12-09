@@ -1,9 +1,9 @@
 #include "ble/ble_service.h"
 #include "fsm/state_idle.h"
 #include "fsm/state_machine.h"
-#include "fsm/uplink.h"
 #include "hs/thresholds.h"
 #include "safety/safety.h"
+#include "uplink/uplink.h"
 
 #include <zephyr/kernel.h>
 #include <zephyr/sys/__assert.h>
@@ -17,7 +17,7 @@ void state_idle_run(state_top_e from)
              "IDLE entered from %d", from);
 
     if (from == STATE_BOOT) {
-        uplink_wake();
+        uplink_grant_wake_credit();
     }
     if (!uplink_link_up()) {
         ble_adv_bonded();
@@ -53,7 +53,7 @@ bool state_idle_process_event(state_event_e *event)
     if (*event == STATE_EVENT_BUTTON_SHORT && !IS_ENABLED(CONFIG_FSM_MEASURE_MODE_MANUAL)) {
         return true;
     }
-    if (*event == STATE_EVENT_SLEEP_GUARD && uplink_sleep_period_end()) {
+    if (*event == STATE_EVENT_SLEEP_GUARD && uplink_end_sleep_period()) {
         fsm_timer_start(FSM_TIMER_SLEEP_GUARD, STATE_EVENT_SLEEP_GUARD, SLEEP_GUARD_MS);
         return true;
     }

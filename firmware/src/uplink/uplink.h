@@ -6,7 +6,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-void uplink_wake(void);
+void uplink_grant_wake_credit(void);
 
 void uplink_connected(void);
 
@@ -16,7 +16,7 @@ bool uplink_link_up(void);
 
 bool uplink_process_event(state_event_e event);
 
-bool uplink_sleep_period_end(void);
+bool uplink_end_sleep_period(void);
 
 uint32_t uplink_skip_count(void);
 

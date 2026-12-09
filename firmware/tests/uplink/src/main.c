@@ -1,8 +1,8 @@
 #include "ble/ble_service.h"
 #include "ble/packet.h"
 #include "fsm/state_machine.h"
-#include "fsm/uplink.h"
 #include "storage/record.h"
+#include "uplink/uplink.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -66,7 +66,7 @@ static void pump(k_timeout_t wait)
 
 static void wake(void)
 {
-    uplink_wake();
+    uplink_grant_wake_credit();
     uplink_link_lost();
 }
 
@@ -347,12 +347,12 @@ ZTEST(uplink, test_sleep_period_holds_until_the_last_record_is_sent)
     for (int i = 0; i < GOOD; i++) {
         (void)put_good();
     }
-    zassert_false(uplink_sleep_period_end(), "holds sleep with no link");
+    zassert_false(uplink_end_sleep_period(), "holds sleep with no link");
     connect();
-    zassert_true(uplink_sleep_period_end(), "does not hold sleep after the connection");
+    zassert_true(uplink_end_sleep_period(), "does not hold sleep after the connection");
     pump(K_NO_WAIT);
     zassert_equal(sends, GOOD, "%zu Records sent, want %d", sends, GOOD);
-    zassert_false(uplink_sleep_period_end(), "holds sleep with every Record sent");
+    zassert_false(uplink_end_sleep_period(), "holds sleep with every Record sent");
 }
 
 ZTEST(uplink, test_sleep_period_holds_for_a_record_before_its_kick)
@@ -360,14 +360,14 @@ ZTEST(uplink, test_sleep_period_holds_for_a_record_before_its_kick)
     (void)put_good();
     connect();
     pump(K_NO_WAIT);
-    zassert_false(uplink_sleep_period_end(), "holds sleep with every Record sent");
+    zassert_false(uplink_end_sleep_period(), "holds sleep with every Record sent");
 
     (void)put_good();
-    zassert_true(uplink_sleep_period_end(), "does not hold sleep for a Record before its kick");
+    zassert_true(uplink_end_sleep_period(), "does not hold sleep for a Record before its kick");
     zassert_true(uplink_process_event(STATE_EVENT_TX_KICK));
     pump(K_NO_WAIT);
     zassert_equal(sends, 2, "%zu Records sent, want 2", sends);
-    zassert_false(uplink_sleep_period_end(), "holds sleep after the new Record was sent");
+    zassert_false(uplink_end_sleep_period(), "holds sleep after the new Record was sent");
 }
 
 ZTEST(uplink, test_sleep_period_ignores_unsendable_records)
@@ -381,7 +381,7 @@ ZTEST(uplink, test_sleep_period_ignores_unsendable_records)
 
     zassert_equal(sends, 0, "%zu Records sent, want 0", sends);
     zassert_equal(record_unsent(), 2);
-    zassert_false(uplink_sleep_period_end(), "holds sleep with only Unsendable Records left");
+    zassert_false(uplink_end_sleep_period(), "holds sleep with only Unsendable Records left");
 }
 
 ZTEST(uplink, test_sleep_period_releases_a_stalled_uplink)
@@ -392,17 +392,17 @@ ZTEST(uplink, test_sleep_period_releases_a_stalled_uplink)
     connect();
     (void)kick(K_NO_WAIT);
     zassert_equal(sends, 1, "%zu Records sent, want 1", sends);
-    zassert_true(uplink_sleep_period_end(), "does not hold sleep after the connection");
+    zassert_true(uplink_end_sleep_period(), "does not hold sleep after the connection");
 
-    zassert_false(uplink_sleep_period_end(), "holds sleep without progress");
+    zassert_false(uplink_end_sleep_period(), "holds sleep without progress");
 
     zassert_true(uplink_process_event(STATE_EVENT_TX_DONE));
     zassert_equal(sends, 2, "%zu Records sent, want 2", sends);
-    zassert_true(uplink_sleep_period_end(), "does not hold sleep after a Record was sent");
+    zassert_true(uplink_end_sleep_period(), "does not hold sleep after a Record was sent");
 
     reconnect();
     (void)kick(K_NO_WAIT);
-    zassert_true(uplink_sleep_period_end(), "does not hold sleep after a new connection");
+    zassert_true(uplink_end_sleep_period(), "does not hold sleep after a new connection");
 }
 
 ZTEST(uplink, test_sleep_period_ignores_a_failed_mark)
@@ -411,13 +411,13 @@ ZTEST(uplink, test_sleep_period_ignores_a_failed_mark)
 
     connect();
     (void)kick(K_NO_WAIT);
-    zassert_true(uplink_sleep_period_end(), "does not hold sleep after the connection");
+    zassert_true(uplink_end_sleep_period(), "does not hold sleep after the connection");
 
     record_test_fail_reads(first, 1);
     zassert_true(uplink_process_event(STATE_EVENT_TX_DONE));
     zassert_equal(sends, 2, "%zu sends, want 2", sends);
     zassert_equal(record_unsent(), 1);
-    zassert_false(uplink_sleep_period_end(), "holds sleep after a failed mark");
+    zassert_false(uplink_end_sleep_period(), "holds sleep after a failed mark");
 }
 
 ZTEST(uplink, test_sleep_period_gives_one_connection_credit_per_wake)
@@ -426,16 +426,16 @@ ZTEST(uplink, test_sleep_period_gives_one_connection_credit_per_wake)
     send_err = -EACCES;
     connect();
     (void)kick(K_NO_WAIT);
-    zassert_true(uplink_sleep_period_end(), "does not hold sleep after the first connection");
+    zassert_true(uplink_end_sleep_period(), "does not hold sleep after the first connection");
 
     reconnect();
     (void)kick(K_NO_WAIT);
-    zassert_false(uplink_sleep_period_end(), "holds sleep for a link that came back");
+    zassert_false(uplink_end_sleep_period(), "holds sleep for a link that came back");
 
     wake();
     connect();
     (void)kick(K_NO_WAIT);
-    zassert_true(uplink_sleep_period_end(), "does not hold sleep after a new wake");
+    zassert_true(uplink_end_sleep_period(), "does not hold sleep after a new wake");
 }
 
 ZTEST(uplink, test_sleep_period_releases_an_unsubscribed_peer)
@@ -445,8 +445,8 @@ ZTEST(uplink, test_sleep_period_releases_an_unsubscribed_peer)
     send_err = -EACCES;
     connect();
     (void)kick(K_NO_WAIT);
-    zassert_true(uplink_sleep_period_end(), "does not hold sleep after the connection");
-    zassert_false(uplink_sleep_period_end(), "holds sleep for a peer that does not subscribe");
+    zassert_true(uplink_end_sleep_period(), "does not hold sleep after the connection");
+    zassert_false(uplink_end_sleep_period(), "holds sleep for a peer that does not subscribe");
 
     send_err = 0;
     zassert_true(uplink_process_event(STATE_EVENT_BLE_SUBSCRIBED));

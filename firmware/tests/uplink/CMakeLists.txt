@@ -24,7 +24,7 @@ target_sources(
     src/main.c
     ../../src/ble/packet.c
     ../../src/common/enum_to_string.c
-    ../../src/fsm/uplink.c
+    ../../src/uplink/uplink.c
     ../../src/storage/record.c
 )
 

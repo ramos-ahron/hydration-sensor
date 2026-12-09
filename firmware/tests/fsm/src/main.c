@@ -2,11 +2,11 @@
 #include "fakes.h"
 #include "fsm/state_common.h"
 #include "fsm/state_machine.h"
-#include "fsm/uplink.h"
 #include "hs/thresholds.h"
 #include "pipeline/pipeline.h"
 #include "safety/safety.h"
 #include "ui/led.h"
+#include "uplink/uplink.h"
 
 #include <errno.h>
 #include <stdio.h>

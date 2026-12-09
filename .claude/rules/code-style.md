@@ -69,12 +69,13 @@ firmware/
 │   ├── ble/              GATT service and the packet wire format
 │   ├── common/           enum names and the hs shell, no hardware access
 │   ├── crash/            Crash report and Failure report: fault handler, log ring, report format
-│   ├── fsm/              state machine, one file pair per state, and the Uplink
+│   ├── fsm/              state machine, one file pair per state
 │   ├── hs/               project constants (thresholds.h)
 │   ├── pipeline/         the measurement pipeline and its work queue
 │   ├── safety/           watchdog, battery, VBUS lockout
 │   ├── sensors/          AFE, accelerometer and temperature
 │   ├── storage/          the Log of Records in flash
+│   ├── uplink/           the Uplink: delivers unsent Records over BLE
 │   └── ui/               LED, button
 ├── tests/<module>/       one ztest application per module
 ├── fuzz/<name>/          one libFuzzer application per parser (packet, log, report)

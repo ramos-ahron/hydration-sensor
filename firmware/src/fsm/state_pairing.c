@@ -1,8 +1,8 @@
 #include "ble/ble_service.h"
 #include "fsm/state_machine.h"
 #include "fsm/state_pairing.h"
-#include "fsm/uplink.h"
 #include "ui/led.h"
+#include "uplink/uplink.h"
 
 #include <stdbool.h>
 

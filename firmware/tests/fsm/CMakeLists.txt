@@ -25,6 +25,7 @@ target_sources(
     src/main.c
     src/fakes.c
     ${fsm_sources}
+    ../../src/uplink/uplink.c
     ../../src/ble/packet.c
     ../../src/common/enum_to_string.c
 )

@@ -11,10 +11,10 @@
 #include "fsm/state_processing.h"
 #include "fsm/state_shutdown.h"
 #include "fsm/state_sleep.h"
-#include "fsm/uplink.h"
 #include "pipeline/pipeline.h"
 #include "safety/safety.h"
 #include "ui/led.h"
+#include "uplink/uplink.h"
 
 #include <stdbool.h>
 

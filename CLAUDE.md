@@ -49,7 +49,7 @@ Machine paths and personal preferences belong in `CLAUDE.local.md`.
 - `fsm/` has one file pair per state: BOOT, FAULT, IDLE, MEASURING, PROCESSING, ERROR, PAIRING, SLEEP and SHUTDOWN.
   The BLE link is a flag in the Uplink, not a state.
   `docs/state_machine.puml` is the diagram.
-- `fsm/uplink.c` is the **Uplink**: it sends unsent Records from the **Log** one at a time, at least once, oldest first.
+- `uplink/uplink.c` is the **Uplink**: it sends unsent Records from the **Log** one at a time, at least once, oldest first.
 - `pipeline/` runs a measurement on its own work queue and produces a Record or a **Reject** through `bioz/` and `sensors/`.
 - `storage/record.c` is the **Log**, a ring of Records in flash.
 - `ble/` is the GATT service and the packet format; `PACKET_FIELDS` in `ble/packet.h` is the only layout definition.

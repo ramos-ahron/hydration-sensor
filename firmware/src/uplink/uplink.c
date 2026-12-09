@@ -1,8 +1,8 @@
 #include "ble/ble_service.h"
 #include "ble/packet.h"
 #include "fsm/fsm_post.h"
-#include "fsm/uplink.h"
 #include "storage/record.h"
+#include "uplink/uplink.h"
 
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
@@ -111,7 +111,7 @@ static void reset(void)
     tx_from = (uint16_t)(record_next_id() - record_count());
 }
 
-void uplink_wake(void)
+void uplink_grant_wake_credit(void)
 {
     connect_credit = true;
 }
@@ -166,7 +166,7 @@ bool uplink_process_event(state_event_e event)
     return false;
 }
 
-bool uplink_sleep_period_end(void)
+bool uplink_end_sleep_period(void)
 {
     const uint16_t next = record_next_id();
     const bool unsent = !drained || next != drained_next;
