@@ -15,6 +15,7 @@
 
 #define META_LEN       12
 #define SHORT_META_LEN 10
+#define HDR_LEN        2
 
 static void before(void *f)
 {
@@ -404,4 +405,31 @@ ZTEST(record, test_meta_of_another_length)
     zassert_ok(settings_load_subtree(ROOT));
     zassert_equal(record_next_id(), next_id, "next ID %u after a %d-byte meta, want %u as before",
                   record_next_id(), SHORT_META_LEN, next_id);
+}
+
+ZTEST(record, test_meta_count_above_the_log_size)
+{
+    uint8_t meta[META_LEN] = { 0 };
+
+    sys_put_le16(3 * SLOTS, &meta[0]);
+    sys_put_le16(2 * SLOTS, &meta[2]);
+    sys_put_le16(record_session_id(), &meta[8]);
+    zassert_ok(settings_save_one(ROOT "/meta", meta, sizeof(meta)));
+    zassert_ok(settings_load_subtree(ROOT));
+    zassert_equal(record_count(), 2 * SLOTS, "count %u after a meta count of %d, want %d as stored",
+                  record_count(), 2 * SLOTS, 2 * SLOTS);
+    zassert_equal(record_next_id(), 3 * SLOTS, "next ID %u, want %d", record_next_id(), 3 * SLOTS);
+}
+
+ZTEST(record, test_unsent_counts_a_slot_outside_the_live_range)
+{
+    const uint8_t slot[HDR_LEN + 3] = { 0, 3, 7, 8, 9 };
+    char key[KEY_LEN];
+
+    zassert_equal(record_count(), 0, "count %u after a clear, want 0", record_count());
+    snprintf(key, sizeof(key), ROOT "/r/%d", SLOTS - 1);
+    zassert_ok(settings_save_one(key, slot, sizeof(slot)));
+    zassert_ok(settings_load_subtree(ROOT));
+    zassert_equal(record_unsent(), 1, "unsent %u with one stray slot and count 0, want 1 as today",
+                  record_unsent());
 }
