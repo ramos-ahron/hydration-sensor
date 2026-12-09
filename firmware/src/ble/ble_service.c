@@ -335,11 +335,17 @@ void ble_adv_stop(void)
 int ble_disconnect(void)
 {
     struct bt_conn *conn = atomic_ptr_get(&current_conn);
+    int err;
 
     if (!conn) {
         return -ENOTCONN;
     }
-    int err = bt_conn_disconnect(conn, BT_HCI_ERR_REMOTE_USER_TERM_CONN);
+    conn = bt_conn_ref(conn);
+    if (!conn) {
+        return -ENOTCONN;
+    }
+    err = bt_conn_disconnect(conn, BT_HCI_ERR_REMOTE_USER_TERM_CONN);
+    bt_conn_unref(conn);
     if (err) {
         LOG_ERR("Disconnect failed (err %d)", err);
     }
@@ -372,9 +378,13 @@ static int cmd_stat(const struct shell *sh, size_t argc, char **argv)
     ARG_UNUSED(argv);
     struct bt_conn *conn = atomic_ptr_get(&current_conn);
 
+    conn = conn ? bt_conn_ref(conn) : NULL;
     shell_print(sh, "connected=%d subscribed=%d bonds=%zu pairing_open=%d mtu=%u", conn != NULL,
                 subscribed(conn), bond_count(), (int)atomic_get(&pairing_open),
                 conn ? bt_gatt_get_mtu(conn) : 0);
+    if (conn) {
+        bt_conn_unref(conn);
+    }
     return 0;
 }
 
