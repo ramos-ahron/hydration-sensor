@@ -5,12 +5,16 @@
 #include <string.h>
 
 #include <zephyr/settings/settings.h>
+#include <zephyr/sys/byteorder.h>
 #include <zephyr/ztest.h>
 
 #define SLOTS CONFIG_RECORD_SLOTS
 #define ROOT  CONFIG_RECORD_SETTINGS_ROOT
 
 #define KEY_LEN (sizeof(ROOT "/r/") + 3)
+
+#define META_LEN       12
+#define SHORT_META_LEN 10
 
 static void before(void *f)
 {
@@ -364,4 +368,36 @@ ZTEST(record, test_short_slot)
     zassert_equal(record_store_peek(0, out, &len, NULL, NULL), -EIO,
                   "peek of a 2-byte slot did not fail");
     zassert_equal(record_mark_sent(id), -EIO, "mark of a 2-byte slot did not fail");
+}
+
+ZTEST(record, test_meta_bytes)
+{
+    uint8_t meta[META_LEN + 1];
+
+    (void)put_n(1, false);
+    (void)put_n(2, true);
+    zassert_equal(settings_load_one(ROOT "/meta", meta, sizeof(meta)), META_LEN,
+                  "the stored meta is not %d bytes", META_LEN);
+    zassert_equal(sys_get_le16(&meta[0]), record_next_id(), "meta next ID %u, want %u",
+                  sys_get_le16(&meta[0]), record_next_id());
+    zassert_equal(sys_get_le16(&meta[2]), record_count(), "meta count %u, want %u",
+                  sys_get_le16(&meta[2]), record_count());
+    zassert_equal(sys_get_le32(&meta[4]), record_lost(), "meta lost %u, want %u",
+                  sys_get_le32(&meta[4]), record_lost());
+    zassert_equal(sys_get_le16(&meta[8]), record_session_id(), "meta boot %u, want %u",
+                  sys_get_le16(&meta[8]), record_session_id());
+}
+
+ZTEST(record, test_meta_of_another_length)
+{
+    uint8_t meta[SHORT_META_LEN] = { 0 };
+
+    (void)put_n(1, false);
+    sys_put_le16(500, &meta[0]);
+    sys_put_le16(0, &meta[2]);
+    sys_put_le16(record_session_id(), &meta[8]);
+    zassert_ok(settings_save_one(ROOT "/meta", meta, sizeof(meta)));
+    zassert_ok(settings_load_subtree(ROOT));
+    zassert_equal(record_next_id(), 500, "next ID %u after a %d-byte meta, want 500 as stored",
+                  record_next_id(), SHORT_META_LEN);
 }
