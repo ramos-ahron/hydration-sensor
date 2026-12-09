@@ -7,6 +7,6 @@
 
 void state_idle_run(state_top_e from);
 
-bool state_idle_process_event(state_event_e event);
+bool state_idle_process_event(state_event_e *event);
 
 #endif

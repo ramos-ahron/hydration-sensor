@@ -20,8 +20,7 @@
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
 
-#define BATTERY_BEAT_MS         5000
-#define SHUTDOWN_PRESS_FLASH_MS 2000
+#define BATTERY_BEAT_MS 5000
 
 struct state_transition {
     state_top_e from;
@@ -69,8 +68,6 @@ static const struct state_transition state_transitions[] = {
 };
 
 static state_top_e state;
-
-static bool shutdown_needs_press;
 
 static struct fsm_timer_slot timers[FSM_TIMER_COUNT];
 
@@ -159,7 +156,6 @@ static void state_enter(state_top_e from, state_event_e event, state_top_e to)
             break;
 
         case STATE_SHUTDOWN:
-            shutdown_needs_press = from == STATE_FAULT;
             state_shutdown_run(from);
             break;
     }
@@ -205,36 +201,22 @@ static bool link_event(state_event_e event)
     return false;
 }
 
-static bool store_computed_result(state_event_e event)
-{
-    if (event != STATE_EVENT_COMPUTE_DONE) {
-        return false;
-    }
-
-    const int err = state_processing_store_result();
-
-    if (err == 0) {
-        fsm_post(STATE_EVENT_TX_KICK);
-    }
-    (void)transition(err == 0 ? STATE_EVENT_STORE_DONE : STATE_EVENT_WRITE_ERROR);
-    return true;
-}
-
-static bool internal_event(state_event_e event)
+static bool state_event(state_event_e *event)
 {
     switch (state) {
         case STATE_IDLE:
             return state_idle_process_event(event);
         case STATE_PROCESSING:
-            return store_computed_result(event);
+            return state_processing_process_event(event);
         case STATE_PAIRING:
             return state_pairing_process_event(event);
+        case STATE_SHUTDOWN:
+            return state_shutdown_process_event(event);
         case STATE_BOOT:
         case STATE_FAULT:
         case STATE_MEASURING:
         case STATE_ERROR:
         case STATE_SLEEP:
-        case STATE_SHUTDOWN:
             return false;
     }
     return false;
@@ -260,27 +242,15 @@ void state_machine_init(void)
 
 void state_machine_process_event(state_event_e event)
 {
-    if (event == STATE_EVENT_BATTERY_CHANGED) {
-        if (state != STATE_SHUTDOWN && battery_level() == BATTERY_LEVEL_CRITICAL) {
-            event = STATE_EVENT_BATTERY_CRITICAL;
-        } else if (state == STATE_SHUTDOWN
-                   && !shutdown_needs_press
-                   && battery_level() != BATTERY_LEVEL_CRITICAL) {
-            event = STATE_EVENT_BATTERY_MARGIN_OK;
-        } else if (state != STATE_SHUTDOWN) {
+    if (event == STATE_EVENT_BATTERY_CHANGED && state != STATE_SHUTDOWN) {
+        if (battery_level() != BATTERY_LEVEL_CRITICAL) {
             battery_led();
             return;
         }
-    } else if (state == STATE_SHUTDOWN && event == STATE_EVENT_BUTTON_SHORT) {
-        const bool press_leaves = shutdown_needs_press && battery_level() != BATTERY_LEVEL_CRITICAL;
-
-        if (!press_leaves) {
-            led_request(LED_PRIO_FAULT, LED_RED, LED_PAT_FAST, 0, SHUTDOWN_PRESS_FLASH_MS);
-            return;
-        }
+        event = STATE_EVENT_BATTERY_CRITICAL;
     }
 
-    if (internal_event(event) || link_event(event)) {
+    if (state_event(&event) || link_event(event)) {
         return;
     }
     (void)transition(event);

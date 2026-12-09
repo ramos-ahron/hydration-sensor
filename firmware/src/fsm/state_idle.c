@@ -41,19 +41,19 @@ void state_idle_run(state_top_e from)
     }
 }
 
-bool state_idle_process_event(state_event_e event)
+bool state_idle_process_event(state_event_e *event)
 {
-    const bool trigger = event == STATE_EVENT_BUTTON_SHORT
-                         || event == STATE_EVENT_AUTO_TRIGGER
-                         || event == STATE_EVENT_TIMER_TRIGGER;
+    const bool trigger = *event == STATE_EVENT_BUTTON_SHORT
+                         || *event == STATE_EVENT_AUTO_TRIGGER
+                         || *event == STATE_EVENT_TIMER_TRIGGER;
 
     if (trigger && battery_level() == BATTERY_LEVEL_CRITICAL) {
         return true;
     }
-    if (event == STATE_EVENT_BUTTON_SHORT && !IS_ENABLED(CONFIG_FSM_MEASURE_MODE_MANUAL)) {
+    if (*event == STATE_EVENT_BUTTON_SHORT && !IS_ENABLED(CONFIG_FSM_MEASURE_MODE_MANUAL)) {
         return true;
     }
-    if (event == STATE_EVENT_SLEEP_GUARD && uplink_sleep_period_end()) {
+    if (*event == STATE_EVENT_SLEEP_GUARD && uplink_sleep_period_end()) {
         fsm_timer_start(FSM_TIMER_SLEEP_GUARD, STATE_EVENT_SLEEP_GUARD, SLEEP_GUARD_MS);
         return true;
     }
