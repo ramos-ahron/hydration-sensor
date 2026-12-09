@@ -11,7 +11,7 @@ A green build alone does not count as verification.
 | 2. Unit tests                   | Each ztest suite passes: on `native_sim` in CI and Docker, on the DK | `west twister`                            |
 | 3. Format and comments          | The code matches `.clang-format` and has no comments                 | clang-format, `comment_ratchet.py`        |
 | 4. Build-configuration checks   | Hooks and options exist only in the builds they belong to            | `kconfig_refs.py`, `nm`, forced `-D` builds |
-| 5. Flash and shell              | The app boots, and its behaviour holds on the board                  | `nrfjprog`, the `hs` shell                |
+| 5. Flash and shell              | The app boots, and its behaviour holds on the board                  | `ci/flash.ps1`, the `hs` shell            |
 | 6. Laptop as BLE central        | Records reach the laptop and decode                                  | `firmware/tools/ble_decode.py`            |
 | 7. Host harnesses and mutations | A claim such as "same bytes" or "this test can fail" holds           | small C or Python programs, edited copies |
 | 8. Documents and CI files       | Diagrams parse, and workflows and scripts pass their linters         | PlantUML `-syntax`, `/check`              |
@@ -45,7 +45,7 @@ A full run took about 9 minutes on the reference laptop (2026-12-05): 2 for the 
 | West workspace   | `<root>\<version>`                                                        | `-Ncs`, `HS_NCS`                  |
 | Toolchain        | the bundle that `<root>\toolchains\toolchains.json` lists for the version | `-Toolchain`, `HS_TOOLCHAIN`      |
 | Work folder      | `<root>\tmp\v`                                                            | `-Work`, `HS_WORK`                |
-| DK serial        | the only DK that `nrfjprog --ids` lists                                   | `-DkSerial`, `HS_DK_SERIAL`       |
+| DK serial        | the only nRF52840 DK that `ci/dk.ps1` finds (`nrfutil`, else `nrfjprog`)  | `-DkSerial`, `HS_DK_SERIAL`       |
 | DK shell port    | the J-Link CDC port of that DK on USB interface `MI_00` (VCOM0)           | `-DkPort`, `HS_DK_PORT`           |
 | clang-format     | `clang-format` on PATH, checked against the version `format.yml` pins     | `-ClangFormat`, `HS_CLANG_FORMAT` |
 
@@ -60,7 +60,7 @@ With more than one DK connected, pass `-DkSerial`.
 | `-BuildOnly`                                | Builds the suites with `--build-only` and does not use the DK.                                                       |
 | `-PreBuild`                                 | Builds every suite before the device run. Use it after a merge with conflicts: it finds a link error without the DK. |
 | `-RetryFlashTimeout`                        | Runs the failed suites once more when every failure was a flash timeout. The summary keeps both results.             |
-| `-FlashApp`                                 | Flashes the app at the end: sector erase, verify, pin reset.                                                         |
+| `-FlashApp`                                 | Flashes the app at the end with `ci/flash.ps1 -Build`, using the `nrfutil` of the toolchain it resolved: sector erase, verify, reset pin enabled, pin reset. With `-AppArgs` it allows a bench image. |
 | `-AppArgs '-DEXTRA_CONF_FILE=prj_bench.conf'` | Passes CMake arguments to the app build. Quote each one: PowerShell splits an unquoted argument that starts with `-` at its first dot. |
 | `-NoApp`, `-NoTests`, `-NoFormat`           | Skips that step.                                                                                                     |
 | `-SilenceMinutes 15`                        | How long a step can print nothing before the script stops it and marks it HUNG.                                      |

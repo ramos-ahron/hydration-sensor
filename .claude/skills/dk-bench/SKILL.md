@@ -85,7 +85,8 @@ Flash the image of `ci/linux.ps1 build` with `ci/flash.ps1`:
   It removes the bonds and the Log.
   Ask first, and say so in the report.
   The laptop then keeps a stale bond: forget "Hydration" in the Bluetooth settings and pair again.
-- To flash a `west build` output instead, use `nrfjprog --program <out>/merged.hex --sectorerase --verify -r -s <serial>`.
+- To flash a `west build` output instead, use `.\ci\flash.ps1 -Build <out>`.
+  Without `ci/flash.ps1`: `nrfjprog --program <out>/merged.hex --sectorerase --verify -r -s <serial>`.
 - A "watchdog reset" warning on the first boot after that `nrfjprog -r` flash is expected.
   `nrfjprog --pinreset -s <serial>` clears it.
   `ci/flash.ps1` ends with a pin reset, so its image boots without it.

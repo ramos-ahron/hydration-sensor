@@ -22,6 +22,10 @@ param(
 )
 
 $ErrorActionPreference = 'Continue'
+$CiDir = Join-Path $PSScriptRoot '..\..\..\ci'
+$dkLib = Join-Path $CiDir 'dk.ps1'
+if (-not (Test-Path $dkLib)) { throw "Missing $dkLib" }
+. $dkLib
 $Board = 'nrf52840dk/nrf52840'
 $ShellUartInterface = 'MI_00'
 $results = New-Object System.Collections.Generic.List[object]
@@ -242,6 +246,13 @@ function Invoke-SelfTest {
         Assert-Equal (Select-DkPort $ports '1050221418') 'COM12' 'shell port of the first DK'
         Assert-Equal (Select-DkPort $ports '683000001') 'COM20' 'shell port of the second DK'
         Assert-Equal (Select-DkPort $ports '999') $null 'port of a DK that is not connected'
+
+        $list = @(
+            '{"type":"task_begin","data":{"task":{"id":"1"}}}',
+            '{"type":"info","data":{"devices":[{"devkit":{"boardVersion":"PCA10056"},"serialNumber":"001050221418","traits":{"jlink":true}},{"devkit":{"boardVersion":"PCA10040"},"serialNumber":"000682000002","traits":{"jlink":true}},{"serialNumber":"000683000001","traits":{"jlink":true}},{"devkit":{"boardVersion":"PCA10056"},"serialNumber":"C0FFEE","traits":{"usb":true}}]}}'
+        )
+        Assert-Equal ((Select-DkSerials $list) -join ',') '1050221418' 'only J-Link nRF52840 DKs, without leading zeros'
+        Assert-Equal ((Select-DkSerials @('{"type":"info","data":{"devices":[]}}')) -join ',') '' 'no DK in the list'
     } finally {
         Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
     }
@@ -297,11 +308,11 @@ if (-not $NoFormat -and -not $ClangFormat) {
 
 if ($runDevice -or $FlashApp) {
     if (-not $DkSerial) {
-        $ids = @(& nrfjprog --ids 2>$null | Where-Object { $_ -match '^\d+$' })
+        $ids = @(Get-DkSerials (Find-Nrfutil $Toolchain))
         if ($ids.Count -eq 1) { $DkSerial = $ids[0] }
         if ($ids.Count -gt 1) { throw ("More than one DK is connected ({0}). Pass -DkSerial or set HS_DK_SERIAL." -f ($ids -join ', ')) }
     }
-    if (-not $DkSerial) { throw 'No DK found by nrfjprog --ids. Connect the DK, or pass -DkSerial or set HS_DK_SERIAL.' }
+    if (-not $DkSerial) { throw 'No nRF52840 DK found. Connect the DK, or pass -DkSerial or set HS_DK_SERIAL.' }
     if (-not $DkPort -and $runDevice) { $DkPort = Find-DkPort $DkSerial }
     if (-not $DkPort -and $runDevice) { throw "No shell port found for DK $DkSerial. Pass -DkPort or set HS_DK_PORT." }
 }
@@ -418,18 +429,25 @@ if (-not $NoFormat -and -not $repo) {
 
 if ($FlashApp -and -not $failed) {
     $start = Get-Date
-    $hex = Join-Path $appBuild 'merged.hex'
-    $out = & nrfjprog --program $hex --sectorerase --verify -s $DkSerial 2>&1
-    $code = $LASTEXITCODE
-    if ($code -eq 0) {
-        $out += & nrfjprog --pinreset -s $DkSerial 2>&1
-        $code = $LASTEXITCODE
+    $oldSerial = $env:HS_DK_SERIAL
+    $env:HS_DK_SERIAL = $DkSerial
+    $out = New-Object System.Collections.Generic.List[string]
+    $failure = $null
+    try {
+        & (Join-Path $CiDir 'flash.ps1') -Build $appBuild -Toolchain $Toolchain -Bench:($AppArgs.Count -gt 0) *>&1 |
+            ForEach-Object { $out.Add("$_"); Write-Host "$_" }
+    } catch {
+        $failure = $_.Exception.Message
+    } finally {
+        $env:HS_DK_SERIAL = $oldSerial
     }
     $secs = ((Get-Date) - $start).TotalSeconds
-    if ($code -ne 0) {
-        Add-Result 'flash app' 'FAIL' ("nrfjprog exit {0}:`n{1}" -f $code, (($out | Select-Object -Last 10) -join "`n")) $secs
+    $summary = ($out | Where-Object { $_ -match '^Flashing ' } | Select-Object -First 1) -replace '^Flashing ', ''
+    if (-not $summary) { $summary = Join-Path $appBuild 'merged.hex' }
+    if ($failure) {
+        Add-Result 'flash app' 'FAIL' ("ci/flash.ps1: {0}`n{1}" -f $failure, (($out | Select-Object -Last 10) -join "`n")) $secs
     } else {
-        Add-Result 'flash app' 'PASS' "$hex, sector erase, verified, pin reset" $secs
+        Add-Result 'flash app' 'PASS' "ci/flash.ps1: $summary" $secs
     }
 }
 
