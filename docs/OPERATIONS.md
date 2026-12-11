@@ -4,7 +4,9 @@ This file records each performance question the team measured, and what it decid
 An optimization earns its place with a number (`principles.md`, "Optimize from evidence").
 Read this file before you propose a new thread, queue, cache or other optimization: the question may already have an answer.
 
-The row names in `data/*.csv` keep the old ones.
+O12, O13 and O14 were measured with the PowerShell scripts `ci/linux.ps1`, `ci/flash.ps1` and `ci/verify.ps1`.
+`ci/linux-docker.sh`, `ci/flash.sh` and `ci/verify.sh` replaced them later, and this file uses the new names.
+The row names in `data/*.csv` keep the old names.
 
 ## Summary
 
@@ -733,7 +735,7 @@ Measure again if the report gets larger or if the saves move to another thread.
 - Code: `ci/linux-docker.sh` (the `docker build` before each task) and the app build step of `ci/verify.sh`.
 - Setup: the laptop and DK of O12 and O13, Docker Desktop 29.9.3 on WSL 2, the `hs-ci` image of `ci/Dockerfile`, NCS in the `hs-ncs` volume.
   The default image of `0b849b7` plus the change, with the suites on DK `1050221418`.
-- Method: `time bash ci/linux-docker.sh build` after a build with no source change, 3 runs before and 5 after.
+- Method: `ci/linux-docker.sh build`, timed after a build with no source change, 3 runs before and 5 after.
   `time docker build --quiet -t hs-ci ci` with a warm cache, 3 runs.
   The `verify.sh` step times are the `Seconds` column of its `summary.md`, one full run before and one after.
   The raw times are in [`data/o14/times.csv`](assets/operations/data/o14/times.csv).
@@ -741,7 +743,7 @@ Measure again if the report gets larger or if the saves move to another thread.
 | Metric | Before | After |
 |---|---|---|
 | `ci/linux-docker.sh build`, no source change | 3.9, 4.2, 4.0 s | 2.2, 2.6, 3.2, 2.1, 2.2 s |
-| `docker build --quiet` with a warm cache, which `linux-docker.sh` ran on every call | 2.0, 1.9, 1.6 s | runs only when `ci/Dockerfile` changed |
+| `docker build --quiet` with a warm cache, which the script ran on every call | 2.0, 1.9, 1.6 s | runs only when `ci/Dockerfile` changed |
 | `ci/linux-docker.sh build` when the image label does not match, so the image is built again | - | 3.7 s |
 | `verify.sh` app build, pristine | 225 s on Windows | 75 s in Docker |
 | `verify.sh` suites on the DK (unchanged, for scale) | 573 s | 542 s |
@@ -755,7 +757,7 @@ Findings:
   `ci/linux-docker.sh` now labels the image with the SHA-256 of `ci/Dockerfile` (`hs.dockerfile`) and runs `docker build` only when the label differs.
   The Dockerfile has no `COPY`, so the image depends only on that file.
 - Windows PowerShell 5.1 drops the inner double quotes of `--format '{{ index .Config.Labels "hs.dockerfile" }}'` when it starts `docker`, so the label never matched.
-  The script reads `{{json .Config.Labels}}` and parsed the JSON instead.
+  The PowerShell script read `{{json .Config.Labels}}` and parsed the JSON instead.
   `ci/linux-docker.sh` runs in bash and reads the label with the index template.
 - The app build in `verify.sh` took 225 s on Windows in this run, against 155 s median in O12.
   The cause of the difference was not measured.

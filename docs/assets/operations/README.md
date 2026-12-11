@@ -22,7 +22,7 @@ Every number in `results.md` comes from a file in `data/`, through `scripts/anal
 | `patches/0009` | The O13 timing probe in BOOT and in `crash_failure_record()`. It applies on `bb0f5f4` without the other patches. |
 | `scripts/crash_time.sh`, `scripts/crash_time.py` | Drive the boots, crashes and Failure reports of O13 over the serial port. |
 | `data/o13/console.txt` | The serial capture of O13. |
-| `data/o14/times.csv` | The times of O14, one row a run, taken with `linux.ps1` and `verify.ps1`, which are `ci/linux-docker.sh` and `ci/verify.sh` now. |
+| `data/o14/times.csv` | The times of O14, one row a run, taken with the PowerShell scripts that `ci/linux-docker.sh` and `ci/verify.sh` replaced. |
 | `data/o12/` | The build and flash times of O12 (`times.csv`, one row a run), the image sizes and hashes (`images.csv`) and the ccache counts (`ccache.txt`). |
 | `data/` | The raw captures (`*.raw.log`), the parsed rows (`*.dump.txt`), and the size table. |
 | `results.md` | All the tables, generated. |
@@ -65,7 +65,20 @@ The other confs are `cache_off.conf`, `cache_256.conf`, `log_immediate.conf`, `l
 - nRF52840 DK, J-Link serial `1050221418`, shell UART on `COM12` at 115200 baud.
   `flash.sh` takes another board from `HS_DK_SERIAL`, and `obench_host.py --port` takes another port.
 - NCS v3.2.4.
-  `build.sh` sources the bash script that `HS_NCS_ENV` names, which must put `west`, the toolchain and the Zephyr SDK on `PATH` and set their variables.
+  `build.sh`, `build_time_host.sh` and `flash_time.sh` source the bash script that `HS_NCS_ENV` names.
+  The script must put the toolchain folders on `PATH`, set `PYTHONPATH`, `PYTHONHOME`, `NRFUTIL_HOME`, `ZEPHYR_TOOLCHAIN_VARIANT` and `ZEPHYR_SDK_INSTALL_DIR`, and change to the NCS folder.
+  The toolchain's `environment.json` lists the values; for toolchain `fd21892d0f` on Windows:
+
+  ```bash
+  t=C:/ncs/toolchains/fd21892d0f
+  export PATH="$t:$t/mingw64/bin:$t/bin:$t/opt/bin:$t/opt/bin/Scripts:$t/opt/nanopb/generator-bin:$t/nrfutil/bin:$t/opt/zephyr-sdk/arm-zephyr-eabi/bin:$t/opt/zephyr-sdk/riscv64-zephyr-elf/bin:$PATH"
+  export PYTHONPATH="$t/opt/bin;$t/opt/bin/Lib;$t/opt/bin/Lib/site-packages"
+  export PYTHONHOME="$t/opt/bin"
+  export NRFUTIL_HOME="$t/nrfutil/home"
+  export ZEPHYR_TOOLCHAIN_VARIANT=zephyr
+  export ZEPHYR_SDK_INSTALL_DIR="$t/opt/zephyr-sdk"
+  cd C:/ncs/v3.2.4 || return 1
+  ```
 - Build from a short path (for example `C:/ncs/tmp/ob`), because the repo path is too long for Windows.
 - `uv`, `nrfjprog` and, for RTT only, SEGGER J-Link V8.76.
 - For the BLE drains: the laptop is the central and is already bonded to the DK (`firmware/tools/ble_decode.py`).
@@ -226,7 +239,14 @@ uv run --quiet --no-project --with matplotlib python scripts/console.py
 
 ### 11. Build and flash time (O12)
 
-On Windows, from the repo root in Git Bash, with Docker Desktop running, the DK connected and `HS_NCS_ENV` set as in step 2:
+On Windows, from the repo root in Git Bash, with Docker Desktop running, the DK connected and `HS_NCS_ENV` exported (see Setup).
+The host scripts work in `C:/ncs/tmp/bt`; set `HS_BT_WORK` to use another folder.
+
+```bash
+export HS_NCS_ENV=C:/ncs/tmp/env.sh
+```
+
+Then:
 
 ```bash
 bash docs/assets/operations/scripts/build_time_host.sh "$PWD"
@@ -244,7 +264,7 @@ The row names keep the names of the PowerShell scripts that took the times; the 
 | `docker_run_true` | `time docker run --rm -v hs-ncs:/ncs -v hs-out:/out hs-ci true` |
 | `docker_build_cached` | `time docker build --quiet -t hs-ci ci` |
 | `linux_ps1_build_*` | `time bash ci/linux-docker.sh build -p always`, then the same without `-p always` after a `touch` of `src/ui/led.c`, then with no change |
-| `flash_ps1` | `time bash ci/flash.sh` with `nrfjprog`, before the script switched to `nrfutil` (today `HS_NCS_ROOT` set to an empty folder gives `nrfjprog`) |
+| `flash_ps1` | `time bash ci/flash.sh` with `nrfjprog`, before the script switched to `nrfutil` |
 | `flash_ps1_nrfutil` | `time bash ci/flash.sh` with the toolchain `nrfutil`, as one `device program` call with a pin reset |
 | `flash_ps1_nrfutil_3step`, `flash_ps1_nrfutil_eraseall` | `time bash ci/flash.sh` and `time bash ci/flash.sh --erase-all`: `device program`, `device pinreset-enable`, `device reset --reset-kind RESET_PIN` |
 | `flash_ps1_nrfjprog_*` | The same with `HS_NCS_ROOT` set to an empty folder, so `ci/flash.sh` uses `nrfjprog` (`--sectorerase` or `--chiperase`, `--pinresetenable`, `--pinreset`) |
