@@ -22,7 +22,7 @@ Every number in `results.md` comes from a file in `data/`, through `scripts/anal
 | `patches/0009` | The O13 timing probe in BOOT and in `crash_failure_record()`. It applies on `bb0f5f4` without the other patches. |
 | `scripts/crash_time.sh`, `scripts/crash_time.py` | Drive the boots, crashes and Failure reports of O13 over the serial port. |
 | `data/o13/console.txt` | The serial capture of O13. |
-| `data/o14/times.csv` | The `linux.ps1` and `verify.ps1` times of O14, one row a run. |
+| `data/o14/times.csv` | The times of O14, one row a run, taken with `linux.ps1` and `verify.ps1`, which are `ci/linux-docker.sh` and `ci/verify.sh` now. |
 | `data/o12/` | The build and flash times of O12 (`times.csv`, one row a run), the image sizes and hashes (`images.csv`) and the ccache counts (`ccache.txt`). |
 | `data/` | The raw captures (`*.raw.log`), the parsed rows (`*.dump.txt`), and the size table. |
 | `results.md` | All the tables, generated. |
@@ -234,36 +234,43 @@ MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W):/src:ro" -v hs-ncs:/ncs -v hs-o
 bash docs/assets/operations/scripts/flash_time.sh
 ```
 
-These rows of `data/o12/times.csv` came from commands run by hand:
+These rows of `data/o12/times.csv` came from commands run by hand in Git Bash, each timed with `time` (`TIMEFORMAT=%R`).
+The row names keep the names of the PowerShell scripts that took the times; the commands are the equivalents of today's scripts:
 
 | Rows | Command |
 |---|---|
-| `nrfjprog_sectorerase_noverify` | `Measure-Command { nrfjprog -f NRF52 --snr <serial> --program <build>\merged.hex --sectorerase }`, no reset inside the timing |
-| `nrfjprog_memrd_connect` | `Measure-Command { nrfjprog -f NRF52 --snr <serial> --memrd 0x0 }` |
-| `docker_run_true` | `Measure-Command { docker run --rm -v hs-ncs:/ncs -v hs-out:/out hs-ci true }` |
-| `docker_build_cached` | `Measure-Command { docker build --quiet -t hs-ci ci }` |
-| `linux_ps1_build_*` | `Measure-Command { .\ci\linux.ps1 build -p always }`, then the same without `-p always` after a `touch` of `src/ui/led.c`, then with no change |
-| `flash_ps1` | `Measure-Command { .\ci\flash.ps1 }` with `nrfjprog`, before `flash.ps1` switched to `nrfutil` |
-| `flash_ps1_nrfutil` | `Measure-Command { .\ci\flash.ps1 }` with the toolchain `nrfutil`, as one `device program` call with a pin reset |
-| `flash_ps1_nrfutil_3step`, `flash_ps1_nrfutil_eraseall` | `Measure-Command { .\ci\flash.ps1 }` and `Measure-Command { .\ci\flash.ps1 -EraseAll }`: `device program`, `device pinreset-enable`, `device reset --reset-kind RESET_PIN` |
-| `flash_ps1_nrfjprog_*` | The same with `HS_NCS_ROOT` set to an empty folder, so `flash.ps1` uses `nrfjprog` (`--sectorerase` or `--chiperase`, `--pinresetenable`, `--pinreset`) |
+| `nrfjprog_sectorerase_noverify` | `time nrfjprog -f NRF52 --snr <serial> --program <build>/merged.hex --sectorerase`, no reset inside the timing |
+| `nrfjprog_memrd_connect` | `time nrfjprog -f NRF52 --snr <serial> --memrd 0x0` |
+| `docker_run_true` | `time docker run --rm -v hs-ncs:/ncs -v hs-out:/out hs-ci true` |
+| `docker_build_cached` | `time docker build --quiet -t hs-ci ci` |
+| `linux_ps1_build_*` | `time bash ci/linux-docker.sh build -p always`, then the same without `-p always` after a `touch` of `src/ui/led.c`, then with no change |
+| `flash_ps1` | `time bash ci/flash.sh` with `nrfjprog`, before the script switched to `nrfutil` (today `HS_NCS_ROOT` set to an empty folder gives `nrfjprog`) |
+| `flash_ps1_nrfutil` | `time bash ci/flash.sh` with the toolchain `nrfutil`, as one `device program` call with a pin reset |
+| `flash_ps1_nrfutil_3step`, `flash_ps1_nrfutil_eraseall` | `time bash ci/flash.sh` and `time bash ci/flash.sh --erase-all`: `device program`, `device pinreset-enable`, `device reset --reset-kind RESET_PIN` |
+| `flash_ps1_nrfjprog_*` | The same with `HS_NCS_ROOT` set to an empty folder, so `ci/flash.sh` uses `nrfjprog` (`--sectorerase` or `--chiperase`, `--pinresetenable`, `--pinreset`) |
 
 ### 12. Crash report and Failure report time (O13)
 
 The probe is patch `0009`, on the commit that the O13 entry names.
 It logs the time of `crash_init()` in BOOT, and the time of `log_flush()` and of all of `crash_failure_record()`.
 
-The extracted tree holds the `ci/` scripts of that commit, which were PowerShell, so these commands run its own `.ps1` files:
+The tree is the O13 commit with today's `ci/linux-docker.sh`, `ci/flash.sh` and `ci/tools` added, because the `ci/` scripts of that commit were PowerShell.
+Its own `ci/linux.sh` and `ci/Dockerfile` stay, so the build is the one of that commit.
+Run these from the repo root in Git Bash:
 
-```powershell
-git archive bb0f5f4 firmware ci .github | tar -x -C C:\ncs\tmp\o13
-cd C:\ncs\tmp\o13
-git apply -p0 <repo>\docs\assets\operations\patches\0009-Crash-report-timing-probe.patch
-.\ci\linux.ps1 build -p always '--' '-DEXTRA_CONF_FILE=prj_bench.conf'
-.\ci\flash.ps1 -Bench
+```bash
+repo=$PWD
+mkdir -p /c/ncs/tmp/o13
+git archive bb0f5f4 firmware ci .github | tar -x -C /c/ncs/tmp/o13
+git archive HEAD ci/linux-docker.sh ci/flash.sh ci/tools analysis pyproject.toml uv.lock | tar -x -C /c/ncs/tmp/o13
+cd /c/ncs/tmp/o13
+git apply -p0 "$repo/docs/assets/operations/patches/0009-Crash-report-timing-probe.patch"
+bash ci/linux-docker.sh build -p always -- -DEXTRA_CONF_FILE=prj_bench.conf
+bash ci/flash.sh --bench
+cd "$repo"
 ```
 
-Then run the capture from the current checkout in Git Bash:
+Then run the capture from the current checkout:
 
 ```bash
 bash docs/assets/operations/scripts/crash_time.sh
@@ -276,12 +283,13 @@ Take the numbers from the lines that start with `probe`.
 
 ### 13. Docker start and the verify app build (O14)
 
-Run each command from the repo root after a `.\ci\linux.ps1 build` with no source change since.
+Run each command from the repo root in Git Bash after a `bash ci/linux-docker.sh build` with no source change since.
 
-```powershell
-foreach ($i in 1..5) { (Measure-Command { .\ci\linux.ps1 build *> $null }).TotalSeconds }
-foreach ($i in 1..3) { (Measure-Command { docker build --quiet -t hs-ci ci *> $null }).TotalSeconds }
-.\ci\verify.ps1
+```bash
+TIMEFORMAT=%R
+for i in 1 2 3 4 5; do time bash ci/linux-docker.sh build > /dev/null 2>&1; done
+for i in 1 2 3; do time docker build --quiet -t hs-ci ci > /dev/null 2>&1; done
+bash ci/verify.sh
 ```
 
 Take the app build and suite times from the `Seconds` column of `summary.md` in the work folder.
