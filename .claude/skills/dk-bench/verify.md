@@ -15,7 +15,7 @@ A green build alone does not count as verification.
 | 6. Laptop as BLE central        | Records reach the laptop and decode                                  | `firmware/tools/ble_decode.py`            |
 | 7. Host harnesses and mutations | A claim such as "same bytes" or "this test can fail" holds           | small C or Python programs, edited copies |
 | 8. Documents and CI files       | Diagrams parse, and workflows and scripts pass their linters         | PlantUML `-syntax`, `/check`              |
-| 9. Linux-only analysis          | No sanitizer report, clang-tidy report or fuzzer crash               | `ci/linux.ps1`                            |
+| 9. Linux-only analysis          | No sanitizer report, clang-tidy report or fuzzer crash               | `ci/linux-docker.sh`                      |
 
 A change uses the layers that its tier and its claim need.
 A comment-only change stops after layers 1 to 3.
@@ -110,7 +110,7 @@ The logs stay in the work folder: `app-build.log` for the app build, `t.log` for
 ### What it does not do
 
 Layers 4, 6, 7, 8 and 9 and the shell part of layer 5 depend on the change, so you run them by hand.
-It does not run `native_sim`; `ci/linux.ps1` does (layer 9).
+It does not run `native_sim`; `ci/linux-docker.sh` does (layer 9).
 
 ## Layer 4: build-configuration checks
 
@@ -139,9 +139,9 @@ It does not run `native_sim`; `ci/linux.ps1` does (layer 9).
 - `docs/state_machine.puml`: `java -jar <plantuml.jar> -syntax docs/state_machine.puml` must report the states with no error. The jar comes with the VS Code PlantUML extension.
 - `.github/workflows/*.yml`: `/check` runs actionlint and zizmor. Run a new step's `run` text with `bash -e` against local builds.
 
-## Layer 9: ci/linux.ps1
+## Layer 9: ci/linux-docker.sh
 
-`ci/linux.ps1 <task>` builds the image from `ci/Dockerfile` only when the image's `hs.dockerfile` label is not the SHA-256 of `ci/Dockerfile`, then runs `ci/linux.sh <task>` in a container.
+`bash ci/linux-docker.sh <task>` builds the image from `ci/Dockerfile` only when the image's `hs.dockerfile` label is not the SHA-256 of `ci/Dockerfile`, then runs `ci/linux.sh <task>` in a container.
 CI runs the same `ci/linux.sh` tasks, so a local pass means the same commands passed.
 The container mounts the repo read-only; the NCS workspace and the build output stay in the Docker volumes `hs-ncs` and `hs-out`.
 
@@ -155,7 +155,7 @@ The container mounts the repo read-only; the NCS workspace and the build output 
 | `fuzz packet\|log\|report` | one libFuzzer target for 60 s, or the seconds you give             | the build, then 60 s         |
 | `tidy`            | app build, then clang-tidy on `firmware/src` through CodeChecker   | not timed                    |
 
-Extra arguments go to twister, for example `ci/linux.ps1 twister -s hs.record`, or to `west build`, for example `ci/linux.ps1 build -p always`.
+Extra arguments go to twister, for example `bash ci/linux-docker.sh twister -s hs.record`, or to `west build`, for example `bash ci/linux-docker.sh build -p always`.
 `build` uses the Zephyr SDK in `SDK_VERSION` of `.github/workflows/build.yml` (0.17.0), the version in the nRF Connect toolchain bundle, so its `zephyr.bin` is the same as a Windows build.
 CMake arguments go after `'--'`, each in quotes: `ci/linux.ps1 build '--' '-DEXTRA_CONF_FILE=prj_bench.conf'`.
 PowerShell drops an unquoted `--`.

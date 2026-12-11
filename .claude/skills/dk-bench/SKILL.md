@@ -33,10 +33,10 @@ The sections below are the manual steps.
 
 ## Build
 
-On Windows with Docker Desktop, build the app with `ci/linux.ps1` from the repo root, not with `west build`:
+With Docker Desktop, build the app with `ci/linux-docker.sh` from the repo root in Git Bash, not with `west build`:
 
-```powershell
-.\ci\linux.ps1 build -p always
+```bash
+bash ci/linux-docker.sh build -p always
 ```
 
 - It builds the working tree in the `hs-ci` container in about 67 s pristine and 8.5 s after a one-file edit, against 155 s and 11 s for `west build` on Windows (`docs/OPERATIONS.md` O12).
@@ -44,7 +44,7 @@ On Windows with Docker Desktop, build the app with `ci/linux.ps1` from the repo 
   Its `zephyr.bin` is the same as a Windows build's.
 - It copies `merged.hex`, `zephyr.elf` and `.config` to `C:\ncs\tmp\lx\app` (`HS_EXPORT`).
 - Leave out `-p always` for an incremental build after a source edit.
-- Bench build: `.\ci\linux.ps1 build -p always '--' '-DEXTRA_CONF_FILE=prj_bench.conf'`, with the quotes.
+- Bench build: `bash ci/linux-docker.sh build -p always -- -DEXTRA_CONF_FILE=prj_bench.conf`.
   The next build keeps the bench config until a `-p always` build without it.
 - Without Docker, build on Windows from the short copy:
 
@@ -66,7 +66,7 @@ west twister -T <copy>/firmware/tests -p nrf52840dk/nrf52840 --device-testing --
 - `--pinreset` is required. The app's hardware watchdog survives the soft reset that `west flash` does, so without a pin reset the first suite is reset and its output spills into the next suites ("Testsuite mismatch", "RunID mismatch").
 - Add `-s <scenario>` (for example `hs.uplink`) to run one suite.
 - `tests/record` and `tests/uplink` write the settings partition, so `hs store stat` counters change after a run.
-- `native_sim` is filtered out on Windows. CI and `ci/linux.ps1 twister` (Docker) run it. Report it as passed only when one of them ran it.
+- `native_sim` is filtered out on Windows. CI and `bash ci/linux-docker.sh twister` (Docker) run it. Report it as passed only when one of them ran it.
 
 ## Flash
 

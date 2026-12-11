@@ -14,7 +14,7 @@ paths:
   error input, and repeated inputs (no chatter).
 - An assert message in a test says what was fed in and what was expected.
 - Fakes in the tests are pure recorders: they count calls and return fixed values, and they hold no retry or skip logic.
-- Before you push, the CI checks MUST pass locally (`/check`, these two commands, and the `ci/linux.ps1` tasks) where possible:
+- Before you push, the CI checks MUST pass locally (`/check`, these two commands, and the `ci/linux-docker.sh` tasks) where possible:
 
   ```bash
   west build -p always -b nrf52840dk/nrf52840 firmware
@@ -24,7 +24,7 @@ paths:
   west twister -T firmware/tests -p native_sim/native/64 --inline-logs
   ```
 
-  `native_sim` does not run on Windows (twister filters it out), so on Windows the suites run on the DK, or on `native_sim` in Docker with `ci/linux.ps1 twister`.
+  `native_sim` does not run on Windows (twister filters it out), so on Windows the suites run on the DK, or on `native_sim` in Docker with `bash ci/linux-docker.sh twister`.
   The `dk-bench` skill has the commands.
 
 - CI also runs every suite with ASan, LSan and UBSan (`ci/linux.sh sanitize`) on each pull request that changes the firmware.
@@ -33,7 +33,7 @@ paths:
   It has no threshold; it uploads a report.
 - Code that parses bytes from outside the device or from flash has a libFuzzer target in `firmware/fuzz/<name>/`.
   The target checks the same properties that the unit tests check, and CI runs it for 60 s on a push to `main`, every Monday and on a manual run.
-  Before you merge a change to a parser, run its target with `ci/linux.ps1 fuzz <name>`, because pull requests do not fuzz.
+  Before you merge a change to a parser, run its target with `bash ci/linux-docker.sh fuzz <name>`, because pull requests do not fuzz.
   A new target is trusted only after it has found a bug planted in a copy of `firmware/`.
 
 - A bug fix SHOULD come with a test that fails without the fix.

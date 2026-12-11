@@ -31,4 +31,4 @@ Do not edit tracked files. Make copies under the short work path, never in the r
 A table with one row per step: PASS, FAIL, HUNG or NOT RUN, the time, and the detail.
 Give FLASH and RAM in bytes, the warning count, and passed/total for each suite.
 For a failure, quote the error from twister or the log.
-End with what you did not run, including `native_sim`, which CI and `ci/linux.ps1` (Docker) run.
+End with what you did not run, including `native_sim`, which CI and `ci/linux-docker.sh` (Docker) run.
