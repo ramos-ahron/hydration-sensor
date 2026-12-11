@@ -606,7 +606,7 @@ Tracked in [#55](https://github.com/ramos-ahron/hydration-sensor/issues/55).
   A pristine build is `-p always`: it deletes the build folder and runs CMake, devicetree, Kconfig and every compile again.
   A no-op build runs `west build` with no change.
   A one-file build runs `west build` after a `touch` of `src/ui/led.c`.
-  [`flash_time.ps1`](assets/operations/scripts/flash_time.ps1) times `west flash` and `nrfjprog` on the same `merged.hex`.
+  [`flash_time.sh`](assets/operations/scripts/flash_time.sh) times `west flash` and `nrfjprog` on the same `merged.hex`.
   The raw times are in [`data/o12/times.csv`](assets/operations/data/o12/times.csv), the image sizes and hashes in [`images.csv`](assets/operations/data/o12/images.csv), and the ccache counts in [`ccache.txt`](assets/operations/data/o12/ccache.txt).
   The rows `nrfjprog_sectorerase_noverify`, `nrfjprog_memrd_connect`, `docker_run_true`, `docker_build_cached` and `linux_ps1_*` come from commands run by hand, which the assets README lists.
 

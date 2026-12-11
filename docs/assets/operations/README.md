@@ -17,7 +17,7 @@ Every number in `results.md` comes from a file in `data/`, through `scripts/anal
 | `scripts/drain.sh` | Builds a backlog of Records and lets the laptop drain it over BLE. |
 | `scripts/analyze.py` | Reads `data/` and writes `results.md` and the charts in `img/`. |
 | `scripts/build_time_host.sh`, `scripts/build_time.sh` | Time pristine, no-op and one-file app builds on the Windows host and in the `hs-ci` container (O12). |
-| `scripts/flash_time.ps1` | Times `west flash` and `nrfjprog` on the DK (O12). |
+| `scripts/flash_time.sh` | Times `west flash` and `nrfjprog` on the DK (O12). |
 | `scripts/console.py` | Renders parts of the serial captures as images in `img/`. |
 | `patches/0009` | The O13 timing probe in BOOT and in `crash_failure_record()`. It applies on `bb0f5f4` without the other patches. |
 | `scripts/crash_time.ps1` | Drives the boots, crashes and Failure reports of O13 over the serial port. |
@@ -231,7 +231,7 @@ On Windows, from the repo root in Git Bash, with Docker Desktop running, the DK 
 ```bash
 bash docs/assets/operations/scripts/build_time_host.sh "$PWD"
 MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W):/src:ro" -v hs-ncs:/ncs -v hs-out:/out -v "$(pwd -W)/docs/assets/operations/scripts:/s:ro" hs-ci bash /s/build_time.sh
-.\docs\assets\operations\scripts\flash_time.ps1
+bash docs/assets/operations/scripts/flash_time.sh
 ```
 
 These rows of `data/o12/times.csv` came from commands run by hand:
