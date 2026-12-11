@@ -65,6 +65,10 @@ static uint32_t read_fault_hits;
 static uint32_t meta_fault_left;
 #endif
 
+#ifdef CONFIG_RECORD_TEST_MARK_FAULT
+static uint32_t mark_fault_left;
+#endif
+
 static void meta_decode(const uint8_t *in, struct record_meta *meta)
 {
     meta->next_id = sys_get_le16(in);
@@ -340,6 +344,13 @@ int record_mark_sent(uint16_t id)
     int rc = -ENOENT;
 
     k_mutex_lock(&lock, K_FOREVER);
+#ifdef CONFIG_RECORD_TEST_MARK_FAULT
+    if (mark_fault_left > 0) {
+        mark_fault_left--;
+        k_mutex_unlock(&lock);
+        return -EIO;
+    }
+#endif
     if ((uint16_t)(id - oldest_id()) < m.count) {
         rc = rd_slot(id, buf);
         if (!rc && !buf[0]) {
@@ -502,6 +513,15 @@ void record_test_fail_meta_writes(uint32_t n)
 {
     k_mutex_lock(&lock, K_FOREVER);
     meta_fault_left = n;
+    k_mutex_unlock(&lock);
+}
+#endif
+
+#ifdef CONFIG_RECORD_TEST_MARK_FAULT
+void record_test_fail_marks(uint32_t n)
+{
+    k_mutex_lock(&lock, K_FOREVER);
+    mark_fault_left = n;
     k_mutex_unlock(&lock);
 }
 #endif

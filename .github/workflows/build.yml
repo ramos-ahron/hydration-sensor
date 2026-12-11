@@ -97,7 +97,7 @@ jobs:
             echo "::error::nm -l output has no safety_init in safety.c, so the check cannot see the image"
             exit 1
           fi
-          hooks='\b(safety_set_batt_override|safety_clear_batt_override|safety_set_vbus_override|record_inject_fault|sensor_set_override|crash_bench_trigger|crash_test_fail_writes|crash_test_corrupt_block|record_test_fail_reads|record_test_fail_meta_writes)\b'
+          hooks='\b(safety_set_batt_override|safety_clear_batt_override|safety_set_vbus_override|record_inject_fault|sensor_set_override|crash_bench_trigger|crash_test_fail_writes|crash_test_corrupt_block|record_test_fail_reads|record_test_fail_meta_writes|record_test_fail_marks)\b'
           store_fault='^[0-9a-f]+ [tT] cmd_fault(\.[^[:space:]]+)?[[:space:]].*/storage/record\.c:'
           if grep -E "$hooks|$store_fault" <<<"$syms"; then
             echo "::error::a bench or test hook is in the default image"

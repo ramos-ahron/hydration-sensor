@@ -34,6 +34,7 @@ paths:
   A bench option that turns a safety lockout off and adds no symbol (`CONFIG_BENCH_ALLOW_USB`)
   `depends on BENCH_HOOKS`, because the `nm` check cannot see it.
   Test hooks: `CONFIG_RECORD_TEST_READ_FAULT`, `CONFIG_RECORD_TEST_META_WRITE_FAULT`,
+  `CONFIG_RECORD_TEST_MARK_FAULT`,
   `CONFIG_SENSOR_TEST_OVERRIDE`, `CONFIG_CRASH_TEST_WRITE_FAULT`,
   `CONFIG_CRASH_TEST_CORRUPT_BLOCK`.
   Build the bench image with `-DEXTRA_CONF_FILE=prj_bench.conf`, never with

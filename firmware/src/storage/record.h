@@ -45,4 +45,8 @@ uint32_t record_test_failed_reads(void);
 void record_test_fail_meta_writes(uint32_t n);
 #endif
 
+#ifdef CONFIG_RECORD_TEST_MARK_FAULT
+void record_test_fail_marks(uint32_t n);
+#endif
+
 #endif

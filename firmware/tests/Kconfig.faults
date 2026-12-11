@@ -13,6 +13,13 @@ config RECORD_TEST_META_WRITE_FAULT
 	  Record slot writes do not fail.
 	  For test builds only.
 
+config RECORD_TEST_MARK_FAULT
+	bool "Test hook: marking a record sent fails"
+	help
+	  Adds record_test_fail_marks() to the record store.
+	  While the hook is set, record_mark_sent() returns -EIO and does not write the record.
+	  For test builds only.
+
 config SENSOR_TEST_OVERRIDE
 	bool "Test hook: sensor overrides"
 	help
