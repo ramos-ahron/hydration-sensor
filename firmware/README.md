@@ -78,6 +78,8 @@ Thus a central must subscribe again on every connection.
 Notifications have no acknowledgement.
 The board marks a record as sent when the BLE stack sends it.
 If no app on the central listens at that time, the record is lost.
+If the board cannot mark a record as sent, it sends the record again.
+After 3 failed marks of one record on one link, it goes on to the next record, and it tries that record again on the next link.
 
 ## BLE packet
 

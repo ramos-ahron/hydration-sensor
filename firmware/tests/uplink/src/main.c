@@ -19,6 +19,7 @@
 #define GOOD          3
 #define READ_RETRY_MS 100
 #define READ_ATTEMPTS 3
+#define MARK_ATTEMPTS 3
 
 LOG_MODULE_REGISTER(fsm, LOG_LEVEL_INF);
 
@@ -105,6 +106,7 @@ static void before(void *f)
     zassert_ok(record_init());
     zassert_ok(record_clear());
     record_test_fail_reads(0, 0);
+    record_test_fail_marks(0);
     wake();
     k_msgq_purge(&posted);
     sends = 0;
@@ -418,6 +420,77 @@ ZTEST(uplink, test_sleep_period_ignores_a_failed_mark)
     zassert_equal(sends, 2, "%zu sends, want 2", sends);
     zassert_equal(record_unsent_count(), 1);
     zassert_false(uplink_end_sleep_period(), "holds sleep after a failed mark");
+}
+
+ZTEST(uplink, test_failed_mark_moves_on_after_the_attempts)
+{
+    const uint16_t first = put_good();
+    const uint16_t second = put_good();
+
+    record_test_fail_marks(UINT32_MAX);
+    connect();
+    pump(K_NO_WAIT);
+    zassert_equal(sends, 2 * MARK_ATTEMPTS, "%zu sends with every mark failing, want %d", sends,
+                  2 * MARK_ATTEMPTS);
+    for (size_t i = 0; i < MARK_ATTEMPTS; i++) {
+        zassert_equal(sent_seq[i], first, "send %zu was Record %u, want %u", i, sent_seq[i], first);
+        zassert_equal(sent_seq[MARK_ATTEMPTS + i], second, "send %zu was Record %u, want %u",
+                      MARK_ATTEMPTS + i, sent_seq[MARK_ATTEMPTS + i], second);
+    }
+    zassert_equal(record_unsent_count(), 2, "unsent %u after failed marks, want 2",
+                  record_unsent_count());
+
+    record_test_fail_marks(0);
+    reconnect();
+    pump(K_NO_WAIT);
+    zassert_equal(sends, 2 * MARK_ATTEMPTS + 2, "%zu sends after the reconnect, want %d", sends,
+                  2 * MARK_ATTEMPTS + 2);
+    zassert_equal(record_unsent_count(), 0, "unsent %u after the reconnect, want 0",
+                  record_unsent_count());
+}
+
+ZTEST(uplink, test_failed_mark_is_retried_within_the_attempts)
+{
+    const uint16_t first = put_good();
+
+    record_test_fail_marks(MARK_ATTEMPTS - 1);
+    connect();
+    pump(K_NO_WAIT);
+    zassert_equal(sends, MARK_ATTEMPTS, "%zu sends, want %d", sends, MARK_ATTEMPTS);
+    zassert_equal(record_unsent_count(), 0, "Record %u still unsent after %d failed marks", first,
+                  MARK_ATTEMPTS - 1);
+
+    const uint16_t second = put_good();
+
+    record_test_fail_marks(MARK_ATTEMPTS - 1);
+    (void)uplink_process_event(STATE_EVENT_TX_KICK);
+    pump(K_NO_WAIT);
+    zassert_equal(sends, 2 * MARK_ATTEMPTS, "%zu sends, want %d", sends, 2 * MARK_ATTEMPTS);
+    zassert_equal(record_unsent_count(), 0,
+                  "Record %u still unsent after %d failed marks that followed a good mark", second,
+                  MARK_ATTEMPTS - 1);
+}
+
+ZTEST(uplink, test_failed_mark_attempts_restart_on_a_new_link)
+{
+    const uint16_t first = put_good();
+
+    record_test_fail_marks(2 * (MARK_ATTEMPTS - 1));
+    connect();
+    (void)kick(K_NO_WAIT);
+    for (int i = 0; i < MARK_ATTEMPTS - 1; i++) {
+        zassert_true(uplink_process_event(STATE_EVENT_TX_DONE));
+    }
+    zassert_equal(sends, MARK_ATTEMPTS, "%zu sends before the reconnect, want %d", sends,
+                  MARK_ATTEMPTS);
+
+    reconnect();
+    lose_the_pending_tx_done();
+    pump(K_NO_WAIT);
+    zassert_equal(sends, 2 * MARK_ATTEMPTS, "%zu sends, want %d", sends, 2 * MARK_ATTEMPTS);
+    zassert_equal(record_unsent_count(), 0,
+                  "Record %u still unsent after %d failed marks on each of two links", first,
+                  MARK_ATTEMPTS - 1);
 }
 
 ZTEST(uplink, test_sleep_period_gives_one_connection_credit_per_wake)

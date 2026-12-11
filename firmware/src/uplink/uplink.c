@@ -11,6 +11,7 @@
 #define TX_RETRY_MS   10
 #define READ_RETRY_MS 100
 #define READ_ATTEMPTS 3
+#define MARK_ATTEMPTS 3
 
 LOG_MODULE_DECLARE(fsm, LOG_LEVEL_INF);
 
@@ -26,6 +27,7 @@ static struct packet tx_rec;
 static uint16_t tx_from;
 static uint16_t read_fail_id;
 static uint8_t read_fails;
+static uint8_t mark_fails;
 static uint32_t skip_count;
 static atomic_t read_wait;
 
@@ -61,6 +63,25 @@ static void skip_record(uint16_t id, const char *cause, int err)
     skip_count++;
     read_fails = 0;
     tx_from = (uint16_t)(id + 1);
+}
+
+static void mark_sent(void)
+{
+    const int err = record_mark_sent(tx_id);
+
+    if (!err) {
+        mark_fails = 0;
+        progressed = true;
+        connect_credit = true;
+        return;
+    }
+    mark_fails++;
+    LOG_WRN("record %u not marked sent (err %d), attempt %u of %d", tx_id, err, mark_fails,
+            MARK_ATTEMPTS);
+    if (mark_fails >= MARK_ATTEMPTS) {
+        mark_fails = 0;
+        skip_record(tx_id, "mark", err);
+    }
 }
 
 static void send_next_unsent(void)
@@ -104,6 +125,7 @@ static void send_next_unsent(void)
 static void reset(void)
 {
     in_flight = false;
+    mark_fails = 0;
     tx_stalled = false;
     drained = false;
     (void)k_work_cancel_delayable(&tx_retry);
@@ -154,12 +176,7 @@ bool uplink_process_event(state_event_e event)
         return true;
     }
     if (event == STATE_EVENT_TX_DONE && in_flight && !tx_stalled) {
-        if (record_mark_sent(tx_id) != 0) {
-            LOG_WRN("record %u gone before marked", tx_id);
-        } else {
-            progressed = true;
-            connect_credit = true;
-        }
+        mark_sent();
         send_next_unsent();
         return true;
     }
