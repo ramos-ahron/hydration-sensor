@@ -12,7 +12,7 @@
 #define SLOTS CONFIG_RECORD_SLOTS
 #define ROOT  CONFIG_RECORD_SETTINGS_ROOT
 
-#define KEY_LEN (sizeof(ROOT "/r/") + 3)
+#define KEY_LEN sizeof(ROOT "/r/65535")
 
 #define META_LEN       12
 #define SHORT_META_LEN 10

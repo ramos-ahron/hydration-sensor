@@ -110,7 +110,7 @@ static int read_report(crash_slot_e slot)
 
 static void put_lines(struct crash_log_ring *ring, int from, int count)
 {
-    char line[LINE_LEN + 1];
+    char line[sizeof("line -2147483648\n")];
 
     for (int i = from; i < from + count; i++) {
         snprintf(line, sizeof(line), "line %04d\n", i);
