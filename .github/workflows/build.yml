@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: "0 6 * * 1"
   workflow_dispatch:
 
 concurrency:
@@ -30,11 +32,34 @@ jobs:
           path: app
           persist-credentials: false
 
-      - uses: actions/setup-python@v6
+      - name: Choose the checks for this event
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ "$EVENT" != pull_request ]; then
+            echo "gate=true" >> "$GITHUB_OUTPUT"
+            echo "full=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "full=false" >> "$GITHUB_OUTPUT"
+          git -C app fetch --quiet --depth=1 origin "$BASE_SHA"
+          changed=$(git -C app diff --name-only "$BASE_SHA" HEAD)
+          if grep -qE '^(firmware/|ci/|\.github/workflows/build\.yml$|\.clang-tidy$)' <<<"$changed"; then
+            echo "gate=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "gate=false" >> "$GITHUB_OUTPUT"
+            echo "No change under firmware/, ci/, build.yml or .clang-tidy: the firmware checks do not run."
+          fi
+
+      - if: steps.scope.outputs.gate == 'true'
+        uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
       - name: Install host dependencies
+        if: steps.scope.outputs.gate == 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
@@ -43,6 +68,7 @@ jobs:
           pip install -r app/ci/requirements.txt
 
       - name: Cache NCS workspace and toolchain
+        if: steps.scope.outputs.gate == 'true'
         id: cache-ncs
         uses: actions/cache/restore@v5
         with:
@@ -54,13 +80,14 @@ jobs:
           key: ncs-${{ env.NCS_VERSION }}-sdk-${{ env.SDK_VERSION }}-ubuntu24
 
       - name: West init
-        if: steps.cache-ncs.outputs.cache-hit != 'true'
+        if: steps.scope.outputs.gate == 'true' && steps.cache-ncs.outputs.cache-hit != 'true'
         run: |
           west init -m https://github.com/nrfconnect/sdk-nrf --mr "$NCS_VERSION" ncs
           cd ncs
           west update --narrow -o=--depth=1
 
       - name: Install Python requirements
+        if: steps.scope.outputs.gate == 'true'
         working-directory: ncs
         run: |
           west zephyr-export
@@ -69,7 +96,7 @@ jobs:
           pip install -r bootloader/mcuboot/scripts/requirements.txt
 
       - name: Install Zephyr SDK
-        if: steps.cache-ncs.outputs.cache-hit != 'true'
+        if: steps.scope.outputs.gate == 'true' && steps.cache-ncs.outputs.cache-hit != 'true'
         working-directory: ncs
         env:
           GH_API_TOKEN: ${{ github.token }}
@@ -78,7 +105,7 @@ jobs:
           --personal-access-token "$GH_API_TOKEN"
 
       - name: Save NCS workspace and toolchain
-        if: steps.cache-ncs.outputs.cache-hit != 'true'
+        if: steps.scope.outputs.gate == 'true' && steps.cache-ncs.outputs.cache-hit != 'true'
         uses: actions/cache/save@v5
         with:
           path: |
@@ -89,13 +116,16 @@ jobs:
           key: ${{ steps.cache-ncs.outputs.cache-primary-key }}
 
       - name: Build
+        if: steps.scope.outputs.gate == 'true'
         working-directory: ncs
         run: west build -p always -b "$BOARD" ../app/firmware -d ../build
 
       - name: Check the default image against firmware/size_budget.json
+        if: steps.scope.outputs.gate == 'true'
         run: python3 app/firmware/tools/size_budget.py build
 
       - name: Check the default build has no bench hooks
+        if: steps.scope.outputs.gate == 'true'
         working-directory: build
         run: |
           if ! grep -qx '# CONFIG_BENCH_HOOKS is not set' firmware/zephyr/.config; then
@@ -135,6 +165,7 @@ jobs:
           done
 
       - name: Build with enum names off
+        if: steps.scope.outputs.full == 'true'
         working-directory: ncs
         run: |
           west build -p always -b "$BOARD" ../app/firmware -d ../build-enum-off -- -DCONFIG_FSM_ENUM_STRINGS=n
@@ -144,6 +175,7 @@ jobs:
           fi
 
       - name: Build the bench image
+        if: steps.scope.outputs.full == 'true'
         working-directory: ncs
         run: |
           west build -p always -b "$BOARD" ../app/firmware -d ../build-bench -- -DEXTRA_CONF_FILE=prj_bench.conf
@@ -153,37 +185,55 @@ jobs:
           fi
 
       - name: Build with the Crash report off
+        if: steps.scope.outputs.full == 'true'
         working-directory: ncs
         run: west build -p always -b "$BOARD" ../app/firmware -d ../build-crash-off -- -DCONFIG_CRASH_REPORT=n
 
       - name: Run clang-tidy on firmware/src through CodeChecker
+        if: steps.scope.outputs.gate == 'true'
         run: bash app/ci/linux.sh tidy build
 
       - name: Unit Tests
+        if: steps.scope.outputs.gate == 'true'
         run: bash app/ci/linux.sh twister
 
       - name: Limit mmap randomization so ASan can map its shadow memory
+        if: steps.scope.outputs.gate == 'true'
         run: sudo sysctl -w vm.mmap_rnd_bits=28
 
       - name: Unit Tests with ASan, LSan and UBSan
+        if: steps.scope.outputs.gate == 'true'
         run: bash app/ci/linux.sh sanitize
 
       - name: Unit Test coverage
+        if: steps.scope.outputs.full == 'true'
         run: bash app/ci/linux.sh coverage
 
       - name: Fuzz packet_parse and the fragmenter
+        if: steps.scope.outputs.full == 'true'
         run: bash app/ci/linux.sh fuzz packet 60
 
       - name: Fuzz the Log read path
+        if: steps.scope.outputs.full == 'true'
         run: bash app/ci/linux.sh fuzz log 60
 
       - name: Fuzz the Crash report decoder
+        if: steps.scope.outputs.full == 'true'
         run: bash app/ci/linux.sh fuzz report 60
 
       - name: Check that every CONFIG_ symbol the firmware uses is defined
-        run: python3 app/firmware/tools/kconfig_refs.py build build-enum-off build-crash-off twister-out
+        if: steps.scope.outputs.gate == 'true'
+        env:
+          FULL: ${{ steps.scope.outputs.full }}
+        run: |
+          builds=(build twister-out)
+          if [ "$FULL" = true ]; then
+            builds+=(build-enum-off build-crash-off)
+          fi
+          python3 app/firmware/tools/kconfig_refs.py "${builds[@]}"
 
-      - uses: actions/upload-artifact@v6
+      - if: steps.scope.outputs.gate == 'true'
+        uses: actions/upload-artifact@v6
         with:
           name: firmware-${{ github.sha }}
           path: |
@@ -192,13 +242,14 @@ jobs:
             build/**/zephyr/zephyr.elf
           if-no-files-found: error
 
-      - uses: actions/upload-artifact@v6
+      - if: steps.scope.outputs.full == 'true'
+        uses: actions/upload-artifact@v6
         with:
           name: coverage-${{ github.sha }}
           path: twister-cov/coverage
           if-no-files-found: error
 
-      - if: failure()
+      - if: failure() && steps.scope.outputs.full == 'true'
         uses: actions/upload-artifact@v6
         with:
           name: fuzz-crash-${{ github.sha }}

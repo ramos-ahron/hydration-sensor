@@ -27,10 +27,13 @@ paths:
   `native_sim` does not run on Windows (twister filters it out), so on Windows the suites run on the DK, or on `native_sim` in Docker with `ci/linux.ps1 twister`.
   The `dk-bench` skill has the commands.
 
-- CI also runs every suite with ASan, LSan and UBSan (`ci/linux.sh sanitize`) and with gcovr coverage (`ci/linux.sh coverage`).
+- CI also runs every suite with ASan, LSan and UBSan (`ci/linux.sh sanitize`) on each pull request that changes the firmware.
   A sanitizer report fails the test.
+- gcovr coverage (`ci/linux.sh coverage`) runs on a push to `main`, every Monday and on a manual run, not on pull requests.
+  It has no threshold; it uploads a report.
 - Code that parses bytes from outside the device or from flash has a libFuzzer target in `firmware/fuzz/<name>/`.
-  The target checks the same properties that the unit tests check, and CI runs it for 60 s.
+  The target checks the same properties that the unit tests check, and CI runs it for 60 s on a push to `main`, every Monday and on a manual run.
+  Before you merge a change to a parser, run its target with `ci/linux.ps1 fuzz <name>`, because pull requests do not fuzz.
   A new target is trusted only after it has found a bug planted in a copy of `firmware/`.
 
 - A bug fix SHOULD come with a test that fails without the fix.

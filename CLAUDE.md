@@ -12,7 +12,9 @@ The firmware is in `firmware/`. `analysis/` holds only an empty README so far.
   The root `pyproject.toml` is a uv workspace; ruff, mypy (strict) and pytest check every Python file.
 - clang-tidy 23.1.3 through CodeChecker on the app build (`.clang-tidy`), and libFuzzer targets in `firmware/fuzz/`.
 - `ci/linux.sh` runs the Linux-only tasks in CI and, through `ci/linux.ps1`, in Docker on Windows.
-- GitHub Actions: `build.yml` (app build, clang-tidy, size budget, bench-hook check, enum-names-off build, bench build, twister, sanitizers, coverage, fuzzing, `CONFIG_` check), `format.yml` (clang-format, comment ratchet, hook selftests) and `lint.yml` (Python, workflows, shell scripts).
+- GitHub Actions: `build.yml`, `format.yml` (clang-format, comment ratchet, hook selftests) and `lint.yml` (Python, workflows, shell scripts).
+  On a pull request that changes `firmware/`, `ci/`, `build.yml` or `.clang-tidy`, `build.yml` runs the app build, size budget, bench-hook check, clang-tidy, twister, sanitizers and `CONFIG_` check; on other pull requests it runs none of them and passes.
+  On a push to `main`, every Monday and on a manual run, it also runs the enum-names-off, bench and Crash-report-off builds, coverage and the three fuzz targets.
 
 ## Commands
 
