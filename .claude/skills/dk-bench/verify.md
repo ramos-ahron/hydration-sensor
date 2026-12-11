@@ -11,7 +11,7 @@ A green build alone does not count as verification.
 | 2. Unit tests                   | Each ztest suite passes: on `native_sim` in CI and Docker, on the DK | `west twister`                            |
 | 3. Format and comments          | The code matches `.clang-format` and has no comments                 | clang-format, `comment_ratchet.py`        |
 | 4. Build-configuration checks   | Hooks and options exist only in the builds they belong to            | `kconfig_refs.py`, `nm`, forced `-D` builds |
-| 5. Flash and shell              | The app boots, and its behaviour holds on the board                  | `ci/flash.ps1`, the `hs` shell            |
+| 5. Flash and shell              | The app boots, and its behaviour holds on the board                  | `ci/flash.sh`, the `hs` shell             |
 | 6. Laptop as BLE central        | Records reach the laptop and decode                                  | `firmware/tools/ble_decode.py`            |
 | 7. Host harnesses and mutations | A claim such as "same bytes" or "this test can fail" holds           | small C or Python programs, edited copies |
 | 8. Documents and CI files       | Diagrams parse, and workflows and scripts pass their linters         | PlantUML `-syntax`, `/check`              |
@@ -157,17 +157,16 @@ The container mounts the repo read-only; the NCS workspace and the build output 
 
 Extra arguments go to twister, for example `bash ci/linux-docker.sh twister -s hs.record`, or to `west build`, for example `bash ci/linux-docker.sh build -p always`.
 `build` uses the Zephyr SDK in `SDK_VERSION` of `.github/workflows/build.yml` (0.17.0), the version in the nRF Connect toolchain bundle, so its `zephyr.bin` is the same as a Windows build.
-CMake arguments go after `'--'`, each in quotes: `ci/linux.ps1 build '--' '-DEXTRA_CONF_FILE=prj_bench.conf'`.
-PowerShell drops an unquoted `--`.
-The build folder keeps them, so a later `ci/linux.ps1 build` still makes the bench image.
-Run `ci/linux.ps1 build -p always` to return to the default image.
-`ci/flash.ps1` refuses an image that has `CONFIG_BENCH_HOOKS` unless you pass `-Bench`.
-After a change of `NCS_VERSION` or `SDK_VERSION`, run `ci/linux.ps1 setup` again, then `ci/linux.ps1 build -p always`.
+CMake arguments go after `--`: `bash ci/linux-docker.sh build -- -DEXTRA_CONF_FILE=prj_bench.conf`.
+The build folder keeps them, so a later `bash ci/linux-docker.sh build` still makes the bench image.
+Run `bash ci/linux-docker.sh build -p always` to return to the default image.
+`ci/flash.sh` refuses an image that has `CONFIG_BENCH_HOOKS` unless you pass `--bench`.
+After a change of `NCS_VERSION` or `SDK_VERSION`, run `bash ci/linux-docker.sh setup` again, then `bash ci/linux-docker.sh build -p always`.
 It checks out the new NCS tag in the `nrf` repo and updates the workspace, and it installs a new SDK.
 Until then `build` and `tidy` use the old NCS, and stop with a missing Zephyr SDK after an SDK change.
 `ci/flash.ps1` flashes that `merged.hex` to the DK from Windows with a sector erase and a read-back verify, then a pin reset.
 It uses the `nrfutil` of an nRF Connect toolchain under `C:\ncs\toolchains` (or `HS_NCS_ROOT`), and `nrfjprog` when there is none.
-`ci/flash.ps1 -EraseAll` erases the whole chip first, so the Log and the bonds are deleted; with `nrfutil` it takes about 8 s.
+`ci/flash.sh --erase-all` erases the whole chip first, so the Log and the bonds are deleted; with `nrfutil` it takes about 8 s.
 The nRF Connect extension cannot flash this build: `west flash` rebuilds first, and the build folder holds Linux paths.
 `docs/OPERATIONS.md` O12 has the measurements.
 The fuzz corpus stays in `hs-out` between runs, and a crash input is written as `fuzz-crash-<target>-*` there.

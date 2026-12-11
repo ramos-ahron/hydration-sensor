@@ -32,4 +32,4 @@ For a failure, quote the error and name the file.
 Do not fix anything unless the user asked for fixes. Their arguments, if any: $ARGUMENTS
 
 These checks do not build the firmware or run the ztest suites.
-Say so at the end, and name what still needs to run: the app build with its size budget and `CONFIG_` check, the `ci/linux.ps1` tasks (`twister`, `sanitize`, `tidy`, `fuzz`) in Docker or CI, and the suites on the DK (`dk-bench` skill).
+Say so at the end, and name what still needs to run: the app build with its size budget and `CONFIG_` check, the `ci/linux-docker.sh` tasks (`twister`, `sanitize`, `tidy`, `fuzz`) in Docker or CI, and the suites on the DK (`dk-bench` skill).

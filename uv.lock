@@ -10,6 +10,7 @@ resolution-markers = [
 members = [
     "hydration-sensor",
     "hydration-sensor-analysis",
+    "hydration-sensor-ci",
     "hydration-sensor-tools",
 ]
 
@@ -191,6 +192,21 @@ dev = [
 name = "hydration-sensor-analysis"
 version = "0.1.0"
 source = { virtual = "analysis" }
+
+[[package]]
+name = "hydration-sensor-ci"
+version = "0.1.0"
+source = { virtual = "ci/tools" }
+dependencies = [
+    { name = "pyelftools" },
+    { name = "pyserial" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "pyelftools", specifier = ">=0.32" },
+    { name = "pyserial", specifier = ">=3.5" },
+]
 
 [[package]]
 name = "hydration-sensor-tools"

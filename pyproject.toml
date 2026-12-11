@@ -18,7 +18,7 @@ dev = [
 package = false
 
 [tool.uv.workspace]
-members = ["firmware/tools", "analysis"]
+members = ["firmware/tools", "ci/tools", "analysis"]
 
 [tool.ruff]
 line-length = 100
@@ -51,5 +51,6 @@ module = ["matplotlib", "matplotlib.*", "serial", "serial.*", "elftools", "elfto
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
-testpaths = ["firmware/tools/tests", "analysis"]
+testpaths = ["firmware/tools/tests", "ci/tests", "analysis"]
+pythonpath = ["."]
 addopts = ["-ra", "--strict-markers", "--import-mode=importlib"]

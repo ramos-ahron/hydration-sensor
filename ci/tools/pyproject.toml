@@ -1,0 +1,12 @@
+[project]
+name = "hydration-sensor-ci"
+version = "0.1.0"
+description = "Host side of ci/flash.sh and ci/verify.sh: find the nRF52840 DK, flash it, and run the checks on it."
+requires-python = ">=3.12"
+dependencies = [
+    "pyelftools>=0.32",
+    "pyserial>=3.5",
+]
+
+[tool.uv]
+package = false

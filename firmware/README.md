@@ -235,7 +235,7 @@ If the flash write fails, the report stays in RAM, `hs crash show` still prints 
 `tools/crash_decode.py` reads the reports over the shell port, decodes them, and shows the source line for each code address.
 It finds the ELF by the GNU build ID in the report.
 The `git` value comes from `git describe` when CMake configures the build, so it can be old after an incremental build; the build ID is always correct.
-`ci/flash.ps1` copies each flashed ELF to `firmware/build-archive/<build id>.elf`, which git ignores.
+`ci/flash.sh` copies each flashed ELF to `firmware/build-archive/<build id>.elf`, which git ignores.
 
 ```bash
 uv run firmware/tools/crash_decode.py

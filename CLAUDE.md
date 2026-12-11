@@ -28,14 +28,15 @@ python firmware/tools/ble_decode.py --selftest
 uv run pytest
 ```
 
-On Windows with Docker Desktop, `ci/linux.ps1` runs the tasks that need Linux.
-Run `setup` once, then `twister`, `sanitize`, `coverage`, `fuzz packet`, `fuzz log`, `fuzz report`, `tidy` or `build`, and flash a `build` image with `ci/flash.ps1`:
+On Windows with Docker Desktop, `ci/linux-docker.sh` runs the tasks that need Linux.
+Run the `ci/` scripts from the repo root in Git Bash: in PowerShell, `bash` can start WSL instead.
+Run `setup` once, then `twister`, `sanitize`, `coverage`, `fuzz packet`, `fuzz log`, `fuzz report`, `tidy` or `build`, and flash a `build` image with `ci/flash.sh`:
 
-```powershell
-.\ci\linux.ps1 setup
-.\ci\linux.ps1 sanitize
-.\ci\linux.ps1 build
-.\ci\flash.ps1
+```bash
+bash ci/linux-docker.sh setup
+bash ci/linux-docker.sh sanitize
+bash ci/linux-docker.sh build
+bash ci/flash.sh
 ```
 
 To build and flash the app on Windows, use `.\ci\linux.ps1 build` and `.\ci\flash.ps1` instead of `west build` and `west flash`: they are faster and need no toolchain environment.
