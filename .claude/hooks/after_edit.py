@@ -45,6 +45,13 @@ def clang_format(path, top):
     return None
 
 
+def forbidden_problem(path, top):
+    name = path.relative_to(top).as_posix()
+    if not comment_ratchet.forbidden([name]):
+        return None
+    return f"{name}: {comment_ratchet.FORBIDDEN_REASON}"
+
+
 def comment_problem(path, top):
     name = path.relative_to(top).as_posix()
     if not comment_ratchet.language(name):
@@ -78,7 +85,7 @@ def handle(event):
         note = clang_format(path, top)
         if note:
             notes.append(note)
-    problem = comment_problem(path, top)
+    problem = forbidden_problem(path, top) or comment_problem(path, top)
     if problem:
         return {"decision": "block", "reason": problem}
     if notes:
@@ -109,6 +116,10 @@ def selftest():
         kconfig = top / "Kconfig"
         kconfig.write_text('config A\n\tbool "a"\n\thelp\n\t  Text # kept.\n')
         assert handle({"tool_input": {"file_path": str(kconfig)}}) is None
+        script = top / "run.ps1"
+        script.write_text("Write-Output 1\n")
+        out = handle({"tool_input": {"file_path": str(script)}})
+        assert out and out["decision"] == "block" and "run.ps1: PowerShell" in out["reason"]
         notes = top / "notes.md"
         notes.write_text("# Title\n")
         assert handle({"tool_input": {"file_path": str(notes)}}) is None

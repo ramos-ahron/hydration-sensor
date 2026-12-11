@@ -4,8 +4,6 @@ This file records each performance question the team measured, and what it decid
 An optimization earns its place with a number (`principles.md`, "Optimize from evidence").
 Read this file before you propose a new thread, queue, cache or other optimization: the question may already have an answer.
 
-The `ci/` scripts named below were PowerShell (`linux.ps1`, `flash.ps1`, `verify.ps1`) when the times were taken.
-They are `ci/linux-docker.sh`, `ci/flash.sh` and `ci/verify.sh` now, with the same steps, and this file uses the current names.
 The row names in `data/*.csv` keep the old ones.
 
 ## Summary
@@ -754,10 +752,10 @@ Findings:
   A second, lighter image would not make a build faster: the time goes to the `docker build` check, the container start (1.4 s in O12) and the build itself.
   The Zephyr SDK binaries need glibc, so an Alpine image cannot run them.
 - The `docker build --quiet` check took about 1.8 s of the 4.0 s of a build with no change.
-  `ci/linux-docker.sh` (then `linux.ps1`) now labels the image with the SHA-256 of `ci/Dockerfile` (`hs.dockerfile`) and runs `docker build` only when the label differs.
+  `ci/linux-docker.sh` now labels the image with the SHA-256 of `ci/Dockerfile` (`hs.dockerfile`) and runs `docker build` only when the label differs.
   The Dockerfile has no `COPY`, so the image depends only on that file.
 - Windows PowerShell 5.1 drops the inner double quotes of `--format '{{ index .Config.Labels "hs.dockerfile" }}'` when it starts `docker`, so the label never matched.
-  The script, then `linux.ps1`, read `{{json .Config.Labels}}` and parsed the JSON instead.
+  The script reads `{{json .Config.Labels}}` and parsed the JSON instead.
   `ci/linux-docker.sh` runs in bash and reads the label with the index template.
 - The app build in `verify.sh` took 225 s on Windows in this run, against 155 s median in O12.
   The cause of the difference was not measured.

@@ -86,6 +86,7 @@ The Linux runner and the host scripts are in `ci/` at the repo root: `linux.sh`,
 `flash.sh` and `verify.sh` only start the Python in `ci/tools/` (`dk.py`, `flash.py`, `verify.py`), whose tests are in `ci/tests/`.
 
 - A script MUST be a bash `.sh` file that runs in Git Bash, on Linux and on macOS. A `.ps1` MUST NOT be added.
+  `comment_ratchet.py` fails in CI when git tracks a `.ps1`, and the `after_edit.py` hook blocks one as soon as it is written.
 - A script SHOULD stay a thin entry point. Logic that bash does portably only with extra tools (JSON, serial ports, ELF files) goes into Python behind it.
 
 - Each module is one directory under `src/`. A `.c` file and its public `.h` file have the same

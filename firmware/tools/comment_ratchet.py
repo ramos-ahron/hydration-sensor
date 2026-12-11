@@ -20,6 +20,8 @@ HASH_NAMES = {
     "CMakeLists.txt",
     "Dockerfile",
 }
+FORBIDDEN_SUFFIXES = {".ps1"}
+FORBIDDEN_REASON = "PowerShell scripts are not allowed. Write a bash .sh script (CLAUDE.md)."
 MARK = "\0"
 
 Span = tuple[int, int] | tuple[int, int, str]
@@ -33,8 +35,6 @@ def language(path):
         return "py"
     if p.suffix == ".puml":
         return "puml"
-    if p.suffix == ".ps1":
-        return "ps1"
     if p.name.startswith("Kconfig"):
         return "kconfig"
     if p.suffix in HASH_SUFFIXES or p.name in HASH_NAMES:
@@ -114,12 +114,6 @@ def puml_spans(src):
     return sorted(spans)
 
 
-def ps1_spans(src):
-    blocks = [m.span() for m in re.finditer(r"<#.*?(#>|\Z)", src, re.S)]
-    rest = [s for s in hash_spans(src) if not any(a <= s[0] < b for a, b in blocks)]
-    return sorted(blocks + rest)
-
-
 def py_spans(src):
     lines = src.split("\n")
     starts = [0]
@@ -162,8 +156,6 @@ def spans(path, src):
         return py_spans(src)
     if lang == "puml":
         return puml_spans(src)
-    if lang == "ps1":
-        return ps1_spans(src)
     if lang in ("hash", "kconfig"):
         return hash_spans(src, lang == "kconfig")
     return []
@@ -193,12 +185,20 @@ def root():
     return Path(subprocess.run(top, capture_output=True, text=True, check=True).stdout.strip())
 
 
+def ls_files():
+    names = subprocess.run(
+        ["git", "ls-files", "-z"], cwd=root(), capture_output=True, text=True, check=True
+    ).stdout
+    return [name for name in names.split("\0") if name]
+
+
+def forbidden(names):
+    return sorted(name for name in names if Path(name).suffix in FORBIDDEN_SUFFIXES)
+
+
 def tracked():
     top = root()
-    names = subprocess.run(
-        ["git", "ls-files", "-z"], cwd=top, capture_output=True, text=True, check=True
-    ).stdout
-    return [(name, top / name) for name in names.split("\0") if name and language(name)]
+    return [(name, top / name) for name in ls_files() if language(name)]
 
 
 def counts():
@@ -225,8 +225,11 @@ def check():
             f"::error file={path}::{new} comments, below the baseline of {old}."
             " Run comment_ratchet.py --update."
         )
+    bad = forbidden(ls_files())
+    for path in bad:
+        print(f"::error file={path}::{FORBIDDEN_REASON}")
     print(f"comments: {sum(now.values())}, baseline: {sum(base.values())}")
-    return 1 if up or down else 0
+    return 1 if up or down or bad else 0
 
 
 def update():
@@ -299,13 +302,15 @@ def selftest():
     py = 'class A:\n    """Doc."""\n\n\ndef f(): """d"""; return 1\n'
     expect(py_spans(py), py, 2, "class A:\n    pass\n\n\ndef f(): return 1\n")
     ast.parse(strip(py, py_spans(py)))
-    ps1 = "<# one\ntwo #>\n$a = 'x # y'\n$b = 1 # three\nWrite-Output \"#no\" <# four #>\n"
-    expect(ps1_spans(ps1), ps1, 3, "$a = 'x # y'\n$b = 1\nWrite-Output \"#no\"\n")
     assert language("firmware/tests/led/CMakeLists.txt") == "hash"
     assert language("ci/Dockerfile") == "hash"
     assert language(".clang-tidy") == "hash"
     assert language(".shellcheckrc") == "hash"
-    assert language("docs/assets/operations/scripts/build.ps1") == "ps1"
+    assert language("ci/flash.ps1") is None
+    assert forbidden(["ci/flash.sh", "ci/flash.ps1", "a/B.ps1", "notes.ps1.md"]) == [
+        "a/B.ps1",
+        "ci/flash.ps1",
+    ]
     assert language("docs/assets/operations/data/o4/head_drain.decoder.txt") is None
     print("selftest ok")
     return 0
