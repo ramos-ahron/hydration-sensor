@@ -1,22 +1,26 @@
 set -u
+export LC_NUMERIC=C
 
 repo="${1:?usage: build_time_host.sh <repo folder>}"
 : "${HS_NCS_ENV:?Set HS_NCS_ENV to the bash script that loads the NCS v3.2.4 environment}"
 [ -d "$repo/firmware" ] || { echo "No firmware folder in $repo" >&2; exit 1; }
 
-work=C:/ncs/tmp/bt
+work="${HS_BT_WORK:-C:/ncs/tmp/bt}"
 out="$work/b"
-rm -rf "$work" && mkdir -p "$work" && cp -r "$repo/firmware" "$work/firmware" && rm -rf "$work/firmware/build"
+rm -rf "$work/firmware" "$out" || exit 1
+mkdir -p "$work" && cp -R "$repo/firmware" "$work/firmware" && rm -rf "$work/firmware/build" || exit 1
 . "$HS_NCS_ENV" || exit 1
 
+west_build() {
+    west build -b nrf52840dk/nrf52840 "$work/firmware" -d "$out" "$@"
+}
+
 time_build() {
-    local name=$1 s e rc
+    local name=$1 rc TIMEFORMAT=%3R
     shift
-    s=$(date +%s%N)
-    west build -b nrf52840dk/nrf52840 "$work/firmware" -d "$out" "$@" > "$work/$name.log" 2>&1
+    { time west_build "$@" > "$work/$name.log" 2>&1; } 2> "$work/$name.time"
     rc=$?
-    e=$(date +%s%N)
-    printf '%s,%d.%d,%s\n' "$name" "$(((e - s) / 1000000000))" "$((((e - s) / 100000000) % 10))" "$rc"
+    printf '%s,%.1f,%s\n' "$name" "$(cat "$work/$name.time")" "$rc"
 }
 
 for i in 1 2 3; do time_build "clean$i" -p always; done
