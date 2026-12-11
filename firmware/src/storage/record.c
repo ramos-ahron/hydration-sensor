@@ -164,8 +164,8 @@ static int delete_stale_slots(void)
     if (!stale_slots) {
         return 0;
     }
-    for (uint16_t s = 0; s < MAX(stale_slots, SLOTS); s++) {
-        snprintf(key, SLOT_KEY_LEN, ROOT "/r/%u", s);
+    for (int s = 0; s < MAX(stale_slots, SLOTS); s++) {
+        snprintf(key, SLOT_KEY_LEN, ROOT "/r/%d", s);
         if (settings_delete(key)) {
             return -EIO;
         }
