@@ -688,7 +688,7 @@ The build task and `ci/flash.ps1` are built, and flashing stays on Windows.
   Bench image of `bb0f5f4` with patch `0009`, built with `ci/linux.ps1 build` and flashed with `ci/flash.ps1 -Bench` (sector erase, the settings partition stays).
   No BLE connection, no bonds.
 - Method: patch `0009` reads `k_cycle_get_32()` before and after each call and logs the time.
-  [`crash_time.ps1`](assets/operations/scripts/crash_time.ps1) runs 5 boots of each case:
+  [`crash_time.sh`](assets/operations/scripts/crash_time.sh) runs 5 boots of each case:
   A, a pin reset with no report in RAM and none stored;
   B, `hs crash test panic` with no report stored;
   C, `hs crash test panic` with a Crash report already stored, so the device only counts the crash;

@@ -51,6 +51,6 @@ module = ["matplotlib", "matplotlib.*", "serial", "serial.*", "elftools", "elfto
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
-testpaths = ["firmware/tools/tests", "ci/tests", "analysis"]
+testpaths = ["firmware/tools/tests", "ci/tests", "docs/assets/operations/tests", "analysis"]
 pythonpath = ["."]
 addopts = ["-ra", "--strict-markers", "--import-mode=importlib"]
