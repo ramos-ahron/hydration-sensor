@@ -179,3 +179,4 @@ The fuzz targets use ASan without UBSan: Zephyr's llvm build puts the UBSan runt
 - `ble_send()` has no test at its own seam: no suite builds `ble_service.c`, because it needs most of the Bluetooth host faked.
 - The FAULT path and a real failed watchdog init cannot be triggered from the shell. `tests/fsm` and the `hs.pipeline.wdt_init_fault` scenario cover them with fakes.
 - SHUTDOWN current draw has not been measured.
+- Stack use is not checked automatically. After a change to a boot step or a thread, flash the app and run `kernel thread stacks`; compare `main` with the 984 B of OPERATIONS.md O15.

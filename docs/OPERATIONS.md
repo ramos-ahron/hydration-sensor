@@ -22,6 +22,7 @@ Read this file before you propose a new thread, queue, cache or other optimizati
 | O12 | Is the app build or flash faster in Docker than on Windows? | Pristine build median 155 s, flash 17.5 s | Build in the `hs-ci` container | `ci/linux.ps1 build` 67 s pristine, 8.5 s one file, flash 17.3 s | Kept |
 | O13 | How long do the Crash report and the Failure report block the state machine? | - | Crash report module (`55587e1`, `a4d2101`) | Boot: 2.3 to 5.3 ms, or 25 to 33 ms with a report to save. ERROR or FAULT entry: 31 to 40 ms. Up to 137 ms with a page erase | Measured |
 | O14 | Can `ci/verify.ps1` and `ci/linux.ps1` start faster? | `verify.ps1` app build 225 s on Windows; `linux.ps1 build` with no change 4.0 s | App build in Docker; `docker build` only when `ci/Dockerfile` changed | App build 75 s; no-change build 2.2 s | Kept |
+| O15 | Which boot step sets the main thread's stack peak? | 960 B at boot, not traced | - | 984 of 2048 B, set by `ble_init()`; normal use adds nothing | Measured |
 
 The data, scripts and steps for every number dated 2026-12-08 are in [`docs/assets/operations/`](assets/operations/README.md).
 [`results.md`](assets/operations/results.md) has all the generated tables.
@@ -765,3 +766,35 @@ Proposal: build the app in Docker in `verify.ps1`, and skip `docker build` when 
 The suites still build on Windows, because twister flashes them from their build folders.
 Decision: keep.
 A full `verify.ps1` run is about 2.5 minutes shorter, and every `ci/linux.ps1` task starts about 1.8 s sooner.
+
+## O15: Which boot step sets the main thread's stack peak?
+
+- Status: Measured
+- Date: 2026-12-10
+- Code: the main thread, which runs `state_machine_init()` and `state_boot_run()` (`fsm/state_boot.c`), then the state machine loop.
+  `CONFIG_MAIN_STACK_SIZE` was the default 2048 B and was not set in `prj.conf`.
+- Setup: nRF52840 DK, device image of branch `refactor/architecture-pass` at `5306fe9`, flashed with a sector erase.
+  The Log held Records and the laptop was bonded.
+- Method: a throwaway copy of the firmware printed `CONFIG_MAIN_STACK_SIZE` minus `k_thread_stack_space_get()` (the peak so far) before and after each init call in `state_boot_run()`.
+  Three cold reboots with `kernel reboot cold`.
+  Then two measurements, a long press and a short press, and an Uplink of 2 Records to the laptop, then `kernel thread stacks`.
+
+| Point in BOOT | Peak stack use, three boots |
+|---|---|
+| Entry of `state_boot_run()` | 456, 456, 456 B |
+| After `afe_init()`, `safety_init()` | 456, 456, 456 B |
+| After `crash_init()` | 456, 920, 784 B |
+| After `record_init()` | 824, 920, 824 B |
+| After `ble_init()` | 984, 984, 984 B |
+| After `sensor_init()`, end | 984, 984, 984 B |
+| After measurements, pairing and an Uplink | 984 B (48 %) |
+
+Findings:
+- `ble_init()` sets the peak: `bt_enable()` and the load of the "bt" settings take the main thread to 984 B on every boot.
+- `record_init()` (the "hs" settings load) and `crash_init()` come second, at up to 920 B; `crash_init()` varies with what it finds in flash.
+- Normal use after boot adds nothing: the state machine handlers stay below the boot peak.
+- 1064 B stay free.
+
+Decision: keep 2048 B, and set `CONFIG_MAIN_STACK_SIZE=2048` in `prj.conf`, so the size no longer follows a default.
+A change to `ble_init()`, `record_init()` or `crash_init()` can move the peak: compare `kernel thread stacks` after boot with 984 B.
+Tracked in [#39](https://github.com/ramos-ahron/hydration-sensor/issues/39).
