@@ -52,6 +52,7 @@ static atomic_t ccc_notify;
 static atomic_t adv_mode = ATOMIC_INIT(ADV_OFF);
 static atomic_t pairing_open;
 static bool ready;
+static size_t frag_payload;
 
 static void adv_start(void)
 {
@@ -230,7 +231,11 @@ static int send_frags(struct bt_conn *conn, const uint8_t *rec, size_t len, uint
         return -EACCES;
     }
     const uint16_t mtu = bt_gatt_get_mtu(conn);
-    const size_t payload = MIN((size_t)mtu - 3, sizeof(buf));
+
+    if (*frag == 0) {
+        frag_payload = MIN((size_t)mtu - 3, sizeof(buf));
+    }
+    const size_t payload = frag_payload;
     size_t n;
     int err = packet_frag_count(len, payload, &n);
 
