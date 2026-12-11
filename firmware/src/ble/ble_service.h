@@ -13,6 +13,8 @@ void ble_adv_pairing(void);
 
 void ble_adv_stop(void);
 
+void ble_adv_resume(void);
+
 int ble_disconnect(void);
 
 int ble_send(const uint8_t *rec, size_t len, uint16_t session_id, uint16_t sequence, size_t *frag);

@@ -193,6 +193,12 @@ static bool link_event(state_event_e event)
         }
         return true;
     }
+    if (event == STATE_EVENT_LINK_RELEASED) {
+        if (radio_on()) {
+            ble_adv_resume();
+        }
+        return true;
+    }
     if (event == STATE_EVENT_TX_KICK
         || event == STATE_EVENT_TX_DONE
         || event == STATE_EVENT_BLE_SUBSCRIBED) {

@@ -135,6 +135,11 @@ void ble_adv_stop(void)
     calls.ble_adv_stop++;
 }
 
+void ble_adv_resume(void)
+{
+    calls.ble_adv_resume++;
+}
+
 int ble_disconnect(void)
 {
     calls.ble_disconnect++;

@@ -23,6 +23,10 @@ input callbacks, and the shell thread.
   the event with a warning when the queue is full. Only `fsm_post()` writes to `fsm_msgq`.
 - Call the functions in `uplink.h` and the `state_*.h` headers, and `pipeline_stop()`, only from the state
   machine thread. `pipeline_stop()` blocks until a running step ends.
+- Call `ble_adv_bonded()`, `ble_adv_pairing()`, `ble_adv_stop()` and `ble_adv_resume()` only from the state machine thread.
+  The Bluetooth thread does not start advertising: `recycled()` posts `STATE_EVENT_LINK_RELEASED`, and the state machine calls `ble_adv_resume()` only in a state with the radio on.
+  So a released link cannot restart advertising after SLEEP or SHUTDOWN stopped it.
+  Do not put a `k_mutex` around the advertising calls: `bt_le_adv_stop()` waits for an HCI answer that the Bluetooth thread delivers, so a mutex that both threads take deadlocks the host.
 - The sensor thread (`sensor_sampler`, priority `SENSOR_THREAD_PRIORITY`) samples the
   accelerometer between `sensor_sampling_begin()` and `sensor_sampling_end_wait()`. Its priority
   is above the pipeline queue's (a `BUILD_ASSERT` in `pipeline.c`), so the sample period holds

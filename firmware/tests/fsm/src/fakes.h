@@ -39,6 +39,7 @@ struct fake_calls {
     int ble_adv_bonded;
     int ble_adv_pairing;
     int ble_adv_stop;
+    int ble_adv_resume;
     int ble_disconnect;
     int ble_send;
     int pipeline_measure;

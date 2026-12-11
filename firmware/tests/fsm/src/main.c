@@ -602,6 +602,38 @@ ZTEST(fsm, test_long_press_while_measuring_is_ignored)
     }
 }
 
+ZTEST(fsm, test_released_link_resumes_advertising_only_with_the_radio_on)
+{
+    const state_top_e radio_on[] = { STATE_IDLE, STATE_MEASURING, STATE_PROCESSING, STATE_ERROR,
+                                     STATE_PAIRING };
+    const state_top_e radio_off[] = { STATE_BOOT, STATE_FAULT, STATE_SLEEP };
+
+    for (size_t i = 0; i < ARRAY_SIZE(radio_on); i++) {
+        before(NULL);
+        go_to(radio_on[i]);
+
+        const int resumed = fake_calls()->ble_adv_resume;
+
+        process(STATE_EVENT_LINK_RELEASED);
+        zassert_equal(fake_calls()->ble_adv_resume, resumed + 1,
+                      "LINK_RELEASED in %d: %d resumes, want 1", radio_on[i],
+                      fake_calls()->ble_adv_resume - resumed);
+        assert_state(radio_on[i], "LINK_RELEASED with the radio on");
+    }
+    for (size_t i = 0; i < ARRAY_SIZE(radio_off); i++) {
+        before(NULL);
+        go_to(radio_off[i]);
+        process(STATE_EVENT_LINK_RELEASED);
+        zassert_equal(fake_calls()->ble_adv_resume, 0, "LINK_RELEASED in %d resumed advertising",
+                      radio_off[i]);
+        assert_state(radio_off[i], "LINK_RELEASED with the radio off");
+    }
+    before(NULL);
+    shut_down_from(STATE_IDLE);
+    process(STATE_EVENT_LINK_RELEASED);
+    zassert_equal(fake_calls()->ble_adv_resume, 0, "LINK_RELEASED in SHUTDOWN resumed advertising");
+}
+
 ZTEST(fsm, test_link_lost_in_pairing_keeps_pairing_advertising)
 {
     go_to(STATE_PAIRING);

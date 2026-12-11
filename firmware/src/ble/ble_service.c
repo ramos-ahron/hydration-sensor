@@ -72,9 +72,12 @@ static void adv_start(void)
         case ADV_OFF:
             return;
     }
+    if (err == -EALREADY) {
+        return;
+    }
     if (err == -ENOMEM) {
         LOG_INF("Advertising deferred until the link is released");
-    } else if (err && err != -EALREADY) {
+    } else if (err) {
         LOG_ERR("Advertising start failed (err %d)", err);
     } else {
         LOG_INF("Advertising %s", mode == ADV_PAIRING ? "open for pairing" : "to bonded peers");
@@ -161,9 +164,7 @@ static void disconnected(struct bt_conn *conn, uint8_t reason)
 
 static void recycled(void)
 {
-    if (atomic_get(&adv_mode) != ADV_OFF && !atomic_ptr_get(&current_conn)) {
-        adv_start();
-    }
+    fsm_post(STATE_EVENT_LINK_RELEASED);
 }
 
 BT_CONN_CB_DEFINE(conn_cb) = {
@@ -330,6 +331,13 @@ void ble_adv_stop(void)
         return;
     }
     stop_adv();
+}
+
+void ble_adv_resume(void)
+{
+    if (atomic_get(&adv_mode) != ADV_OFF && !atomic_ptr_get(&current_conn)) {
+        adv_start();
+    }
 }
 
 int ble_disconnect(void)
