@@ -58,6 +58,18 @@ static uint16_t put_n(uint8_t tag, bool sent)
     return id;
 }
 
+static void save_meta(uint16_t next_id, uint16_t count, uint16_t slots)
+{
+    uint8_t meta[META_LEN] = { 0 };
+
+    sys_put_le16(next_id, &meta[0]);
+    sys_put_le16(count, &meta[2]);
+    sys_put_le32(record_lost_count(), &meta[4]);
+    sys_put_le16(record_session_id(), &meta[8]);
+    sys_put_le16(slots, &meta[10]);
+    zassert_ok(settings_save_one(ROOT "/meta", meta, sizeof(meta)));
+}
+
 static void delete_slot_of(uint16_t id)
 {
     char key[KEY_LEN];
@@ -141,17 +153,11 @@ ZTEST(record, test_next_unsent_from)
 
 ZTEST(record, test_next_unsent_id_wrap)
 {
-    const struct {
-        uint16_t next_id;
-        uint16_t count;
-        uint32_t lost;
-        uint16_t boot;
-    } near_wrap = { 65534, 0, 0, record_session_id() };
     uint8_t out[RECORD_MAX_LEN];
     size_t len;
     uint16_t id, ids[4];
 
-    zassert_ok(settings_save_one(ROOT "/meta", &near_wrap, sizeof(near_wrap)));
+    save_meta(65534, 0, SLOTS);
     zassert_ok(settings_load_subtree(ROOT));
     for (int i = 0; i < 4; i++) {
         ids[i] = put_n(i, false);
@@ -430,18 +436,6 @@ static void save_slot(uint16_t slot, bool sent)
 
     snprintf(key, sizeof(key), ROOT "/r/%u", slot);
     zassert_ok(settings_save_one(key, bytes, sizeof(bytes)), "save of slot %u failed", slot);
-}
-
-static void save_meta(uint16_t next_id, uint16_t count, uint16_t slots)
-{
-    uint8_t meta[META_LEN] = { 0 };
-
-    sys_put_le16(next_id, &meta[0]);
-    sys_put_le16(count, &meta[2]);
-    sys_put_le32(record_lost_count(), &meta[4]);
-    sys_put_le16(record_session_id(), &meta[8]);
-    sys_put_le16(slots, &meta[10]);
-    zassert_ok(settings_save_one(ROOT "/meta", meta, sizeof(meta)));
 }
 
 ZTEST(record, test_log_of_another_size_is_dropped)
