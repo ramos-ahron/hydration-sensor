@@ -602,7 +602,7 @@ Tracked in [#55](https://github.com/ramos-ahron/hydration-sensor/issues/55).
   Docker: Docker Desktop on WSL 2 with 8 CPUs and 31 GiB, the `hs-ci` image of `ci/Dockerfile`, NCS in the `hs-ncs` volume.
   The source is either the read-only bind mount of the repo (`/src`) or a copy in the `hs-out` volume.
   Flash: nRF52840 DK, J-Link serial `1050221418`, sector erase, the settings partition stays.
-- Method: [`build_time.ps1`](assets/operations/scripts/build_time.ps1) and [`build_time.sh`](assets/operations/scripts/build_time.sh) time each build from the start of `west build` to its exit.
+- Method: [`build_time_host.sh`](assets/operations/scripts/build_time_host.sh) and [`build_time.sh`](assets/operations/scripts/build_time.sh) time each build from the start of `west build` to its exit.
   A pristine build is `-p always`: it deletes the build folder and runs CMake, devicetree, Kconfig and every compile again.
   A no-op build runs `west build` with no change.
   A one-file build runs `west build` after a `touch` of `src/ui/led.c`.

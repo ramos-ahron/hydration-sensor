@@ -16,7 +16,7 @@ Every number in `results.md` comes from a file in `data/`, through `scripts/anal
 | `scripts/obench_host.py` | Drives the `ob` shell commands over the serial port and writes the captures. |
 | `scripts/drain.sh` | Builds a backlog of Records and lets the laptop drain it over BLE. |
 | `scripts/analyze.py` | Reads `data/` and writes `results.md` and the charts in `img/`. |
-| `scripts/build_time.ps1`, `scripts/build_time.sh` | Time pristine, no-op and one-file app builds on Windows and in the `hs-ci` container (O12). |
+| `scripts/build_time_host.sh`, `scripts/build_time.sh` | Time pristine, no-op and one-file app builds on the Windows host and in the `hs-ci` container (O12). |
 | `scripts/flash_time.ps1` | Times `west flash` and `nrfjprog` on the DK (O12). |
 | `scripts/console.py` | Renders parts of the serial captures as images in `img/`. |
 | `patches/0009` | The O13 timing probe in BOOT and in `crash_failure_record()`. It applies on `bb0f5f4` without the other patches. |
@@ -226,11 +226,11 @@ uv run --quiet --no-project --with matplotlib python scripts/console.py
 
 ### 11. Build and flash time (O12)
 
-On Windows, from the repo root, with Docker Desktop running and the DK connected:
+On Windows, from the repo root in Git Bash, with Docker Desktop running, the DK connected and `HS_NCS_ENV` set as in step 2:
 
-```powershell
-.\docs\assets\operations\scripts\build_time.ps1 -Repo (Get-Location).Path
-docker run --rm -v "${PWD}:/src:ro" -v hs-ncs:/ncs -v hs-out:/out -v "${PWD}\docs\assets\operations\scripts:/s:ro" hs-ci bash /s/build_time.sh
+```bash
+bash docs/assets/operations/scripts/build_time_host.sh "$PWD"
+MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W):/src:ro" -v hs-ncs:/ncs -v hs-out:/out -v "$(pwd -W)/docs/assets/operations/scripts:/s:ro" hs-ci bash /s/build_time.sh
 .\docs\assets\operations\scripts\flash_time.ps1
 ```
 
