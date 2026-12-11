@@ -166,6 +166,26 @@ def test_summary_passes_when_nothing_failed() -> None:
     assert md.startswith("# verify.sh: PASS\n")
 
 
+def test_flash_failure_headline_is_the_flash_error() -> None:
+    out = [
+        "Archived x.elf",
+        "error: No nRF52840 DK found by nrfutil. Connect the DK, or set HS_DK_SERIAL.",
+    ]
+    assert verify.flash_failure(out, 1) == (
+        "ci/flash.sh: No nRF52840 DK found by nrfutil. Connect the DK, or set HS_DK_SERIAL."
+    )
+
+
+def test_flash_failure_headline_is_the_last_error() -> None:
+    out = ["error: first", "Flashing the device image", "error: nrfutil device reset failed"]
+    assert verify.flash_failure(out, 1) == "ci/flash.sh: nrfutil device reset failed"
+
+
+def test_flash_failure_without_an_error_line_gives_the_exit_code() -> None:
+    assert verify.flash_failure(["Traceback (most recent call last):"], 2) == "ci/flash.sh: exit 2"
+    assert verify.flash_failure([], 1) == "ci/flash.sh: exit 1"
+
+
 def test_mirror_replaces_the_copy_without_build_folders(tmp_path: Path) -> None:
     src = tmp_path / "src"
     (src / "tests" / "build").mkdir(parents=True)

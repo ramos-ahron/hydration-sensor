@@ -142,6 +142,11 @@ def bad_suites(suites: Sequence[Suite], only_build: bool) -> list[Suite]:
     return [s for s in suites if s.status not in ok and s.status not in ("filtered", "skipped")]
 
 
+def flash_failure(out: list[str], code: int) -> str:
+    errors = [line.removeprefix("error: ") for line in out if line.startswith("error: ")]
+    return f"ci/flash.sh: {errors[-1] if errors else f'exit {code}'}"
+
+
 def flash_timeouts_only(bad: Sequence[Suite]) -> bool:
     return bool(bad) and all("flash" in s.reason.lower() for s in bad)
 
@@ -562,7 +567,7 @@ class Verifier:
         )
         if code != 0:
             last = "\n".join(out[-10:])
-            self.run.add("flash app", "FAIL", f"ci/flash.sh: exit {code}\n{last}", secs)
+            self.run.add("flash app", "FAIL", f"{flash_failure(out, code)}\n{last}", secs)
         else:
             self.run.add("flash app", "PASS", f"ci/flash.sh: {summary}", secs)
 
