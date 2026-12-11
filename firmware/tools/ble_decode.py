@@ -15,6 +15,9 @@ PRJ_CONF = SRC_DIR.parent / "prj.conf"
 
 REPAIR_WAIT_S = 60
 REPAIR_RETRY_S = 2
+CONNECT_ATTEMPTS = 3
+RETRY_SCAN_S = 10
+BOND_MISMATCH_TEXT = "Unreachable"
 
 FRAGMENT_HEADER = struct.Struct("<HHBB")
 
@@ -151,6 +154,10 @@ class Reassembler:
         return b"".join(received[i] for i in range(expected_count))
 
 
+def bond_mismatch(why):
+    return BOND_MISMATCH_TEXT in why
+
+
 def gap(last, session, sequence):
     previous = last.get(session)
     if previous is None:
@@ -232,6 +239,20 @@ async def run(name, record_uuid, count):
         return None
 
     why = await session(device)
+    for _ in range(CONNECT_ATTEMPTS - 1):
+        if why is None:
+            break
+        print(f"connect failed ({why}). Trying again in {REPAIR_RETRY_S} s.", flush=True)
+        await asyncio.sleep(REPAIR_RETRY_S)
+        found = await BleakScanner.find_device_by_name(name, timeout=RETRY_SCAN_S)
+        if found is None:
+            break
+        why = await session(found)
+    if why is not None and not bond_mismatch(why):
+        sys.exit(
+            f"connect failed ({why}). The host bond is kept. "
+            "Wake the device, keep it in range, then run again."
+        )
     if why is not None:
         print(
             f"connect failed ({why}). The bonds on the host and the device do not match. "
@@ -439,6 +460,13 @@ def test_reassembly():
         assert raises_value_error(Reassembler().feed, bad)
 
 
+def test_bond_mismatch():
+    mismatch = "Could not start notify on 0011: Unreachable"
+    assert bond_mismatch(mismatch), mismatch
+    for why in ["TimeoutError", "Device with address 84:FD:D1:E7:D5:64 was not found.", ""]:
+        assert not bond_mismatch(why), why
+
+
 def test_gaps():
     last: dict[int, int] = {}
     messages = [
@@ -471,10 +499,11 @@ def selftest():
         test_firmware_constants(pathlib.Path(tmp_dir))
     test_reassembly()
     test_gaps()
+    test_bond_mismatch()
     size = struct.calcsize(record_format(table.fields))
     print(
         f"selftest ok: v{table.version}, {size} B, {len(table.fields)} fields, crc, golden, "
-        "firmware constants, reassembly, gaps"
+        "firmware constants, reassembly, gaps, bond mismatch"
     )
 
 

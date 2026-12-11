@@ -65,10 +65,14 @@ A plain flash and a reset keep that partition.
 
 If one side loses its bond, the two sides no longer share a key:
 
-| Side that lost the bond                 | Symptom                                                                        | Recovery                                                                                                      |
-| --------------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| Board (erase, `hs ble unpair`)          | The decoder reports `connect failed (Could not start notify ... Unreachable)`. | The decoder removes the laptop bond. Long-press again, because the failed connection closed the first window. |
-| Laptop ("Hydration" removed in Windows) | The board logs `Pairing refused: window closed`.                               | Long-press. The board replaces its old bond for that laptop (`CONFIG_BT_SMP_ALLOW_UNAUTH_OVERWRITE`).         |
+| Side that lost the bond                 | Symptom                                                                        | Recovery                                                                                                                                            |
+| --------------------------------------- | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Board (erase, `hs ble unpair`)          | The decoder reports `connect failed (Could not start notify ... Unreachable)`. | The decoder removes the laptop bond. Long-press again, because the failed connection closed the first window.                                       |
+| Laptop ("Hydration" removed in Windows) | The board logs `Pairing refused: window closed`.                               | Long-press. The board replaces its old bond for that laptop (`CONFIG_BT_SMP_ALLOW_UNAUTH_OVERWRITE`).                                               |
+
+The decoder tries a failed connection up to 3 times, while the board still advertises.
+It removes the laptop bond only when the last error is the one in the first row.
+It keeps the bond for any other error, such as a timeout, a reset, or a board that went to SLEEP.
 
 The record CCC is the setting that turns on notifications for the record characteristic.
 The board sends records only after the central writes the record CCC on the current link.
