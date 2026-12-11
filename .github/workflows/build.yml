@@ -44,7 +44,7 @@ jobs:
 
       - name: Cache NCS workspace and toolchain
         id: cache-ncs
-        uses: actions/cache@v5
+        uses: actions/cache/restore@v5
         with:
           path: |
             ncs
@@ -71,7 +71,22 @@ jobs:
       - name: Install Zephyr SDK
         if: steps.cache-ncs.outputs.cache-hit != 'true'
         working-directory: ncs
-        run: west sdk install --version "$SDK_VERSION" --toolchains arm-zephyr-eabi
+        env:
+          GH_API_TOKEN: ${{ github.token }}
+        run: >-
+          west sdk install --version "$SDK_VERSION" --toolchains arm-zephyr-eabi
+          --personal-access-token "$GH_API_TOKEN"
+
+      - name: Save NCS workspace and toolchain
+        if: steps.cache-ncs.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            ncs
+            ~/zephyr-sdk-*
+            ~/.cmake/packages
+            ~/.cache/pip
+          key: ${{ steps.cache-ncs.outputs.cache-primary-key }}
 
       - name: Build
         working-directory: ncs
