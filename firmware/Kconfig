@@ -70,6 +70,9 @@ config RECORD_SLOTS
 	help
 	  Number of Records the Log holds in flash. When it is full, a new Record overwrites the
 	  oldest. It must be a power of 2, which a BUILD_ASSERT in storage/record.c checks.
+	  The Log stores this number. A device that boots a build with another value
+	  deletes its stored Records, keeps the next Record ID, and adds the unsent ones
+	  to the lost count.
 
 config RECORD_SETTINGS_ROOT
 	string "Settings root of the record store"

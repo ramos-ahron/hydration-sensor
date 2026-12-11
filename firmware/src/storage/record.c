@@ -16,14 +16,15 @@
 #define HDR          2
 #define SLOT_KEY_LEN 16
 #define SLOT_BUF_LEN (HDR + RECORD_MAX_LEN)
-#define META_PAD_LEN 2
-#define META_LEN     (3 * sizeof(uint16_t) + sizeof(uint32_t) + META_PAD_LEN)
+#define META_LEN     (4 * sizeof(uint16_t) + sizeof(uint32_t))
+#define SLOTS_MAX    1024
 
 struct record_meta {
     uint16_t next_id;
     uint16_t count;
     uint32_t lost;
     uint16_t boot;
+    uint16_t slots;
 };
 
 struct slot {
@@ -35,6 +36,9 @@ struct slot {
 LOG_MODULE_REGISTER(record, LOG_LEVEL_INF);
 
 BUILD_ASSERT(65536 % SLOTS == 0, "CONFIG_RECORD_SLOTS must be a power of 2");
+BUILD_ASSERT(SLOTS <= SLOTS_MAX, "CONFIG_RECORD_SLOTS is above SLOTS_MAX");
+BUILD_ASSERT(sizeof(ROOT "/r/") + 4 <= SLOT_KEY_LEN,
+             "CONFIG_RECORD_SETTINGS_ROOT is too long for a slot key of a larger Log");
 
 #define SLOT_DIGITS ((SLOTS - 1) < 10 ? 1 : ((SLOTS - 1) < 100 ? 2 : 3))
 
@@ -47,6 +51,8 @@ static struct record_meta m;
 static struct slot mirror[SLOTS];
 static bool inited;
 static bool fault;
+static uint16_t load_unsent;
+static uint16_t stale_slots;
 static K_MUTEX_DEFINE(lock);
 
 #ifdef CONFIG_RECORD_TEST_READ_FAULT
@@ -68,6 +74,8 @@ static void meta_decode(const uint8_t *in, struct record_meta *meta)
     meta->lost = sys_get_le32(in);
     in += sizeof(uint32_t);
     meta->boot = sys_get_le16(in);
+    in += sizeof(uint16_t);
+    meta->slots = sys_get_le16(in);
 }
 
 static void meta_encode(const struct record_meta *meta, uint8_t *out)
@@ -80,6 +88,13 @@ static void meta_encode(const struct record_meta *meta, uint8_t *out)
     sys_put_le32(meta->lost, out);
     out += sizeof(uint32_t);
     sys_put_le16(meta->boot, out);
+    out += sizeof(uint16_t);
+    sys_put_le16(meta->slots, out);
+}
+
+static bool slots_valid(uint16_t slots)
+{
+    return slots <= SLOTS_MAX && (slots & (slots - 1)) == 0;
 }
 
 static int set_cb(const char *key, size_t len, settings_read_cb read_cb, void *arg)
@@ -88,11 +103,16 @@ static int set_cb(const char *key, size_t len, settings_read_cb read_cb, void *a
 
     if (settings_name_steq(key, "meta", &next) && !next) {
         uint8_t bytes[META_LEN];
+        struct record_meta stored;
 
         if (len != META_LEN || read_cb(arg, bytes, sizeof(bytes)) != (ssize_t)META_LEN) {
             return -EIO;
         }
-        meta_decode(bytes, &m);
+        meta_decode(bytes, &stored);
+        if (!slots_valid(stored.slots)) {
+            return -EIO;
+        }
+        m = stored;
         m.count = MIN(m.count, SLOTS);
         return 0;
     }
@@ -101,17 +121,56 @@ static int set_cb(const char *key, size_t len, settings_read_cb read_cb, void *a
         unsigned long s = strtoul(next, NULL, 10);
         uint8_t hdr[HDR];
 
-        if (s < SLOTS && len >= HDR && read_cb(arg, hdr, HDR) == HDR) {
-            mirror[s] = (struct slot){ hdr[0], hdr[1], 1 };
+        if (len >= HDR && read_cb(arg, hdr, HDR) == HDR) {
+            if (!hdr[0]) {
+                load_unsent++;
+            }
+            if (s < SLOTS) {
+                mirror[s] = (struct slot){ hdr[0], hdr[1], 1 };
+            }
         }
     }
     return 0;
 }
-SETTINGS_STATIC_HANDLER_DEFINE(hs, ROOT, NULL, set_cb, NULL, NULL);
+
+static int commit_cb(void)
+{
+    if (m.slots != 0 && m.slots != SLOTS) {
+        LOG_WRN("Log written with %u slots, this build has %d: %u Records dropped, %u unsent",
+                m.slots, SLOTS, m.count, load_unsent);
+        stale_slots = MAX(stale_slots, m.slots);
+        m.lost += load_unsent;
+        m.count = 0;
+    }
+    m.slots = SLOTS;
+    load_unsent = 0;
+    return 0;
+}
+SETTINGS_STATIC_HANDLER_DEFINE(hs, ROOT, NULL, set_cb, commit_cb, NULL);
 
 static void slot_key(char key[SLOT_KEY_LEN], uint16_t id)
 {
     snprintf(key, SLOT_KEY_LEN, ROOT "/r/%u", id % SLOTS);
+}
+
+static int delete_stale_slots(void)
+{
+    char key[SLOT_KEY_LEN];
+
+    if (!stale_slots) {
+        return 0;
+    }
+    for (uint16_t s = 0; s < MAX(stale_slots, SLOTS); s++) {
+        snprintf(key, SLOT_KEY_LEN, ROOT "/r/%u", s);
+        if (settings_delete(key)) {
+            return -EIO;
+        }
+        if (s < SLOTS) {
+            mirror[s].valid = 0;
+        }
+    }
+    stale_slots = 0;
+    return 0;
 }
 
 static int rd_cb(const char *key, size_t len, settings_read_cb read_cb, void *arg, void *param)
@@ -200,6 +259,9 @@ int record_init(void)
         rc = settings_subsys_init();
         if (!rc) {
             rc = settings_load_subtree(ROOT);
+        }
+        if (!rc) {
+            rc = delete_stale_slots();
         }
         nm = m;
         nm.boot++;
@@ -390,6 +452,9 @@ int record_clear(void)
                 mirror[i].valid = 0;
             }
         }
+    }
+    if (!rc) {
+        rc = delete_stale_slots();
     }
     nm = m;
     nm.count = 0;

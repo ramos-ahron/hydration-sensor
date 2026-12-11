@@ -6,6 +6,7 @@
 
 #include <zephyr/settings/settings.h>
 #include <zephyr/sys/byteorder.h>
+#include <zephyr/sys/util.h>
 #include <zephyr/ztest.h>
 
 #define SLOTS CONFIG_RECORD_SLOTS
@@ -388,8 +389,8 @@ ZTEST(record, test_meta_bytes)
                   sys_get_le32(&meta[4]), record_lost_count());
     zassert_equal(sys_get_le16(&meta[8]), record_session_id(), "meta boot %u, want %u",
                   sys_get_le16(&meta[8]), record_session_id());
-    zassert_equal(sys_get_le16(&meta[10]), 0, "meta padding 0x%04x, want 0",
-                  sys_get_le16(&meta[10]));
+    zassert_equal(sys_get_le16(&meta[10]), SLOTS, "meta slot count %u, want %d",
+                  sys_get_le16(&meta[10]), SLOTS);
 }
 
 ZTEST(record, test_meta_of_another_length)
@@ -420,6 +421,84 @@ ZTEST(record, test_meta_count_above_the_log_size)
     zassert_equal(record_count(), SLOTS, "count %u after a meta count of %d, want the Log size %d",
                   record_count(), 2 * SLOTS, SLOTS);
     zassert_equal(record_next_id(), 3 * SLOTS, "next ID %u, want %d", record_next_id(), 3 * SLOTS);
+}
+
+static void save_slot(uint16_t slot, bool sent)
+{
+    const uint8_t bytes[HDR_LEN + 3] = { sent, 3, 7, 8, 9 };
+    char key[KEY_LEN];
+
+    snprintf(key, sizeof(key), ROOT "/r/%u", slot);
+    zassert_ok(settings_save_one(key, bytes, sizeof(bytes)), "save of slot %u failed", slot);
+}
+
+static void save_meta(uint16_t next_id, uint16_t count, uint16_t slots)
+{
+    uint8_t meta[META_LEN] = { 0 };
+
+    sys_put_le16(next_id, &meta[0]);
+    sys_put_le16(count, &meta[2]);
+    sys_put_le32(record_lost_count(), &meta[4]);
+    sys_put_le16(record_session_id(), &meta[8]);
+    sys_put_le16(slots, &meta[10]);
+    zassert_ok(settings_save_one(ROOT "/meta", meta, sizeof(meta)));
+}
+
+ZTEST(record, test_log_of_another_size_is_dropped)
+{
+    const uint16_t next_id = 5 * SLOTS;
+    char key[KEY_LEN];
+    uint8_t slot[HDR_LEN + 3];
+
+    save_slot(0, false);
+    save_slot(1, true);
+    save_slot(SLOTS, false);
+    save_meta(next_id, 3, 2 * SLOTS);
+    zassert_ok(settings_load_subtree(ROOT));
+    zassert_equal(record_count(), 0, "count %u after a Log of %d slots, want 0", record_count(),
+                  2 * SLOTS);
+    zassert_equal(record_unsent_count(), 0, "unsent %u after a Log of %d slots, want 0",
+                  record_unsent_count(), 2 * SLOTS);
+    zassert_equal(record_lost_count(), 2, "lost %u after dropping 2 unsent Records, want 2",
+                  record_lost_count());
+    zassert_equal(record_next_id(), next_id, "next ID %u after a Log of %d slots, want %u",
+                  record_next_id(), 2 * SLOTS, next_id);
+    zassert_equal(put_n(1, false), next_id, "the first put after the drop did not get ID %u",
+                  next_id);
+
+    zassert_ok(record_clear());
+    snprintf(key, sizeof(key), ROOT "/r/%d", SLOTS);
+    zassert_true(settings_load_one(key, slot, sizeof(slot)) <= 0,
+                 "clear left slot %d of the larger Log in flash", SLOTS);
+}
+
+ZTEST(record, test_log_of_the_same_size_is_kept)
+{
+    save_slot(0, false);
+    save_meta(1, 1, SLOTS);
+    zassert_ok(settings_load_subtree(ROOT));
+    zassert_equal(record_count(), 1, "count %u after a Log of %d slots, want 1", record_count(),
+                  SLOTS);
+    zassert_equal(record_unsent_count(), 1, "unsent %u, want 1", record_unsent_count());
+    zassert_equal(record_lost_count(), 0, "lost %u, want 0", record_lost_count());
+}
+
+ZTEST(record, test_meta_with_a_bad_slot_count)
+{
+    const uint16_t bad[] = { 3, 2048 };
+    uint16_t next_id;
+
+    (void)put_n(1, false);
+    next_id = record_next_id();
+    for (size_t i = 0; i < ARRAY_SIZE(bad); i++) {
+        save_meta(500, 0, bad[i]);
+        zassert_ok(settings_load_subtree(ROOT));
+        zassert_equal(record_next_id(), next_id,
+                      "next ID %u after a meta with %u slots, want %u as before", record_next_id(),
+                      bad[i], next_id);
+        zassert_equal(record_count(), 1, "count %u after a meta with %u slots, want 1",
+                      record_count(), bad[i]);
+    }
 }
 
 ZTEST(record, test_unsent_counts_a_slot_outside_the_live_range)
