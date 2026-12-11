@@ -90,7 +90,8 @@ The device image at HEAD is 314084 B of flash and 50432 B of RAM.
 
 - Status: Kept
 - Date: 2026-12-06, measured again 2026-12-08
-- Code: `record_put()` from `store_result()` in `fsm/state_measurement.c`, and `record_mark_sent()` from `uplink_process_event()` in `fsm/uplink.c`.
+- Code: `record_put()` from `state_processing_store_result()` in `fsm/state_processing.c`, and `record_mark_sent()` from `uplink_process_event()` in `uplink/uplink.c`.
+  When this was measured, the two calls were in `store_result()` in `fsm/state_measurement.c` and in `fsm/uplink.c`, which is where the bench patches apply.
   Both run on the state machine thread, so their run time is the time the state machine cannot handle an event.
 
 ### Measurement of 2026-12-08
