@@ -30,13 +30,13 @@ jobs:
       - uses: actions/checkout@v5
         with:
           path: app
+          fetch-depth: 2
           persist-credentials: false
 
       - name: Choose the checks for this event
         id: scope
         env:
           EVENT: ${{ github.event_name }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           if [ "$EVENT" != pull_request ]; then
             echo "gate=true" >> "$GITHUB_OUTPUT"
@@ -44,8 +44,7 @@ jobs:
             exit 0
           fi
           echo "full=false" >> "$GITHUB_OUTPUT"
-          git -C app fetch --quiet --depth=1 origin "$BASE_SHA"
-          changed=$(git -C app diff --name-only "$BASE_SHA" HEAD)
+          changed=$(git -C app diff --name-only HEAD^1 HEAD)
           if grep -qE '^(firmware/|ci/|\.github/workflows/build\.yml$|\.clang-tidy$)' <<<"$changed"; then
             echo "gate=true" >> "$GITHUB_OUTPUT"
           else
