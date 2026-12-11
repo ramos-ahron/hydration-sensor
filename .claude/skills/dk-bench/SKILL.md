@@ -11,10 +11,10 @@ Below, `<serial>` and `<port>` stand for them.
 
 ## One command
 
-On Windows, from the repo root, run the app build, every suite on the DK and the format and comment checks with:
+From the repo root in Git Bash, run the app build, every suite on the DK and the format and comment checks with:
 
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File ci/verify.ps1
+```bash
+bash ci/verify.sh
 ```
 
 It finds the NCS version, the toolchain, the DK and its shell port by itself.
@@ -42,7 +42,7 @@ bash ci/linux-docker.sh build -p always
 - It builds the working tree in the `hs-ci` container in about 67 s pristine and 8.5 s after a one-file edit, against 155 s and 11 s for `west build` on Windows (`docs/OPERATIONS.md` O12).
 - It needs no copy to a short path and no toolchain environment.
   Its `zephyr.bin` is the same as a Windows build's.
-- It copies `merged.hex`, `zephyr.elf` and `.config` to `C:\ncs\tmp\lx\app` (`HS_EXPORT`).
+- It copies `merged.hex`, `zephyr.elf` and `.config` to `C:/ncs/tmp/lx/app` (`HS_EXPORT`).
 - Leave out `-p always` for an incremental build after a source edit.
 - Bench build: `bash ci/linux-docker.sh build -p always -- -DEXTRA_CONF_FILE=prj_bench.conf`.
   The next build keeps the bench config until a `-p always` build without it.
@@ -77,7 +77,7 @@ bash ci/flash.sh
 ```
 
 - It finds the nRF52840 DK (or uses `HS_DK_SERIAL`), programs with a sector erase and a read-back verify, enables the reset pin, and does a pin reset.
-  It takes about 14.5 s with `nrfutil` and 17.5 s with `nrfjprog` (`docs/OPERATIONS.md` O12).
+  It takes about 15 s with `nrfutil` and 17.5 s with `nrfjprog` (`docs/OPERATIONS.md` O12).
 - It uses the `nrfutil` of an installed nRF Connect toolchain, and `nrfjprog` when there is none.
 - It refuses a bench image unless you pass `--bench`.
 - The sector erase keeps the settings partition, so the bonds and the Log survive.
@@ -85,8 +85,8 @@ bash ci/flash.sh
   It removes the bonds and the Log.
   Ask first, and say so in the report.
   The laptop then keeps a stale bond: forget "Hydration" in the Bluetooth settings and pair again.
-- To flash a `west build` output instead, use `.\ci\flash.ps1 -Build <out>`.
-  Without `ci/flash.ps1`: `nrfjprog --program <out>/merged.hex --sectorerase --verify -r -s <serial>`.
+- To flash a `west build` output instead, use `bash ci/flash.sh --build <out>`.
+  Without `ci/flash.sh`: `nrfjprog --program <out>/merged.hex --sectorerase --verify -r -s <serial>`.
 - A "watchdog reset" warning on the first boot after that `nrfjprog -r` flash is expected.
   `nrfjprog --pinreset -s <serial>` clears it.
   `ci/flash.sh` ends with a pin reset, so its image boots without it.

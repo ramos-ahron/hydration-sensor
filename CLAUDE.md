@@ -11,7 +11,8 @@ The firmware is in `firmware/`. `analysis/` holds only an empty README so far.
 - Python host tools in `firmware/tools/`, run with `uv`: `ble_decode.py` (BLE central and decoder, uses bleak), `comment_ratchet.py`, `kconfig_refs.py` and `size_budget.py`.
   The root `pyproject.toml` is a uv workspace; ruff, mypy (strict) and pytest check every Python file.
 - clang-tidy 23.1.3 through CodeChecker on the app build (`.clang-tidy`), and libFuzzer targets in `firmware/fuzz/`.
-- `ci/linux.sh` runs the Linux-only tasks in CI and, through `ci/linux.ps1`, in Docker on Windows.
+- `ci/linux.sh` runs the Linux-only tasks in CI and, through `ci/linux-docker.sh`, in Docker on Windows.
+  `ci/flash.sh` and `ci/verify.sh` are bash entry points to the Python in `ci/tools/` (a uv workspace member, tested in `ci/tests/`).
 - GitHub Actions: `build.yml`, `format.yml` (clang-format, comment ratchet, hook selftests) and `lint.yml` (Python, workflows, shell scripts).
   On a pull request that changes `firmware/`, `ci/`, `build.yml` or `.clang-tidy`, `build.yml` runs the app build, size budget, bench-hook check, clang-tidy, twister, sanitizers and `CONFIG_` check; on other pull requests it runs none of them and passes.
   On a push to `main`, every Monday and on a manual run, it also runs the enum-names-off, bench and Crash-report-off builds, coverage and the three fuzz targets.
@@ -39,10 +40,11 @@ bash ci/linux-docker.sh build
 bash ci/flash.sh
 ```
 
-To build and flash the app on Windows, use `.\ci\linux.ps1 build` and `.\ci\flash.ps1` instead of `west build` and `west flash`: they are faster and need no toolchain environment.
-`.\ci\flash.ps1 -EraseAll` also deletes the Log and the bonds; ask first.
+To build and flash the app on Windows, use `bash ci/linux-docker.sh build` and `bash ci/flash.sh` instead of `west build` and `west flash`: they are faster and need no toolchain environment.
+`bash ci/flash.sh --erase-all` also deletes the Log and the bonds; ask first.
+`ci/flash.sh` and `ci/verify.sh` take `--help`.
 
-On Windows with a DK, `ci/verify.ps1` runs the app build (in Docker), every suite on the DK, the size budget, the `CONFIG_` check, the comment ratchet and the format check in one command (see the `dk-bench` skill).
+On Windows with a DK, `bash ci/verify.sh` runs the app build (in Docker), every suite on the DK, the size budget, the `CONFIG_` check, the comment ratchet and the format check in one command (see the `dk-bench` skill).
 Machine paths and personal preferences belong in `CLAUDE.local.md`.
 
 ## Architecture
@@ -154,7 +156,7 @@ If your output contradicts a rule in `.claude/rules/`, say so explicitly instead
 | `.claude/settings.json` | Model, permissions and hooks for everyone. Put your own overrides in `.claude/settings.local.json` (git ignores it). |
 | `.claude/rules/` | The coding standards, one file per topic, loaded by path. |
 | `.claude/commands/` | `/check`, `/review-change`, `/integrate`. |
-| `.claude/skills/` | `dk-bench` (board work with `ci/verify.ps1`), `firmware-tdd` (test list first), `ponytail` (simplest durable design), `github-issues`, `delete-comment`. They load only when the task needs them. |
+| `.claude/skills/` | `dk-bench` (board work with `ci/verify.sh`), `firmware-tdd` (test list first), `ponytail` (simplest durable design), `github-issues`, `delete-comment`. They load only when the task needs them. |
 | `.claude/agents/` | `firmware-reviewer`, `hardware-verifier`, `docs-checker`. |
 | `.claude/hooks/` | `guard_bash.py` blocks destructive git and baseline writes; `after_edit.py` formats C files and reports new comments. |
 | `.mcp.json` | The Atlassian (Jira) MCP server. Each person approves it once and signs in with `/mcp`. GitHub goes through the `gh` CLI. |

@@ -82,7 +82,8 @@ firmware/
 └── tools/                host tools: ble_decode.py, crash_decode.py, comment_ratchet.py, kconfig_refs.py, size_budget.py
 ```
 
-The Linux runner and the Windows scripts are in `ci/` at the repo root: `linux.sh`, `linux.ps1`, `verify.ps1`, `flash.ps1`, `dk.ps1`, `Dockerfile`, `requirements.txt` and `codechecker_review.yaml`.
+The Linux runner and the host scripts are in `ci/` at the repo root: `linux.sh`, `linux-docker.sh`, `flash.sh`, `verify.sh`, `Dockerfile`, `requirements.txt` and `codechecker_review.yaml`.
+`flash.sh` and `verify.sh` only start the Python in `ci/tools/` (`dk.py`, `flash.py`, `verify.py`), whose tests are in `ci/tests/`.
 
 - Each module is one directory under `src/`. A `.c` file and its public `.h` file have the same
   base name and live in the same directory.

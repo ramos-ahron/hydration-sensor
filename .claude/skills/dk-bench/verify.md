@@ -21,17 +21,19 @@ A change uses the layers that its tier and its claim need.
 A comment-only change stops after layers 1 to 3.
 A change to what the device does also goes through layer 5 or 6.
 
-## ci/verify.ps1: layers 1 to 3 in one command
+## ci/verify.sh: layers 1 to 3 in one command
 
-`ci/verify.ps1` runs on Windows PowerShell 5.1 with Docker Desktop and the nRF Connect SDK installed.
-It builds the app in Docker with `ci/linux.ps1 build -p always`, copies `firmware/` to a short folder, builds and runs every suite on the DK from that copy, checks the image size and the `CONFIG_` references, runs the comment ratchet and the CI format check, and prints one summary.
+`ci/verify.sh` runs in Git Bash with Docker Desktop, uv and the nRF Connect SDK installed.
+It builds the app in Docker with `ci/linux-docker.sh build -p always`, copies `firmware/` to a short folder, builds and runs every suite on the DK from that copy, checks the image size and the `CONFIG_` references, runs the comment ratchet and the CI format check, and prints one summary.
 The Docker build and the copy both use the working tree as it is, including uncommitted changes.
+The script is a short bash entry point; the work is done by `ci/tools/verify.py`, which `uv` runs in the workspace environment.
 
-```powershell
-.\ci\verify.ps1
+```bash
+bash ci/verify.sh
 ```
 
-From Git Bash: `powershell -NoProfile -File ci/verify.ps1`.
+Run it from Git Bash.
+In PowerShell, `bash` can start WSL instead of Git Bash, and WSL has no access to the DK's COM port or to `C:\ncs`.
 
 A full run took about 9 minutes on the reference laptop (2026-12-05): 2 for the app build and 7 for 10 suites on the DK.
 
@@ -39,40 +41,44 @@ A full run took about 9 minutes on the reference laptop (2026-12-05): 2 for the 
 
 | Setting          | Found from                                                                | Override                          |
 | ---------------- | ------------------------------------------------------------------------- | --------------------------------- |
-| Firmware folder  | `firmware/` in the git checkout that holds the script; the app build needs exactly that folder | `-Source` with `-NoApp` |
+| Firmware folder  | `firmware/` in the git checkout that holds the script; the app build needs exactly that folder | `--source` with `--no-app` |
 | NCS version      | `NCS_VERSION` in `.github/workflows/build.yml`                            |                                   |
-| NCS install root | `C:\ncs`                                                                  | `-NcsRoot`, `HS_NCS_ROOT`         |
-| West workspace   | `<root>\<version>`                                                        | `-Ncs`, `HS_NCS`                  |
-| Toolchain        | the bundle that `<root>\toolchains\toolchains.json` lists for the version | `-Toolchain`, `HS_TOOLCHAIN`      |
-| Work folder      | `<root>\tmp\v`                                                            | `-Work`, `HS_WORK`                |
-| DK serial        | the only nRF52840 DK that `ci/dk.ps1` finds (`nrfutil`, else `nrfjprog`)  | `-DkSerial`, `HS_DK_SERIAL`       |
-| DK shell port    | the J-Link CDC port of that DK on USB interface `MI_00` (VCOM0)           | `-DkPort`, `HS_DK_PORT`           |
-| clang-format     | `clang-format` on PATH, checked against the version `format.yml` pins     | `-ClangFormat`, `HS_CLANG_FORMAT` |
+| NCS install root | `C:\ncs`                                                                  | `--ncs-root`, `HS_NCS_ROOT`       |
+| West workspace   | `<root>/<version>`                                                        | `--ncs`, `HS_NCS`                 |
+| Toolchain        | the bundle that `<root>/toolchains/toolchains.json` lists for the version | `--toolchain`, `HS_TOOLCHAIN`     |
+| Work folder      | `<root>/tmp/v`                                                            | `--work`, `HS_WORK`               |
+| DK serial        | the only nRF52840 DK that `ci/tools/dk.py` finds (`nrfutil`, else `nrfjprog`) | `--dk-serial`, `HS_DK_SERIAL` |
+| DK shell port    | the SEGGER serial port of that DK on USB interface 0 (VCOM0), from pyserial | `--dk-port`, `HS_DK_PORT`       |
+| clang-format     | `clang-format` on PATH, checked against the version `format.yml` pins     | `--clang-format`, `HS_CLANG_FORMAT` |
 
-With more than one DK connected, pass `-DkSerial`.
-`-SelfTest` checks the toolchain, version and port lookups without the board.
+With more than one DK connected, pass `--dk-serial`.
+The tests in `ci/tests/` check the toolchain, version and port lookups without the board; `uv run pytest` runs them.
 
 ### Options
 
 | Option                                      | What it does                                                                                                         |
 | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `-Scenario hs.record,hs.uplink`             | Runs only these suites. The default is every suite.                                                                  |
-| `-BuildOnly`                                | Builds the suites with `--build-only` and does not use the DK.                                                       |
-| `-PreBuild`                                 | Builds every suite before the device run. Use it after a merge with conflicts: it finds a link error without the DK. |
-| `-RetryFlashTimeout`                        | Runs the failed suites once more when every failure was a flash timeout. The summary keeps both results.             |
-| `-FlashApp`                                 | Flashes the Docker build at the end with `ci/flash.ps1`, using the `nrfutil` of the toolchain it resolved: sector erase, verify, reset pin enabled, pin reset. With `-AppArgs` it allows a bench image. |
-| `-AppArgs '-DEXTRA_CONF_FILE=prj_bench.conf'` | Passes CMake arguments to the app build. Quote each one: PowerShell splits an unquoted argument that starts with `-` at its first dot. |
-| `-NoApp`, `-NoTests`, `-NoFormat`           | Skips that step.                                                                                                     |
-| `-SilenceMinutes 15`                        | How long a step can print nothing before the script stops it and marks it HUNG.                                      |
+| `--scenario hs.record,hs.uplink`            | Runs only these suites. Repeat it or separate names with commas. The default is every suite.                         |
+| `--build-only`                              | Builds the suites with `--build-only` and does not use the DK.                                                       |
+| `--pre-build`                               | Builds every suite before the device run. Use it after a merge with conflicts: it finds a link error without the DK. |
+| `--retry-flash-timeout`                     | Runs the failed suites once more when every failure was a flash timeout. The summary keeps both results.             |
+| `--flash-app`                               | Flashes the Docker build at the end with `ci/flash.sh`, using the `nrfutil` of the toolchain it resolved: sector erase, verify, reset pin enabled, pin reset. With app build arguments it allows a bench image. |
+| `-- -DEXTRA_CONF_FILE=prj_bench.conf`       | Everything after `--` goes to the app build as CMake arguments.                                                      |
+| `--no-app`, `--no-tests`, `--no-format`     | Skips that step.                                                                                                     |
+| `--silence-minutes 15`                      | How long a step can print nothing before the script stops it and marks it HUNG.                                      |
+
+`bash ci/verify.sh --help` lists them.
+Git Bash rewrites an argument that holds an absolute POSIX path, such as `-DX=/src/y`, into a Windows path before the script sees it.
+Give CMake arguments relative paths, or run with `MSYS2_ARG_CONV_EXCL='*'`.
 
 ### Typical runs
 
-| Goal                                                                  | Command                                             |
-| --------------------------------------------------------------------- | --------------------------------------------------- |
-| Check a change before you commit it                                   | `verify.ps1`                                        |
-| Check a merge that had conflicts, then leave the merged app on the DK | `verify.ps1 -PreBuild -RetryFlashTimeout -FlashApp` |
-| Check that everything builds when the DK is busy or missing           | `verify.ps1 -BuildOnly`                             |
-| Run one suite again after a test fix                                  | `verify.ps1 -NoApp -NoFormat -Scenario hs.uplink`   |
+| Goal                                                                  | Command                                                            |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Check a change before you commit it                                   | `bash ci/verify.sh`                                                |
+| Check a merge that had conflicts, then leave the merged app on the DK | `bash ci/verify.sh --pre-build --retry-flash-timeout --flash-app`  |
+| Check that everything builds when the DK is busy or missing           | `bash ci/verify.sh --build-only`                                   |
+| Run one suite again after a test fix                                  | `bash ci/verify.sh --no-app --no-format --scenario hs.uplink`      |
 
 ### Result
 
@@ -87,24 +93,23 @@ The logs stay in the work folder: `app-build.log` for the app build, `t.log` for
 - It builds the app in Docker, because a pristine Docker build is about 3 times faster than a Windows build and gives the same `zephyr.bin` (`docs/OPERATIONS.md` O12 and O14).
   The suites still build on Windows, because twister flashes them from their build folders, and a Docker build folder holds Linux paths.
 - It builds the suites in a short copy because the repo path breaks Windows MAX_PATH ("opening dependency file ... .obj.d"), and a long output folder can hang the assembler. Keep folder names short.
-- It sets the toolchain environment from `environment.json` and sets `PYTHONHOME` to the toolchain's `opt\bin`. Without that, the toolchain Python loads the user's own Python and fails with "class must define a '_type_' attribute".
-- It finds clang-format before it puts the toolchain on PATH, because the toolchain's clang-format 17 cannot read `.clang-format`. It restores the user's Python variables for the format step, because the pip clang-format launcher needs them.
+- It builds the toolchain environment from `environment.json` and sets `PYTHONHOME` to the toolchain's `opt\bin`. Without that, the toolchain Python loads the user's own Python and fails with "class must define a '_type_' attribute".
+  It passes that environment only to `west`, so clang-format, the Docker build and the repo scripts run in the user's own environment. The toolchain's clang-format 17 cannot read `.clang-format`, and the pip clang-format launcher needs the user's Python variables.
 - Device runs use `--pinreset`. The app's hardware watchdog survives the soft reset that `west flash` does, so without a pin reset the first suite is reset and its output spills into the next ("Testsuite mismatch", "RunID mismatch").
-- `$ErrorActionPreference` is `Continue`, because Windows PowerShell turns any stderr line of a native tool into a terminating error. Each step checks exit codes itself.
-- Git Bash passes both `HOME` and `Home` to a child process, and Windows PowerShell 5.1 then fails in `Start-Process`. The script keeps one of each name, with the Windows path.
-- It holds `verify.lock` open in the work folder, so a second run in the same folder stops at once with exit code 1. Windows closes the file when the process dies, so a killed run leaves no stale lock.
+- It finds the shell port with pyserial, which reports the DK's J-Link serial number and the USB interface of each port; the shell is on interface 0.
+- It holds a lock on `verify.lock` in the work folder, so a second run in the same folder stops at once with exit code 1. The lock goes with the process, so a killed run leaves no stale lock.
 - It deletes the old `summary.md` when it starts, so a `summary.md` always comes from the last run that finished.
 
 ### The size budget and the `CONFIG_` check
 
 - `firmware/tools/size_budget.py` measures the default image as the linker's memory report does (the `FLASH:` and `RAM:` lines of the build) and fails when either is over `firmware/size_budget.json`.
   A change that makes the image bigger than the budget runs `size_budget.py --update <build>` and commits the new budget, so the growth shows in the diff.
-  The step is skipped when `-AppArgs` changes the image.
+  The step is skipped when app build arguments change the image.
 - `firmware/tools/kconfig_refs.py` fails when a tracked C, header, CMake or overlay file under `firmware/` names a `CONFIG_` symbol that no Kconfig defines.
   `IS_ENABLED(CONFIG_TYPO)` compiles and is always 0, so nothing else finds the typo.
   A `.conf` file needs no check: the build stops on an undefined symbol there.
   It reads the Kconfig files that each twister build folder read, plus their `.config` for symbols that Kconfig templates generate.
-  The Docker app build holds Linux paths, so `ci/linux.sh build` writes the app's symbols to `kconfig_symbols.txt` in the export folder with `kconfig_refs.py --write-symbols`, and `verify.ps1` passes that file with `--symbols`.
+  The Docker app build holds Linux paths, so `ci/linux.sh build` writes the app's symbols to `kconfig_symbols.txt` in the export folder with `kconfig_refs.py --write-symbols`, and `verify.py` passes that file with `--symbols`.
   CI runs it on the ARM builds and the `native_sim` builds, so it also knows the `native_sim`-only symbols.
 
 ### What it does not do
@@ -143,6 +148,7 @@ It does not run `native_sim`; `ci/linux-docker.sh` does (layer 9).
 
 `bash ci/linux-docker.sh <task>` builds the image from `ci/Dockerfile` only when the image's `hs.dockerfile` label is not the SHA-256 of `ci/Dockerfile`, then runs `ci/linux.sh <task>` in a container.
 CI runs the same `ci/linux.sh` tasks, so a local pass means the same commands passed.
+In Git Bash it sets `MSYS_NO_PATHCONV=1`, so the container paths in `-v` are not rewritten to Windows paths.
 The container mounts the repo read-only; the NCS workspace and the build output stay in the Docker volumes `hs-ncs` and `hs-out`.
 
 | Task              | What it runs                                                       | Time on the reference laptop |
@@ -164,7 +170,7 @@ Run `bash ci/linux-docker.sh build -p always` to return to the default image.
 After a change of `NCS_VERSION` or `SDK_VERSION`, run `bash ci/linux-docker.sh setup` again, then `bash ci/linux-docker.sh build -p always`.
 It checks out the new NCS tag in the `nrf` repo and updates the workspace, and it installs a new SDK.
 Until then `build` and `tidy` use the old NCS, and stop with a missing Zephyr SDK after an SDK change.
-`ci/flash.ps1` flashes that `merged.hex` to the DK from Windows with a sector erase and a read-back verify, then a pin reset.
+`ci/flash.sh` flashes that `merged.hex` to the DK from Windows with a sector erase and a read-back verify, then a pin reset.
 It uses the `nrfutil` of an nRF Connect toolchain under `C:\ncs\toolchains` (or `HS_NCS_ROOT`), and `nrfjprog` when there is none.
 `ci/flash.sh --erase-all` erases the whole chip first, so the Log and the bonds are deleted; with `nrfutil` it takes about 8 s.
 The nRF Connect extension cannot flash this build: `west flash` rebuilds first, and the build folder holds Linux paths.

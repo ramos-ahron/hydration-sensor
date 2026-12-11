@@ -16,7 +16,7 @@ Do not edit tracked files. Make copies under the short work path, never in the r
 ## Steps
 
 1. Note the commit and whether the working tree is clean (`git status --short`, `git rev-parse HEAD`).
-2. Run the checks the caller asked for, or by default `ci/verify.ps1` (see the `dk-bench` skill): the app build, every suite on the DK, and the format and comment checks.
+2. Run the checks the caller asked for, or by default `bash ci/verify.sh` (see the `dk-bench` skill): the app build, every suite on the DK, and the format and comment checks.
 3. Run long commands in the background with a timeout, and watch for a step that prints nothing for 15 minutes.
 4. Leave the default app flashed on the DK at the end, unless the caller says otherwise.
 

@@ -16,8 +16,8 @@
 - [ ] Each `.c` file follows the order in `code-style.md`, and public functions match the header order.
 - [ ] The firmware builds for `nrf52840dk/nrf52840` and twister passes on `native_sim`.
 - [ ] Every new public function has a module prefix.
-- [ ] Every `CONFIG_` symbol that the code uses exists in `Kconfig` (or upstream). `kconfig_refs.py` checks this in CI and in `verify.ps1`.
-- [ ] clang-tidy reports nothing (`ci/linux.ps1 tidy`). A report that is correct code goes into `ci/codechecker_review.yaml` by hash, with the reason.
+- [ ] Every `CONFIG_` symbol that the code uses exists in `Kconfig` (or upstream). `kconfig_refs.py` checks this in CI and in `ci/verify.sh`.
+- [ ] clang-tidy reports nothing (`bash ci/linux-docker.sh tidy`). A report that is correct code goes into `ci/codechecker_review.yaml` by hash, with the reason.
 - [ ] Every failing call is handled or cast to `(void)` on purpose.
 - [ ] State that is shared between contexts is protected, and ISR paths do not block.
 - [ ] No heap, no magic numbers, units in names.
