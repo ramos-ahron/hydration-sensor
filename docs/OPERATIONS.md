@@ -4,6 +4,10 @@ This file records each performance question the team measured, and what it decid
 An optimization earns its place with a number (`principles.md`, "Optimize from evidence").
 Read this file before you propose a new thread, queue, cache or other optimization: the question may already have an answer.
 
+The `ci/` scripts named below were PowerShell (`linux.ps1`, `flash.ps1`, `verify.ps1`) when the times were taken.
+They are `ci/linux-docker.sh`, `ci/flash.sh` and `ci/verify.sh` now, with the same steps, and this file uses the current names.
+The row names in `data/*.csv` keep the old ones.
+
 ## Summary
 
 | ID | Question | Before | Change | After | Status |
@@ -19,9 +23,9 @@ Read this file before you propose a new thread, queue, cache or other optimizati
 | O9 | Does motion sampling need its own thread? | MEASURING 1332 ms, 0 samples in the sweep | Sensor thread during the sweep (`b297be2`) | 1012 ms, 97 samples in the sweep | Kept |
 | O10 | Does the Log need a RAM copy of the sent flags? | `record_unsent` 2772 ms | RAM mirror (since `f80eeab`) | 0.03 ms | Kept |
 | O11 | Can a flash page erase trip the watchdog? | 4 watchdog resets in 7 store runs of 300 Log write passes | `CONFIG_TASK_WDT_HW_FALLBACK_DELAY=200` | 0 resets in 7 runs; 4 in 7 runs before, same image otherwise | Kept |
-| O12 | Is the app build or flash faster in Docker than on Windows? | Pristine build median 155 s, flash 17.5 s | Build in the `hs-ci` container | `ci/linux.ps1 build` 67 s pristine, 8.5 s one file, flash 17.3 s | Kept |
+| O12 | Is the app build or flash faster in Docker than on Windows? | Pristine build median 155 s, flash 17.5 s | Build in the `hs-ci` container | `ci/linux-docker.sh build` 67 s pristine, 8.5 s one file, flash 17.3 s | Kept |
 | O13 | How long do the Crash report and the Failure report block the state machine? | - | Crash report module (`55587e1`, `a4d2101`) | Boot: 2.3 to 5.3 ms, or 25 to 33 ms with a report to save. ERROR or FAULT entry: 31 to 40 ms. Up to 137 ms with a page erase | Measured |
-| O14 | Can `ci/verify.ps1` and `ci/linux.ps1` start faster? | `verify.ps1` app build 225 s on Windows; `linux.ps1 build` with no change 4.0 s | App build in Docker; `docker build` only when `ci/Dockerfile` changed | App build 75 s; no-change build 2.2 s | Kept |
+| O14 | Can `ci/verify.sh` and `ci/linux-docker.sh` start faster? | `verify.sh` app build 225 s on Windows; `linux-docker.sh build` with no change 4.0 s | App build in Docker; `docker build` only when `ci/Dockerfile` changed | App build 75 s; no-change build 2.2 s | Kept |
 | O15 | Which boot step sets the main thread's stack peak? | 960 B at boot, not traced | - | 984 of 2048 B, set by `ble_init()`; normal use adds nothing | Measured |
 
 The data, scripts and steps for every number dated 2026-12-08 are in [`docs/assets/operations/`](assets/operations/README.md).
@@ -622,7 +626,7 @@ Tracked in [#55](https://github.com/ramos-ahron/hydration-sensor/issues/55).
 | Extra cost of a Docker build from Windows | Time |
 |---|---|
 | `docker run --rm hs-ci true` | 1.4 to 1.5 s |
-| `docker build --quiet` with a warm cache, which `ci/linux.ps1` runs each call | 2.3 to 2.6 s |
+| `docker build --quiet` with a warm cache, which `ci/linux-docker.sh` runs each call | 2.3 to 2.6 s |
 
 | Flash from Windows | Runs |
 |---|---|
@@ -637,7 +641,7 @@ Findings:
   With the 3.9 s of container start and image check, the Docker build is about 8 s, so this gain is small.
 - The Docker image used SDK 0.17.4, and its app image is 60 B smaller than the Windows image (314040 B against 314100 B of flash).
   With SDK 0.17.0 in Docker, `zephyr.bin` has the same SHA-256 as the Windows build.
-  A Docker build script must pin SDK 0.17.0 to flash the same image as `verify.ps1` builds.
+  A Docker build script must pin SDK 0.17.0 to flash the same image as `verify.sh` builds.
 - ccache gives no gain on a pristine build: the warm runs took 54 and 60 s, against 50 s without ccache.
   Only 22.7 % of the compiles were hits.
   The cause was not investigated.
@@ -651,21 +655,21 @@ Findings:
   The container cannot see the J-Link without `usbipd-win`, which installs a USB driver on Windows, and it is not installed.
   The probe writes the same bytes over the same SWD link, so a gain is not expected, but this is not proved.
 
-After: `ci/linux.ps1 build` and `ci/flash.ps1`, timed from Windows with the container start included.
+After: `ci/linux-docker.sh build` and `ci/flash.sh`, timed from Windows with the container start included.
 
 | Step | Time |
 |---|---|
-| `ci/linux.ps1 build -p always` | 66.6 s |
-| `ci/linux.ps1 build` after a `touch` of `src/ui/led.c` | 8.5 s |
-| `ci/linux.ps1 build` with no change | 8.3 s |
-| `ci/flash.ps1` with `nrfjprog` | 17.3 s |
-| `ci/flash.ps1` with `nrfutil`, one call | 13.9, 14.0 s |
-| `ci/flash.ps1` with `nrfutil`: program, enable the reset pin, pin reset | 14.6, 14.6, 14.6, 14.4 s |
-| `ci/flash.ps1 -EraseAll` with `nrfutil` | 7.8 s |
-| `ci/flash.ps1` with `nrfjprog`, also enabling the reset pin | 17.5 s |
-| `ci/flash.ps1 -EraseAll` with `nrfjprog`, also enabling the reset pin | 8.2 s |
+| `ci/linux-docker.sh build -p always` | 66.6 s |
+| `ci/linux-docker.sh build` after a `touch` of `src/ui/led.c` | 8.5 s |
+| `ci/linux-docker.sh build` with no change | 8.3 s |
+| `ci/flash.sh` with `nrfjprog` | 17.3 s |
+| `ci/flash.sh` with `nrfutil`, one call | 13.9, 14.0 s |
+| `ci/flash.sh` with `nrfutil`: program, enable the reset pin, pin reset | 14.6, 14.6, 14.6, 14.4 s |
+| `ci/flash.sh --erase-all` with `nrfutil` | 7.8 s |
+| `ci/flash.sh` with `nrfjprog`, also enabling the reset pin | 17.5 s |
+| `ci/flash.sh --erase-all` with `nrfjprog`, also enabling the reset pin | 8.2 s |
 
-- The `zephyr.bin` of `ci/linux.ps1 build` has the same SHA-256 as the Windows build.
+- The `zephyr.bin` of `ci/linux-docker.sh build` has the same SHA-256 as the Windows build.
   The two `merged.hex` files differ only in line ends.
 - The DK booted the flashed image: the shell showed the NCS v3.2.4 banner and `fsm: start -> BOOT`.
 - The nRF Connect for VS Code extension cannot flash this build.
@@ -674,9 +678,9 @@ After: `ci/linux.ps1 build` and `ci/flash.ps1`, timed from Windows with the cont
 Proposal: add a `build` task to `ci/linux.sh` that builds the app with SDK 0.17.0 into the `hs-out` volume and copies `merged.hex` to the export folder.
 Flash from Windows, as now.
 This saves about 90 s for each pristine build, and about 3 s for each one-file build.
-The `verify.ps1` suites on the DK also build in Windows, but a build of those suites in Docker was not measured.
+The `verify.sh` suites on the DK also build in Windows, but a build of those suites in Docker was not measured.
 Decision: keep.
-The build task and `ci/flash.ps1` are built, and flashing stays on Windows.
+The build task and `ci/flash.sh` are built, and flashing stays on Windows.
 
 ## O13: How long do the Crash report and the Failure report block the state machine?
 
@@ -685,7 +689,7 @@ The build task and `ci/flash.ps1` are built, and flashing stays on Windows.
 - Code: `crash_init()` in `state_boot_run()`, and `crash_failure_record()` in ERROR and FAULT (`crash/crash.c`, `fsm/state_boot.c`).
   Both run on the main thread, after `safety_init()` starts the watchdog.
 - Setup: nRF52840 DK, J-Link `1050221418`, shell on `COM12` at 115200 baud.
-  Bench image of `bb0f5f4` with patch `0009`, built with `ci/linux.ps1 build` and flashed with `ci/flash.ps1 -Bench` (sector erase, the settings partition stays).
+  Bench image of `bb0f5f4` with patch `0009`, built with `ci/linux-docker.sh build` and flashed with `ci/flash.sh --bench` (sector erase, the settings partition stays).
   No BLE connection, no bonds.
 - Method: patch `0009` reads `k_cycle_get_32()` before and after each call and logs the time.
   [`crash_time.sh`](assets/operations/scripts/crash_time.sh) runs 5 boots of each case:
@@ -724,25 +728,25 @@ The page erase risk belongs to O11 and [#55](https://github.com/ramos-ahron/hydr
 Decision: keep the design as built.
 Measure again if the report gets larger or if the saves move to another thread.
 
-## O14: Can `ci/verify.ps1` and `ci/linux.ps1` start faster?
+## O14: Can `ci/verify.sh` and `ci/linux-docker.sh` start faster?
 
 - Status: Kept
 - Date: 2026-12-09
-- Code: `ci/linux.ps1` (the `docker build` before each task) and the app build step of `ci/verify.ps1`.
+- Code: `ci/linux-docker.sh` (the `docker build` before each task) and the app build step of `ci/verify.sh`.
 - Setup: the laptop and DK of O12 and O13, Docker Desktop 29.9.3 on WSL 2, the `hs-ci` image of `ci/Dockerfile`, NCS in the `hs-ncs` volume.
   The default image of `0b849b7` plus the change, with the suites on DK `1050221418`.
-- Method: `Measure-Command { .\ci\linux.ps1 build }` after a build with no source change, 3 runs before and 5 after.
-  `Measure-Command { docker build --quiet -t hs-ci ci }` with a warm cache, 3 runs.
-  The `verify.ps1` step times are the `Seconds` column of its `summary.md`, one full run before and one after.
+- Method: `time bash ci/linux-docker.sh build` after a build with no source change, 3 runs before and 5 after.
+  `time docker build --quiet -t hs-ci ci` with a warm cache, 3 runs.
+  The `verify.sh` step times are the `Seconds` column of its `summary.md`, one full run before and one after.
   The raw times are in [`data/o14/times.csv`](assets/operations/data/o14/times.csv).
 
 | Metric | Before | After |
 |---|---|---|
-| `ci/linux.ps1 build`, no source change | 3.9, 4.2, 4.0 s | 2.2, 2.6, 3.2, 2.1, 2.2 s |
-| `docker build --quiet` with a warm cache, which `linux.ps1` ran on every call | 2.0, 1.9, 1.6 s | runs only when `ci/Dockerfile` changed |
-| `ci/linux.ps1 build` when the image label does not match, so the image is built again | - | 3.7 s |
-| `verify.ps1` app build, pristine | 225 s on Windows | 75 s in Docker |
-| `verify.ps1` suites on the DK (unchanged, for scale) | 573 s | 542 s |
+| `ci/linux-docker.sh build`, no source change | 3.9, 4.2, 4.0 s | 2.2, 2.6, 3.2, 2.1, 2.2 s |
+| `docker build --quiet` with a warm cache, which `linux-docker.sh` ran on every call | 2.0, 1.9, 1.6 s | runs only when `ci/Dockerfile` changed |
+| `ci/linux-docker.sh build` when the image label does not match, so the image is built again | - | 3.7 s |
+| `verify.sh` app build, pristine | 225 s on Windows | 75 s in Docker |
+| `verify.sh` suites on the DK (unchanged, for scale) | 573 s | 542 s |
 
 Findings:
 - `ci/Dockerfile` installs about 15 apt packages on a pinned Ubuntu image.
@@ -750,23 +754,24 @@ Findings:
   A second, lighter image would not make a build faster: the time goes to the `docker build` check, the container start (1.4 s in O12) and the build itself.
   The Zephyr SDK binaries need glibc, so an Alpine image cannot run them.
 - The `docker build --quiet` check took about 1.8 s of the 4.0 s of a build with no change.
-  `linux.ps1` now labels the image with the SHA-256 of `ci/Dockerfile` (`hs.dockerfile`) and runs `docker build` only when the label differs.
+  `ci/linux-docker.sh` (then `linux.ps1`) now labels the image with the SHA-256 of `ci/Dockerfile` (`hs.dockerfile`) and runs `docker build` only when the label differs.
   The Dockerfile has no `COPY`, so the image depends only on that file.
 - Windows PowerShell 5.1 drops the inner double quotes of `--format '{{ index .Config.Labels "hs.dockerfile" }}'` when it starts `docker`, so the label never matched.
-  `linux.ps1` reads `{{json .Config.Labels}}` and parses the JSON instead.
-- The app build in `verify.ps1` took 225 s on Windows in this run, against 155 s median in O12.
+  The script, then `linux.ps1`, read `{{json .Config.Labels}}` and parsed the JSON instead.
+  `ci/linux-docker.sh` runs in bash and reads the label with the index template.
+- The app build in `verify.sh` took 225 s on Windows in this run, against 155 s median in O12.
   The cause of the difference was not measured.
 - In Docker the same step took 75 s, with `-p always` so that CMake arguments from an earlier bench build do not stay in the cache.
 - The Docker image was 319240 B of flash in this run and 319232 B in an earlier one on the same commit, while the Windows build was 319224 B.
   The likely cause is the version string, which names a dirty tree when the working tree has changes, but this is not proved.
 - `kconfig_refs.py` cannot read the Linux paths in a Docker build folder.
-  `ci/linux.sh build` now writes the app's symbols to `kconfig_symbols.txt` with `kconfig_refs.py --write-symbols`, and `verify.ps1` passes the file with `--symbols`.
+  `ci/linux.sh build` now writes the app's symbols to `kconfig_symbols.txt` with `kconfig_refs.py --write-symbols`, and `verify.sh` passes the file with `--symbols`.
   The check found the same 23472 symbols as the Windows run before the change.
 
-Proposal: build the app in Docker in `verify.ps1`, and skip `docker build` when the label matches.
+Proposal: build the app in Docker in `verify.sh`, and skip `docker build` when the label matches.
 The suites still build on Windows, because twister flashes them from their build folders.
 Decision: keep.
-A full `verify.ps1` run is about 2.5 minutes shorter, and every `ci/linux.ps1` task starts about 1.8 s sooner.
+A full `verify.sh` run is about 2.5 minutes shorter, and every `ci/linux-docker.sh` task starts about 1.8 s sooner.
 
 ## O15: Which boot step sets the main thread's stack peak?
 
