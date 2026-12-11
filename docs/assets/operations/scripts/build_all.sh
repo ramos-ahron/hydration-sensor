@@ -2,7 +2,7 @@ set -u
 work="${1:?usage: build_all.sh <work folder from prepare.sh>}"
 here="$(cd "$(dirname "$0")" && pwd)"
 build() {
-    powershell -NoProfile -ExecutionPolicy Bypass -File "$here/build.ps1" -Src "$work/$1/firmware" -Out "$work/$2" -Conf "$3" > "$work/$2.summary" 2>&1
+    bash "$here/build.sh" "$work/$1/firmware" "$work/$2" "$3" > "$work/$2.summary" 2>&1
 }
 bench() {
     build "$1" "b_$2" "$3"

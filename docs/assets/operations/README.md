@@ -11,7 +11,7 @@ Every number in `results.md` comes from a file in `data/`, through `scripts/anal
 | `patches/0001` to `0003` | The bench instrument on top of the repo HEAD (`260ce09`): the `ob` shell commands, the bench confs, and the interrupt stall probe. |
 | `patches/0004` to `0008` | One "before" or "after" variant each. Each applies on top of `0001` and `0002`. |
 | `scripts/prepare.sh` | Makes the source trees for the bench and size builds in a short work folder. |
-| `scripts/build.ps1`, `scripts/build_all.sh` | Build every bench image and the size table. |
+| `scripts/build.sh`, `scripts/build_all.sh` | Build every bench image and the size table. |
 | `scripts/flash.sh` | Flashes one image and resets the DK. |
 | `scripts/obench_host.py` | Drives the `ob` shell commands over the serial port and writes the captures. |
 | `scripts/drain.sh` | Builds a backlog of Records and lets the laptop drain it over BLE. |
@@ -65,7 +65,7 @@ The other confs are `cache_off.conf`, `cache_256.conf`, `log_immediate.conf`, `l
 - nRF52840 DK, J-Link serial `1050221418`, shell UART on `COM12` at 115200 baud.
   `flash.sh` takes another board from `HS_DK_SERIAL`, and `obench_host.py --port` takes another port.
 - NCS v3.2.4.
-  `build.ps1` loads the NCS environment from the script that `HS_NCS_ENV` names.
+  `build.sh` sources the bash script that `HS_NCS_ENV` names, which must put `west`, the toolchain and the Zephyr SDK on `PATH` and set their variables.
 - Build from a short path (for example `C:/ncs/tmp/ob`), because the repo path is too long for Windows.
 - `uv`, `nrfjprog` and, for RTT only, SEGGER J-Link V8.76.
 - For the BLE drains: the laptop is the central and is already bonded to the DK (`firmware/tools/ble_decode.py`).
@@ -99,7 +99,7 @@ This makes these trees:
 ### 2. Build
 
 ```bash
-HS_NCS_ENV='C:\ncs\tmp\env.ps1' bash scripts/build_all.sh C:/ncs/tmp/ob
+HS_NCS_ENV=C:/ncs/tmp/env.sh bash scripts/build_all.sh C:/ncs/tmp/ob
 ```
 
 This builds the bench images `b_<name>` and writes the size table to `C:/ncs/tmp/ob/footprint.csv`.
