@@ -1,0 +1,4 @@
+build,sdk,flash_bytes,ram_bytes,zephyr_bin_sha256_prefix
+windows,0.17.0,314100,50432,5590d7cdd0926c82
+docker,0.17.4,314040,50432,-
+docker,0.17.0,314100,50432,5590d7cdd0926c82

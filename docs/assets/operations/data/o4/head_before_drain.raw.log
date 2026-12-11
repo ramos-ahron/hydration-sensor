@@ -1,0 +1,9 @@
+    1.059 >>> hs store stat
+    1.152 hs store stat
+    1.152 count=64 unsent=64 lost=1466 session=119 slots=64
+    2.115 >>> hs ble
+    2.209 uart:~$ hs ble
+    2.209 ble - BLE
+    2.209 Subcommands:
+    2.209   stat    : Link and bond status
+    2.209   unpair  : Remove all bonds

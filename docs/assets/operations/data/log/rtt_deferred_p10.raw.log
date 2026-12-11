@@ -1,0 +1,15 @@
+    1.113 >>> ob log 10 300
+    1.207 ob log 10 300
+    9.916 >>> ob res
+   10.009 uart:~$ ob res
+   10.009 RES runs=3 emit_us=3032379 call_avg_ns=15044 call_max_ns=27031 busy_permille=19 window_ms=6032
+   10.764 >>> ob log 10 300
+   10.872 uart:~$ ob log 10 300
+   19.491 >>> ob res
+   19.571 uart:~$ ob res
+   19.571 RES runs=4 emit_us=3032409 call_avg_ns=15045 call_max_ns=27031 busy_permille=20 window_ms=6032
+   20.325 >>> ob log 10 300
+   20.421 uart:~$ ob log 10 300
+   29.051 >>> ob res
+   29.129 uart:~$ ob res
+   29.129 RES runs=5 emit_us=3032501 call_avg_ns=15268 call_max_ns=94375 busy_permille=19 window_ms=6032

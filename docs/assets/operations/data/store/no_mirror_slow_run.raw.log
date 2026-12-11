@@ -1,0 +1,169 @@
+    1.023 >>> ob trace off
+    1.102 ob trace off
+    1.102 trace off
+    1.474 >>> ob store 10
+    1.552 uart:~$ ob store 10
+    1.911 >>> ob status
+    4.616 >>> ob status
+    7.239 >>> ob status
+    9.930 >>> ob status
+   12.572 >>> ob status
+   15.300 >>> ob status
+   18.029 >>> ob status
+   20.743 >>> ob status
+   23.029 uart:~$ ob status
+   23.029 STATUS busy=1 trace=0 drops=0 store=1 state=2
+   23.029 uart:~$ ob status
+   23.029 STATUS busy=1 trace=0 drops=0 store=1 state=2
+   23.029 uart:~$ ob status
+   23.029 STATUS busy=1 trace=0 drops=0 store=1 state=2
+   23.029 uart:~$ ob status
+   23.200 STATUS busy=1 trace=0 drops=0 store=1 state=2
+   23.200 uart:~$ ob status
+   23.372 STATUS busy=1 trace=0 drops=0 store=1 state=2
+   23.465 >>> ob status
+   26.234 >>> ob status
+   28.917 >>> ob status
+   31.534 >>> ob status
+   34.209 >>> ob status
+   36.921 >>> ob status
+   39.569 >>> ob status
+   42.210 >>> ob status
+   44.764 uart:~$ ob statusob status
+   44.764 ob - operations bench
+   44.764 Subcommands:
+   44.764   probe   : <ms|0>
+   44.764   trace   : <on|off>
+   44.764   dump    : dump
+   44.764   store   : <n>
+   44.764   meas    : <count> <interval_ms>
+   44.764   log     : <period_ms> <count>
+   44.764   work    : <sweep_ms> <math_ms>
+   44.764   accel   : <0|1>
+   44.764   status  : status
+   44.937   res     : log bench result
+   44.937 >>> ob status
+   45.109 uart:~$ ob status
+   47.568 >>> ob status
+   50.264 >>> ob status
+   52.922 >>> ob status
+   55.650 >>> ob status
+   58.376 >>> ob status
+   61.068 >>> ob status
+   63.782 >>> ob status
+   66.451 >>> ob status
+   66.608 STATUS busy=1 trace=0 drops=0 store=2 state=2
+   66.608 uart:~$ ob status
+   66.608 STATUS busy=1 trace=0 drops=0 store=3 state=2
+   66.608 uart:~$ ob status
+   66.608 STATUS busy=1 trace=0 drops=0 store=3 state=2
+   66.608 uart:~$ ob status
+   66.608 STATUS busy=1 trace=0 drops=0 store=3 state=2
+   66.608 uart:~$ obob status
+   66.794 obob: command not found
+   66.966 uart:~$ ob status
+   69.202 >>> ob status
+   71.931 >>> ob status
+   74.601 >>> ob status
+   77.271 >>> ob status
+   79.926 >>> ob status
+   82.639 >>> ob status
+   85.270 >>> ob status
+   87.971 >>> ob status
+   88.458 STATUS busy=1 trace=0 drops=0 store=3 state=2
+   88.536 uart:~$ ob staob status
+   88.536 ob - operations bench
+   88.536 Subcommands:
+   88.536   probe   : <ms|0>
+   88.536   trace   : <on|off>
+   88.536   dump    : dump
+   88.536   store   : <n>
+   88.536   meas    : <count> <interval_ms>
+   88.536   log     : <period_ms> <count>
+   88.615   work    : <sweep_ms> <math_ms>
+   88.615   accel   : <0|1>
+   88.771   status  : status
+   88.771   res     : log bench result
+   89.009 uart:~$ ob status
+   90.669 >>> ob status
+   93.317 >>> ob status
+   95.982 >>> ob status
+   98.718 >>> ob status
+  101.445 >>> ob status
+  104.154 >>> ob status
+  106.843 >>> ob status
+  109.557 >>> ob status
+  110.625 STATUS busy=1 trace=0 drops=0 store=4 state=2
+  110.625 uart:~$ ob status
+  110.625 STATUS busy=1 trace=0 drops=0 store=5 state=2
+  110.625 uart:~$ ob status
+  110.625 STATUS busy=1 trace=0 drops=0 store=5 state=2
+  110.625 uart:~$ ob status
+  110.625 STATUS busy=1 trace=0 drops=0 store=5 state=2
+  110.625 uart:~$ obob status
+  110.782 obob: command not found
+  110.782 uart:~$ ob status
+  110.782 STATUS busy=1 trace=0 drops=0 store=5 state=2
+  110.939 uart:~$ ob sta--- 161 messages dropped ---
+  112.242 >>> ob status
+  114.938 >>> ob status
+  117.602 >>> ob status
+  120.317 >>> ob status
+  123.016 >>> ob status
+  125.704 >>> ob status
+  128.376 >>> ob status
+  131.109 >>> ob status
+  132.591 [00:00:20.547,363] <wrn> shell_uart: RX ring buffer full.
+  132.670 uart:~$ ob staob status
+  132.670 ob - operations bench
+  132.670 Subcommands:
+  132.670   probe   : <ms|0>
+  132.670   trace   : <on|off>
+  132.763   dump    : dump
+  132.763   store   : <n>
+  133.016   meas    : <count> <interval_ms>
+  133.016   log     : <period_ms> <count>
+  133.781 >>> ob status
+  136.404 >>> ob status
+  139.140 >>> ob status
+  141.810 >>> ob status
+  144.570 >>> ob status
+  147.326 >>> ob status
+  149.996 >>> ob status
+  152.665 >>> ob status
+  154.664   work    : <sweep_ms> <math_ms>
+  154.664   accel   : <0|1>
+  154.743   status  : status
+  154.743   res     : log bench result
+  154.743 uart:~$ ob status
+  154.743 STATUS busy=1 trace=0 drops=0 store=7 state=2
+  154.743 uart:~$ ob status
+  154.743 STATUS busy=1 trace=0 drops=0 store=7 state=2
+  154.743 uart:~$ ob status
+  155.116 STATUS busy=1 trace=0 drops=0 store=7 state=2
+  155.116 uart:~$ ob status
+  155.367 >>> ob status
+  158.008 >>> ob status
+  160.675 >>> ob status
+  163.319 >>> ob status
+  166.023 >>> ob status
+  168.707 >>> ob status
+  171.322 >>> ob status
+  174.022 >>> ob status
+  176.707 >>> ob status
+  176.801 STATUS busy=1 trace=0 drops=0 store=7 state=2
+  176.801 uart:~$ ob statusob status
+  176.880 ob - operations bench
+  176.880 Subcommands:
+  176.880   probe   : <ms|0>
+  176.880   trace   : <on|off>
+  176.880   dump    : dump
+  176.880   store   : <n>
+  176.880   meas    : <count> <interval_ms>
+  176.880   log     : <period_ms> <count>
+  176.973   work    : <sweep_ms> <math_ms>
+  176.973   accel   : <0|1>
+  177.252   status  : status
+  177.252   res     : log bench result
+  177.252 uart:~$ ob status
+  179.409 >>> ob status

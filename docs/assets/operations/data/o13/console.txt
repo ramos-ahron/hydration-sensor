@@ -1,0 +1,741 @@
+
+=== A pin reset, nothing waiting 0
+t:
+uart:~$ [00:00:00.008,300] <err> ADXL362: wrong part_id: 255
+uart:~$ *** Booting nRF Connect SDK v3.2.4-4c3fc0d44534 ***
+uart:~$ *** Using Zephyr OS v4.2.99-9673eec75908 ***
+uart:~$ [00:00:00.009,338] <inf> fsm: start -> BOOT
+uart:~$ [00:00:00.009,368] <wrn> fsm: AFE not implemented
+uart:~$ [00:00:00.014,648] <inf> fs_nvs: 4 Sectors of 4096 bytes
+uart:~$ [00:00:00.014,648] <inf> fs_nvs: alloc wra: 1, fb0
+uart:~$ [00:00:00.014,648] <inf> fs_nvs: data wra: 1, 4ac
+uart:~$ [00:00:00.014,709] <inf> fsm: probe crash_init 5126 us rc 0
+uart:~$ [00:00:00.019,714] <inf> bt_sdc_hci_driver: SoftDevice Controller build revision:
+                                            82 ba ca d0 7d 8d 3c 96  b0 70 10 27 3b 6d 90 6a |....}.<. .p.';m.j
+                                            04 73 90 4f                                      |.s.O
+uart:~$ [00:00:00.024,444] <inf> bt_hci_core: HW Platform: Nordic Semiconductor (0x0002)
+uart:~$ [00:00:00.024,475] <inf> bt_hci_core: HW Variant: nRF52x (0x0002)
+uart:~$ [00:00:00.024,505] <inf> bt_hci_core: Firmware: Standard Bluetooth controller (0x00) Version 130.51898 Build 1015905744
+uart:~$ [00:00:00.024,932] <inf> bt_hci_core: No ID address. App must call settings_load()
+uart:~$ [00:00:00.026,672] <inf> bt_hci_core: HCI transport: SDC
+uart:~$ [00:00:00.026,824] <inf> bt_hci_core: Identity: CA:3B:0A:16:09:65 (random)
+uart:~$ [00:00:00.026,855] <inf> bt_hci_core: HCI: version 6.2 (0x10) revision 0x107e, manufacturer 0x0059
+uart:~$ [00:00:00.026,885] <inf> bt_hci_core: LMP: version 6.2 (0x10) subver 0x107e
+uart:~$ [00:00:00.027,923] <inf> ble: Bluetooth ready: packet v3, 18 B, 0 bonds
+uart:~$ [00:00:00.027,954] <inf> sensor: accel0 missing, temp0 ready
+uart:~$ uart:~$ uart:~$ [00:00:00.528,167] <inf> fsm: BOOT -> IDLE (INIT_OK)
+uart:~$ uart:~$
+=== A pin reset, nothing waiting 1
+
+uart:~$ [00:00:00.008,300] <err> ADXL362: wrong part_id: 255
+uart:~$ *** Booting nRF Connect SDK v3.2.4-4c3fc0d44534 ***
+uart:~$ *** Using Zephyr OS v4.2.99-9673eec75908 ***
+uart:~$ [00:00:00.009,338] <inf> fsm: start -> BOOT
+uart:~$ [00:00:00.009,368] <wrn> fsm: AFE not implemented
+uart:~$ [00:00:00.014,617] <inf> fs_nvs: 4 Sectors of 4096 bytes
+uart:~$ [00:00:00.014,648] <inf> fs_nvs: alloc wra: 1, fa8
+uart:~$ [00:00:00.014,648] <inf> fs_nvs: data wra: 1, 4b8
+uart:~$ [00:00:00.014,709] <inf> fsm: probe crash_init 5096 us rc 0
+uart:~$ [00:00:00.019,714] <inf> bt_sdc_hci_driver: SoftDevice Controller build revision:
+                                            82 ba ca d0 7d 8d 3c 96  b0 70 10 27 3b 6d 90 6a |....}.<. .p.';m.j
+                                            04 73 90 4f                                      |.s.O
+uart:~$ [00:00:00.024,444] <inf> bt_hci_core: HW Platform: Nordic Semiconductor (0x0002)
+uart:~$ [00:00:00.024,475] <inf> bt_hci_core: HW Variant: nRF52x (0x0002)
+uart:~$ [00:00:00.024,505] <inf> bt_hci_core: Firmware: Standard Bluetooth controller (0x00) Version 130.51898 Build 1015905744
+uart:~$ [00:00:00.024,932] <inf> bt_hci_core: No ID address. App must call settings_load()
+uart:~$ [00:00:00.026,702] <inf> bt_hci_core: HCI transport: SDC
+uart:~$ [00:00:00.026,824] <inf> bt_hci_core: Identity: CA:3B:0A:16:09:65 (random)
+uart:~$ [00:00:00.026,885] <inf> bt_hci_core: HCI: version 6.2 (0x10) revision 0x107e, manufacturer 0x0059
+uart:~$ [00:00:00.026,916] <inf> bt_hci_core: LMP: version 6.2 (0x10) subver 0x107e
+uart:~$ [00:00:00.027,923] <inf> ble: Bluetooth ready: packet v3, 18 B, 0 bonds
+uart:~$ [00:00:00.027,984] <inf> sensor: accel0 missing, temp0 ready
+uart:~$ uart:~$ uart:~$ [00:00:00.528,167] <inf> fsm: BOOT -> IDLE (INIT_OK)
+uart:~$ uart:~$
+=== A pin reset, nothing waiting 2
+
+uart:~$ [00:00:00.008,300] <err> ADXL362: wrong part_id: 255
+uart:~$ *** Booting nRF Connect SDK v3.2.4-4c3fc0d44534 ***
+uart:~$ *** Using Zephyr OS v4.2.99-9673eec75908 ***
+uart:~$ [00:00:00.009,338] <inf> fsm: start -> BOOT
+uart:~$ [00:00:00.009,368] <wrn> fsm: AFE not implemented
+uart:~$ [00:00:00.014,617] <inf> fs_nvs: 4 Sectors of 4096 bytes
+uart:~$ [00:00:00.014,617] <inf> fs_nvs: alloc wra: 1, fa0
+uart:~$ [00:00:00.014,648] <inf> fs_nvs: data wra: 1, 4c4
+uart:~$ [00:00:00.014,678] <inf> fsm: probe crash_init 5096 us rc 0
+uart:~$ [00:00:00.019,714] <inf> bt_sdc_hci_driver: SoftDevice Controller build revision:
+                                            82 ba ca d0 7d 8d 3c 96  b0 70 10 27 3b 6d 90 6a |....}.<. .p.';m.j
+                                            04 73 90 4f                                      |.s.O
+uart:~$ [00:00:00.024,444] <inf> bt_hci_core: HW Platform: Nordic Semiconductor (0x0002)
+uart:~$ [00:00:00.024,475] <inf> bt_hci_core: HW Variant: nRF52x (0x0002)
+uart:~$ [00:00:00.024,505] <inf> bt_hci_core: Firmware: Standard Bluetooth controller (0x00) Version 130.51898 Build 1015905744
+uart:~$ [00:00:00.024,932] <inf> bt_hci_core: No ID address. App must call settings_load()
+uart:~$ [00:00:00.026,733] <inf> bt_hci_core: HCI transport: SDC
+uart:~$ [00:00:00.026,855] <inf> bt_hci_core: Identity: CA:3B:0A:16:09:65 (random)
+uart:~$ [00:00:00.026,885] <inf> bt_hci_core: HCI: version 6.2 (0x10) revision 0x107e, manufacturer 0x0059
+uart:~$ [00:00:00.026,947] <inf> bt_hci_core: LMP: version 6.2 (0x10) subver 0x107e
+uart:~$ [00:00:00.027,954] <inf> ble: Bluetooth ready: packet v3, 18 B, 0 bonds
+uart:~$ [00:00:00.028,015] <inf> sensor: accel0 missing, temp0 ready
+uart:~$ uart:~$ uart:~$ [00:00:00.528,198] <inf> fsm: BOOT -> IDLE (INIT_OK)
+uart:~$ uart:~$
+=== A pin reset, nothing waiting 3
+
+uart:~$ [00:00:00.008,300] <err> ADXL362: wrong part_id: 255
+uart:~$ *** Booting nRF Connect SDK v3.2.4-4c3fc0d44534 ***
+uart:~$ *** Using Zephyr OS v4.2.99-9673eec75908 ***
+uart:~$ [00:00:00.009,338] <inf> fsm: start -> BOOT
+uart:~$ [00:00:00.009,399] <wrn> fsm: AFE not implemented
+uart:~$ [00:00:00.014,587] <inf> fs_nvs: 4 Sectors of 4096 bytes
+uart:~$ [00:00:00.014,587] <inf> fs_nvs: alloc wra: 1, f98
+uart:~$ [00:00:00.014,617] <inf> fs_nvs: data wra: 1, 4d0
+uart:~$ [00:00:00.014,678] <inf> fsm: probe crash_init 5065 us rc 0
+uart:~$ [00:00:00.019,714] <inf> bt_sdc_hci_driver: SoftDevice Controller build revision:
+                                            82 ba ca d0 7d 8d 3c 96  b0 70 10 27 3b 6d 90 6a |....}.<. .p.';m.j
+                                            04 73 90 4f                                      |.s.O
+uart:~$ [00:00:00.024,444] <inf> bt_hci_core: HW Platform: Nordic Semiconductor (0x0002)
+uart:~$ [00:00:00.024,475] <inf> bt_hci_core: HW Variant: nRF52x (0x0002)
+uart:~$ [00:00:00.024,505] <inf> bt_hci_core: Firmware: Standard Bluetooth controller (0x00) Version 130.51898 Build 1015905744
+uart:~$ [00:00:00.024,932] <inf> bt_hci_core: No ID address. App must call settings_load()
+uart:~$ [00:00:00.026,733] <inf> bt_hci_core: HCI transport: SDC
+uart:~$ [00:00:00.026,855] <inf> bt_hci_core: Identity: CA:3B:0A:16:09:65 (random)
+uart:~$ [00:00:00.026,916] <inf> bt_hci_core: HCI: version 6.2 (0x10) revision 0x107e, manufacturer 0x0059
+uart:~$ [00:00:00.026,947] <inf> bt_hci_core: LMP: version 6.2 (0x10) subver 0x107e
+uart:~$ [00:00:00.027,984] <inf> ble: Bluetooth ready: packet v3, 18 B, 0 bonds
+uart:~$ [00:00:00.028,015] <inf> sensor: accel0 missing, temp0 ready
+uart:~$ uart:~$ uart:~$ [00:00:00.528,198] <inf> fsm: BOOT -> IDLE (INIT_OK)
+uart:~$ uart:~$
+=== A pin reset, nothing waiting 4
+
+uart:~$ [00:00:00.008,300] <err> ADXL362: wrong part_id: 255
+uart:~$ *** Booting nRF Connect SDK v3.2.4-4c3fc0d44534 ***
+uart:~$ *** Using Zephyr OS v4.2.99-9673eec75908 ***
+uart:~$ [00:00:00.009,338] <inf> fsm: start -> BOOT
+uart:~$ [00:00:00.009,368] <wrn> fsm: AFE not implemented
+uart:~$ [00:00:00.014,587] <inf> fs_nvs: 4 Sectors of 4096 bytes
+uart:~$ [00:00:00.014,587] <inf> fs_nvs: alloc wra: 1, f90
+uart:~$ [00:00:00.014,587] <inf> fs_nvs: data wra: 1, 4dc
+uart:~$ [00:00:00.014,648] <inf> fsm: probe crash_init 5065 us rc 0
+uart:~$ [00:00:00.019,714] <inf> bt_sdc_hci_driver: SoftDevice Controller build revision:
+                                            82 ba ca d0 7d 8d 3c 96  b0 70 10 27 3b 6d 90 6a |....}.<. .p.';m.j
+                                            04 73 90 4f                                      |.s.O
+uart:~$ [00:00:00.024,444] <inf> bt_hci_core: HW Platform: Nordic Semiconductor (0x0002)
+uart:~$ [00:00:00.024,475] <inf> bt_hci_core: HW Variant: nRF52x (0x0002)
+uart:~$ [00:00:00.024,505] <inf> bt_hci_core: Firmware: Standard Bluetooth controller (0x00) Version 130.51898 Build 1015905744
+uart:~$ [00:00:00.024,932] <inf> bt_hci_core: No ID address. App must call settings_load()
+uart:~$ [00:00:00.026,763] <inf> bt_hci_core: HCI transport: SDC
+uart:~$ [00:00:00.026,885] <inf> bt_hci_core: Identity: CA:3B:0A:16:09:65 (random)
+uart:~$ [00:00:00.026,916] <inf> bt_hci_core: HCI: version 6.2 (0x10) revision 0x107e, manufacturer 0x0059
+uart:~$ [00:00:00.026,977] <inf> bt_hci_core: LMP: version 6.2 (0x10) subver 0x107e
+uart:~$ [00:00:00.027,984] <inf> ble: Bluetooth ready: packet v3, 18 B, 0 bonds
+uart:~$ [00:00:00.028,045] <inf> sensor: accel0 missing, temp0 ready
+uart:~$ uart:~$ uart:~$ [00:00:00.528,228] <inf> fsm: BOOT -> IDLE (INIT_OK)
+uart:~$ uart:~$
+### hs crash clear
+hs crash clear
+=== B crash waiting, nothing stored 0
+### hs crash test panic
+hs crash test panic
+crash test pan[00:00:03.492,156] <err> os: r0/a1:  0x00000004  r1/a2:  0x00000000  r2/a3:  0x20002890
+[00:00:03.492,187] <err> os: r3/a4:  0x00000004 r12/ip:  0x00000000 r14/lr:  0x00011b6f
+[00:00:03.492,187] <err> os:  xpsr:  0x01000000
+[00:00:03.492,218] <err> os: Faulting instruction address (r15/pc): 0x00011aea
+[00:00:03.492,248] <err> os: >>> ZEPHYR FATAL ERROR 4: Kernel panic on CPU 0
+[00:00:03.492,279] <err> os: Current thread: 0x20002890 (shell_uart)
+
+uart:~$ [00:00:00.008,300] <err> ADXL362: wrong part_id: 255
+uart:~$ *** Booting nRF Connect SDK v3.2.4-4c3fc0d44534 ***
+uart:~$ *** Using Zephyr OS v4.2.99-9673eec75908 ***
+uart:~$ [00:00:00.009,338] <inf> fsm: start -> BOOT
+uart:~$ [00:00:00.009,368] <wrn> fsm: BOOT after watchdog reset
+uart:~$ [00:00:00.009,399] <wrn> fsm: AFE not implemented
+uart:~$ [00:00:00.014,556] <inf> fs_nvs: 4 Sectors of 4096 bytes
+uart:~$ [00:00:00.014,587] <inf> fs_nvs: alloc wra: 1, f88
+uart:~$ [00:00:00.014,587] <inf> fs_nvs: data wra: 1, 4e8
+uart:~$ [00:00:00.042,633] <wrn> crash: Crash report saved (kind 1)
+uart:~$ [00:00:00.042,663] <inf> fsm: probe crash_init 33081 us rc 0
+uart:~$ [00:00:00.047,943] <inf> bt_sdc_hci_driver: SoftDevice Controller build revision:
+                                            82 ba ca d0 7d 8d 3c 96  b0 70 10 27 3b 6d 90 6a |....}.<. .p.';m.j
+                                            04 73 90 4f                                      |.s.O
+uart:~$ [00:00:00.052,673] <inf> bt_hci_core: HW Platform: Nordic Semiconductor (0x0002)
+uart:~$ [00:00:00.052,703] <inf> bt_hci_core: HW Variant: nRF52x (0x0002)
+uart:~$ [00:00:00.052,734] <inf> bt_hci_core: Firmware: Standard Bluetooth controller (0x00) Version 130.51898 Build 1015905744
+uart:~$ [00:00:00.053,161] <inf> bt_hci_core: No ID address. App must call settings_load()
+uart:~$ [00:00:00.055,114] <inf> bt_hci_core: HCI transport: SDC
+uart:~$ [00:00:00.055,236] <inf> bt_hci_core: Identity: CA:3B:0A:16:09:65 (random)
+uart:~$ [00:00:00.055,297] <inf> bt_hci_core: HCI: version 6.2 (0x10) revision 0x107e, manufacturer 0x0059
+uart:~$ [00:00:00.055,328] <inf> bt_hci_core: LMP: version 6.2 (0x10) subver 0x107e
+uart:~$ [00:00:00.056,335] <inf> ble: Bluetooth ready: packet v3, 18 B, 0 bonds
+uart:~$ [00:00:00.056,396] <inf> sensor: accel0 missing, temp0 ready
+uart:~$ uart:~$ uart:~$ [00:00:00.556,610] <inf> fsm: BOOT -> IDLE (INIT_OK)
+uart:~$ uart:~$
+### hs crash clear
+hs crash clear
+=== B crash waiting, nothing stored 1
+### hs crash test panic
+hs crash test panic
+crash test pani[00:00:04.300,720] <err> os: r0/a1:  0x00000004  r1/a2:  0x00000000  r2/a3:  0x20002890
+[00:00:04.300,750] <err> os: r3/a4:  0x00000004 r12/ip:  0x0004492b r14/lr:  0x00011b6f
+[00:00:04.300,750] <err> os:  xpsr:  0x01000000
+[00:00:04.300,750] <err> os: Faulting instruction address (r15/pc): 0x00011aea
+[00:00:04.300,811] <err> os: >>> ZEPHYR FATAL ERROR 4: Kernel panic on CPU 0
+[00:00:04.300,842] <err> os: Current thread: 0x20002890 (shell_uart)
+
+uart:~$ [00:00:00.008,300] <err> ADXL362: wrong part_id: 255
+uart:~$ *** Booting nRF Connect SDK v3.2.4-4c3fc0d44534 ***
+uart:~$ *** Using Zephyr OS v4.2.99-9673eec75908 ***
+uart:~$ [00:00:00.009,338] <inf> fsm: start -> BOOT
+uart:~$ [00:00:00.009,368] <wrn> fsm: BOOT after watchdog reset
+uart:~$ [00:00:00.009,399] <wrn> fsm: AFE not implemented
+uart:~$ [00:00:00.013,214] <inf> fs_nvs: 4 Sectors of 4096 bytes
+uart:~$ [00:00:00.013,214] <inf> fs_nvs: alloc wra: 1, f50
+uart:~$ [00:00:00.013,214] <inf> fs_nvs: data wra: 1, 95c
+uart:~$ [00:00:00.041,290] <wrn> crash: Crash report saved (kind 1)
+uart:~$ [00:00:00.041,320] <inf> fsm: probe crash_init 31738 us rc 0
+uart:~$ [00:00:00.046,752] <inf> bt_sdc_hci_driver: SoftDevice Controller build revision:
+                                            82 ba ca d0 7d 8d 3c 96  b0 70 10 27 3b 6d 90 6a |....}.<. .p.';m.j
+                                            04 73 90 4f                                      |.s.O
+uart:~$ [00:00:00.051,483] <inf> bt_hci_core: HW Platform: Nordic Semiconductor (0x0002)
+uart:~$ [00:00:00.051,513] <inf> bt_hci_core: HW Variant: nRF52x (0x0002)
+uart:~$ [00:00:00.051,544] <inf> bt_hci_core: Firmware: Standard Bluetooth controller (0x00) Version 130.51898 Build 1015905744
+uart:~$ [00:00:00.051,971] <inf> bt_hci_core: No ID address. App must call settings_load()
+uart:~$ [00:00:00.054,046] <inf> bt_hci_core: HCI transport: SDC
+uart:~$ [00:00:00.054,168] <inf> bt_hci_core: Identity: CA:3B:0A:16:09:65 (random)
+uart:~$ [00:00:00.054,229] <inf> bt_hci_core: HCI: version 6.2 (0x10) revision 0x107e, manufacturer 0x0059
+uart:~$ [00:00:00.054,260] <inf> bt_hci_core: LMP: version 6.2 (0x10) subver 0x107e
+uart:~$ [00:00:00.055,297] <inf> ble: Bluetooth ready: packet v3, 18 B, 0 bonds
+uart:~$ [00:00:00.055,358] <inf> sensor: accel0 missing, temp0 ready
+uart:~$ uart:~$ uart:~$ [00:00:00.555,541] <inf> fsm: BOOT -> IDLE (INIT_OK)
+uart:~$ uart:~$
+### hs crash clear
+hs crash clear
+=== B crash waiting, nothing stored 2
+### hs crash test panic
+hs crash test panic
+crash test pani[00:00:04.122,406] <err> os: r0/a1:  0x00000004  r1/a2:  0x00000000  r2/a3:  0x20002890
+[00:00:04.122,436] <err> os: r3/a4:  0x00000004 r12/ip:  0x00000000 r14/lr:  0x00011b6f
+[00:00:04.122,436] <err> os:  xpsr:  0x01000000
+[00:00:04.122,467] <err> os: Faulting instruction address (r15/pc): 0x00011aea
+[00:00:04.122,497] <err> os: >>> ZEPHYR FATAL ERROR 4: Kernel panic on CPU 0
+[00:00:04.122,528] <err> os: Current thread: 0x20002890 (shell_uart)
+
+uart:~$ [00:00:00.008,300] <err> ADXL362: wrong part_id: 255
+uart:~$ *** Booting nRF Connect SDK v3.2.4-4c3fc0d44534 ***
+uart:~$ *** Using Zephyr OS v4.2.99-9673eec75908 ***
+uart:~$ [00:00:00.009,338] <inf> fsm: start -> BOOT
+uart:~$ [00:00:00.009,368] <wrn> fsm: AFE not implemented
+uart:~$ [00:00:00.011,840] <inf> fs_nvs: 4 Sectors of 4096 bytes
+uart:~$ [00:00:00.011,840] <inf> fs_nvs: alloc wra: 1, f18
+uart:~$ [00:00:00.011,840] <inf> fs_nvs: data wra: 1, dd0
+uart:~$ [00:00:00.145,843] <wrn> crash: Crash report saved (kind 1)
+uart:~$ [00:00:00.145,874] <inf> fsm: probe crash_init 136291 us rc 0
+uart:~$ [00:00:00.150,360] <inf> bt_sdc_hci_driver: SoftDevice Controller build revision:
+                                            82 ba ca d0 7d 8d 3c 96  b0 70 10 27 3b 6d 90 6a |....}.<. .p.';m.j
+                                            04 73 90 4f                                      |.s.O
+uart:~$ [00:00:00.155,090] <inf> bt_hci_core: HW Platform: Nordic Semiconductor (0x0002)
+uart:~$ [00:00:00.155,120] <inf> bt_hci_core: HW Variant: nRF52x (0x0002)
+uart:~$ [00:00:00.155,151] <inf> bt_hci_core: Firmware: Standard Bluetooth controller (0x00) Version 130.51898 Build 1015905744
+uart:~$ [00:00:00.155,578] <inf> bt_hci_core: No ID address. App must call settings_load()
+uart:~$ [00:00:00.156,555] <inf> bt_hci_core: HCI transport: SDC
+uart:~$ [00:00:00.156,677] <inf> bt_hci_core: Identity: CA:3B:0A:16:09:65 (random)
+uart:~$ [00:00:00.156,738] <inf> bt_hci_core: HCI: version 6.2 (0x10) revision 0x107e, manufacturer 0x0059
+uart:~$ [00:00:00.156,768] <inf> bt_hci_core: LMP: version 6.2 (0x10) subver 0x107e
+uart:~$ [00:00:00.157,806] <inf> ble: Bluetooth ready: packet v3, 18 B, 0 bonds
+uart:~$ [00:00:00.157,836] <inf> sensor: accel0 missing, temp0 ready
+uart:~$ uart:~$ uart:~$ [00:00:00.658,050] <inf> fsm: BOOT -> IDLE (INIT_OK)
+uart:~$ uart:~$
+### hs crash clear
+hs crash clear
+=== B crash waiting, nothing stored 3
+### hs crash test panic
+hs crash test panic
+crash test [00:00:04.790,191] <err> os: r0/a1:  0x00000004  r1/a2:  0x00000000  r2/a3:  0x20002890
+[00:00:04.790,222] <err> os: r3/a4:  0x00000004 r12/ip:  0x00000000 r14/lr:  0x00011b6f
+[00:00:04.790,222] <err> os:  xpsr:  0x01000000
+[00:00:04.790,222] <err> os: Faulting instruction address (r15/pc): 0x00011aea
+[00:00:04.790,283] <err> os: >>> ZEPHYR FATAL ERROR 4: Kernel panic on CPU 0
+[00:00:04.790,313] <err> os: Current thread: 0x20002890 (shell_uart)
+
+uart:~$ [00:00:00.008,300] <err> ADXL362: wrong part_id: 255
+uart:~$ *** Booting nRF Connect SDK v3.2.4-4c3fc0d44534 ***
+uart:~$ *** Using Zephyr OS v4.2.99-9673eec75908 ***
+uart:~$ [00:00:00.009,368] <inf> fsm: start -> BOOT
+uart:~$ [00:00:00.009,399] <wrn> fsm: BOOT after watchdog reset
+uart:~$ [00:00:00.009,429] <wrn> fsm: AFE not implemented
+uart:~$ [00:00:00.014,709] <inf> fs_nvs: 4 Sectors of 4096 bytes
+uart:~$ [00:00:00.014,739] <inf> fs_nvs: alloc wra: 2, fa0
+uart:~$ [00:00:00.014,739] <inf> fs_nvs: data wra: 2, 490
+uart:~$ [00:00:00.042,083] <wrn> crash: Crash report saved (kind 1)
+uart:~$ [00:00:00.042,114] <inf> fsm: probe crash_init 32501 us rc 0
+uart:~$ [00:00:00.046,600] <inf> bt_sdc_hci_driver: SoftDevice Controller build revision:
+                                            82 ba ca d0 7d 8d 3c 96  b0 70 10 27 3b 6d 90 6a |....}.<. .p.';m.j
+                                            04 73 90 4f                                      |.s.O
+uart:~$ [00:00:00.051,330] <inf> bt_hci_core: HW Platform: Nordic Semiconductor (0x0002)
+uart:~$ [00:00:00.051,361] <inf> bt_hci_core: HW Variant: nRF52x (0x0002)
+uart:~$ [00:00:00.051,391] <inf> bt_hci_core: Firmware: Standard Bluetooth controller (0x00) Version 130.51898 Build 1015905744
+uart:~$ [00:00:00.051,818] <inf> bt_hci_core: No ID address. App must call settings_load()
+uart:~$ [00:00:00.052,917] <inf> bt_hci_core: HCI transport: SDC
+uart:~$ [00:00:00.053,039] <inf> bt_hci_core: Identity: CA:3B:0A:16:09:65 (random)
+uart:~$ [00:00:00.053,100] <inf> bt_hci_core: HCI: version 6.2 (0x10) revision 0x107e, manufacturer 0x0059
+uart:~$ [00:00:00.053,131] <inf> bt_hci_core: LMP: version 6.2 (0x10) subver 0x107e
+uart:~$ [00:00:00.054,168] <inf> ble: Bluetooth ready: packet v3, 18 B, 0 bonds
+uart:~$ [00:00:00.054,229] <inf> sensor: accel0 missing, temp0 ready
+uart:~$ uart:~$ uart:~$ [00:00:00.554,412] <inf> fsm: BOOT -> IDLE (INIT_OK)
+uart:~$ uart:~$
+### hs crash clear
+hs crash clear
+=== B crash waiting, nothing stored 4
+### hs crash test panic
+hs crash test panic
+crash test pani[00:00:04.640,563] <err> os: r0/a1:  0x00000004  r1/a2:  0x00000000  r2/a3:  0x20002890
+[00:00:04.640,594] <err> os: r3/a4:  0x00000004 r12/ip:  0x00000000 r14/lr:  0x00011b6f
+[00:00:04.640,625] <err> os:  xpsr:  0x01000000
+[00:00:04.640,625] <err> os: Faulting instruction address (r15/pc): 0x00011aea
+[00:00:04.640,655] <err> os: >>> ZEPHYR FATAL ERROR 4: Kernel panic on CPU 0
+[00:00:04.640,716] <err> os: Current thread: 0x20002890 (shell_uart)
+
+uart:~$ [00:00:00.008,331] <err> ADXL362: wrong part_id: 255
+uart:~$ *** Booting nRF Connect SDK v3.2.4-4c3fc0d44534 ***
+uart:~$ *** Using Zephyr OS v4.2.99-9673eec75908 ***
+uart:~$ [00:00:00.009,368] <inf> fsm: start -> BOOT
+uart:~$ [00:00:00.009,399] <wrn> fsm: BOOT after watchdog reset
+uart:~$ [00:00:00.009,429] <wrn> fsm: AFE not implemented
+uart:~$ [00:00:00.013,366] <inf> fs_nvs: 4 Sectors of 4096 bytes
+uart:~$ [00:00:00.013,366] <inf> fs_nvs: alloc wra: 2, f68
+uart:~$ [00:00:00.013,366] <inf> fs_nvs: data wra: 2, 904
+uart:~$ [00:00:00.040,832] <wrn> crash: Crash report saved (kind 1)
+uart:~$ [00:00:00.040,863] <inf> fsm: probe crash_init 31219 us rc 0
+uart:~$ [00:00:00.045,471] <inf> bt_sdc_hci_driver: SoftDevice Controller build revision:
+                                            82 ba ca d0 7d 8d 3c 96  b0 70 10 27 3b 6d 90 6a |....}.<. .p.';m.j
+                                            04 73 90 4f                                      |.s.O
+uart:~$ [00:00:00.050,201] <inf> bt_hci_core: HW Platform: Nordic Semiconductor (0x0002)
+uart:~$ [00:00:00.050,231] <inf> bt_hci_core: HW Variant: nRF52x (0x0002)
+uart:~$ [00:00:00.050,262] <inf> bt_hci_core: Firmware: Standard Bluetooth controller (0x00) Version 130.51898 Build 1015905744
+uart:~$ [00:00:00.050,689] <inf> bt_hci_core: No ID address. App must call settings_load()
+uart:~$ [00:00:00.051,910] <inf> bt_hci_core: HCI transport: SDC
+uart:~$ [00:00:00.052,062] <inf> bt_hci_core: Identity: CA:3B:0A:16:09:65 (random)
+uart:~$ [00:00:00.052,093] <inf> bt_hci_core: HCI: version 6.2 (0x10) revision 0x107e, manufacturer 0x0059
+uart:~$ [00:00:00.052,124] <inf> bt_hci_core: LMP: version 6.2 (0x10) subver 0x107e
+uart:~$ [00:00:00.053,161] <inf> ble: Bluetooth ready: packet v3, 18 B, 0 bonds
+uart:~$ [00:00:00.053,222] <inf> sensor: accel0 missing, temp0 ready
+uart:~$ uart:~$ uart:~$ [00:00:00.553,405] <inf> fsm: BOOT -> IDLE (INIT_OK)
+uart:~$ uart:~$
+=== C crash waiting, report stored 0
+### hs crash test panic
+hs crash test panic
+crash test panic
+[00:00:02.943,969] <err> os: r0/a1:  0x00000004  r1/a2:  0x00000000  r2/a3:  0x20002890
+[00:00:02.944,000] <err> os: r3/a4:  0x00000004 r12/ip:  0x00000000 r14/lr:  0x00011b6f
+[00:00:02.944,000] <err> os:  xpsr:  0x01000000
+[00:00:02.944,000] <err> os: Faulting instruction address (r15/pc): 0x00011aea
+[00:00:02.944,061] <err> os: >>> ZEPHYR FATAL ERROR 4: Kernel panic on CPU 0
+[00:00:02.944,091] <err> os: Current thread: 0x20002890 (shell_uart)
+
+uart:~$ [00:00:00.008,300] <err> ADXL362: wrong part_id: 255
+uart:~$ *** Booting nRF Connect SDK v3.2.4-4c3fc0d44534 ***
+uart:~$ *** Using Zephyr OS v4.2.99-9673eec75908 ***
+uart:~$ [00:00:00.009,338] <inf> fsm: start -> BOOT
+uart:~$ [00:00:00.009,368] <wrn> fsm: BOOT after watchdog reset
+uart:~$ [00:00:00.009,399] <wrn> fsm: AFE not implemented
+uart:~$ [00:00:00.011,962] <inf> fs_nvs: 4 Sectors of 4096 bytes
+uart:~$ [00:00:00.011,993] <inf> fs_nvs: alloc wra: 2, f48
+uart:~$ [00:00:00.011,993] <inf> fs_nvs: data wra: 2, d74
+uart:~$ [00:00:00.125,488] <wrn> crash: Crash report saved (kind 1)
+uart:~$ [00:00:00.125,518] <inf> fsm: probe crash_init 115936 us rc 0
+uart:~$ [00:00:00.130,187] <inf> bt_sdc_hci_driver: SoftDevice Controller build revision:
+                                            82 ba ca d0 7d 8d 3c 96  b0 70 10 27 3b 6d 90 6a |....}.<. .p.';m.j
+                                            04 73 90 4f                                      |.s.O
+uart:~$ [00:00:00.134,918] <inf> bt_hci_core: HW Platform: Nordic Semiconductor (0x0002)
+uart:~$ [00:00:00.134,948] <inf> bt_hci_core: HW Variant: nRF52x (0x0002)
+uart:~$ [00:00:00.134,979] <inf> bt_hci_core: Firmware: Standard Bluetooth controller (0x00) Version 130.51898 Build 1015905744
+uart:~$ [00:00:00.135,406] <inf> bt_hci_core: No ID address. App must call settings_load()
+uart:~$ [00:00:00.136,749] <inf> bt_hci_core: HCI transport: SDC
+uart:~$ [00:00:00.136,871] <inf> bt_hci_core: Identity: CA:3B:0A:16:09:65 (random)
+uart:~$ [00:00:00.136,901] <inf> bt_hci_core: HCI: version 6.2 (0x10) revision 0x107e, manufacturer 0x0059
+uart:~$ [00:00:00.136,962] <inf> bt_hci_core: LMP: version 6.2 (0x10) subver 0x107e
+uart:~$ [00:00:00.137,969] <inf> ble: Bluetooth ready: packet v3, 18 B, 0 bonds
+uart:~$ [00:00:00.138,031] <inf> sensor: accel0 missing, temp0 ready
+uart:~$ uart:~$ uart:~$ [00:00:00.638,244] <inf> fsm: BOOT -> IDLE (INIT_OK)
+uart:~$ uart:~$
+=== C crash waiting, report stored 1
+### hs crash test panic
+hs crash test panic
+crash test panic[00:00:03.245,880] <err> os: r0/a1:  0x00000004  r1/a2:  0x00000000  r2/a3:  0x20002890
+[00:00:03.245,910] <err> os: r3/a4:  0x00000004 r12/ip:  0x00000000 r14/lr:  0x00011b6f
+[00:00:03.245,910] <err> os:  xpsr:  0x01000000
+[00:00:03.245,941] <err> os: Faulting instruction address (r15/pc): 0x00011aea
+[00:00:03.245,971] <err> os: >>> ZEPHYR FATAL ERROR 4: Kernel panic on CPU 0
+[00:00:03.246,002] <err> os: Current thread: 0x20002890 (shell_uart)
+
+uart:~$ [00:00:00.008,300] <err> ADXL362: wrong part_id: 255
+uart:~$ *** Booting nRF Connect SDK v3.2.4-4c3fc0d44534 ***
+uart:~$ *** Using Zephyr OS v4.2.99-9673eec75908 ***
+uart:~$ [00:00:00.009,338] <inf> fsm: start -> BOOT
+uart:~$ [00:00:00.009,399] <wrn> fsm: AFE not implemented
+uart:~$ [00:00:00.014,770] <inf> fs_nvs: 4 Sectors of 4096 bytes
+uart:~$ [00:00:00.014,770] <inf> fs_nvs: alloc wra: 3, fd8
+uart:~$ [00:00:00.014,770] <inf> fs_nvs: data wra: 3, 464
+uart:~$ [00:00:00.035,675] <wrn> crash: Crash report saved (kind 1)
+uart:~$ [00:00:00.035,705] <inf> fsm: probe crash_init 26123 us rc 0
+uart:~$ [00:00:00.040,466] <inf> bt_sdc_hci_driver: SoftDevice Controller build revision:
+                                            82 ba ca d0 7d 8d 3c 96  b0 70 10 27 3b 6d 90 6a |....}.<. .p.';m.j
+                                            04 73 90 4f                                      |.s.O
+uart:~$ [00:00:00.045,196] <inf> bt_hci_core: HW Platform: Nordic Semiconductor (0x0002)
+uart:~$ [00:00:00.045,227] <inf> bt_hci_core: HW Variant: nRF52x (0x0002)
+uart:~$ [00:00:00.045,257] <inf> bt_hci_core: Firmware: Standard Bluetooth controller (0x00) Version 130.51898 Build 1015905744
+uart:~$ [00:00:00.045,684] <inf> bt_hci_core: No ID address. App must call settings_load()
+uart:~$ [00:00:00.047,058] <inf> bt_hci_core: HCI transport: SDC
+uart:~$ [00:00:00.047,180] <inf> bt_hci_core: Identity: CA:3B:0A:16:09:65 (random)
+uart:~$ [00:00:00.047,241] <inf> bt_hci_core: HCI: version 6.2 (0x10) revision 0x107e, manufacturer 0x0059
+uart:~$ [00:00:00.047,271] <inf> bt_hci_core: LMP: version 6.2 (0x10) subver 0x107e
+uart:~$ [00:00:00.048,278] <inf> ble: Bluetooth ready: packet v3, 18 B, 0 bonds
+uart:~$ [00:00:00.048,339] <inf> sensor: accel0 missing, temp0 ready
+uart:~$ uart:~$ uart:~$ [00:00:00.548,553] <inf> fsm: BOOT -> IDLE (INIT_OK)
+uart:~$ uart:~$
+=== C crash waiting, report stored 2
+### hs crash test panic
+hs crash test panic
+crash test pan[00:00:03.304,382] <err> os: r0/a1:  0x00000004  r1/a2:  0x00000000  r2/a3:  0x20002890
+[00:00:03.304,412] <err> os: r3/a4:  0x00000004 r12/ip:  0x00000000 r14/lr:  0x00011b6f
+[00:00:03.304,412] <err> os:  xpsr:  0x01000000
+[00:00:03.304,443] <err> os: Faulting instruction address (r15/pc): 0x00011aea
+[00:00:03.304,473] <err> os: >>> ZEPHYR FATAL ERROR 4: Kernel panic on CPU 0
+[00:00:03.304,504] <err> os: Current thread: 0x20002890 (shell_uart)
+
+uart:~$ [00:00:00.008,331] <err> ADXL362: wrong part_id: 255
+uart:~$ *** Booting nRF Connect SDK v3.2.4-4c3fc0d44534 ***
+uart:~$ *** Using Zephyr OS v4.2.99-9673eec75908 ***
+uart:~$ [00:00:00.009,368] <inf> fsm: start -> BOOT
+uart:~$ [00:00:00.009,399] <wrn> fsm: BOOT after watchdog reset
+uart:~$ [00:00:00.009,429] <wrn> fsm: AFE not implemented
+uart:~$ [00:00:00.013,458] <inf> fs_nvs: 4 Sectors of 4096 bytes
+uart:~$ [00:00:00.013,458] <inf> fs_nvs: alloc wra: 3, fc8
+uart:~$ [00:00:00.013,488] <inf> fs_nvs: data wra: 3, 8c8
+uart:~$ [00:00:00.034,393] <wrn> crash: Crash report saved (kind 1)
+uart:~$ [00:00:00.034,423] <inf> fsm: probe crash_init 24810 us rc 0
+uart:~$ [00:00:00.039,154] <inf> bt_sdc_hci_driver: SoftDevice Controller build revision:
+                                            82 ba ca d0 7d 8d 3c 96  b0 70 10 27 3b 6d 90 6a |....}.<. .p.';m.j
+                                            04 73 90 4f                                      |.s.O
+uart:~$ [00:00:00.043,884] <inf> bt_hci_core: HW Platform: Nordic Semiconductor (0x0002)
+uart:~$ [00:00:00.043,914] <inf> bt_hci_core: HW Variant: nRF52x (0x0002)
+uart:~$ [00:00:00.043,945] <inf> bt_hci_core: Firmware: Standard Bluetooth controller (0x00) Version 130.51898 Build 1015905744
+uart:~$ [00:00:00.044,372] <inf> bt_hci_core: No ID address. App must call settings_load()
+uart:~$ [00:00:00.045,806] <inf> bt_hci_core: HCI transport: SDC
+uart:~$ [00:00:00.045,928] <inf> bt_hci_core: Identity: CA:3B:0A:16:09:65 (random)
+uart:~$ [00:00:00.045,959] <inf> bt_hci_core: HCI: version 6.2 (0x10) revision 0x107e, manufacturer 0x0059
+uart:~$ [00:00:00.046,020] <inf> bt_hci_core: LMP: version 6.2 (0x10) subver 0x107e
+uart:~$ [00:00:00.047,027] <inf> ble: Bluetooth ready: packet v3, 18 B, 0 bonds
+uart:~$ [00:00:00.047,088] <inf> sensor: accel0 missing, temp0 ready
+uart:~$ uart:~$ uart:~$ [00:00:00.547,271] <inf> fsm: BOOT -> IDLE (INIT_OK)
+uart:~$ uart:~$
+=== C crash waiting, report stored 3
+### hs crash test panic
+hs crash test panic
+crash test panic
+[00:00:02.612,243] <err> os: r0/a1:  0x00000004  r1/a2:  0x00000000  r2/a3:  0x20002890
+[00:00:02.612,274] <err> os: r3/a4:  0x00000004 r12/ip:  0x00000000 r14/lr:  0x00011b6f
+[00:00:02.612,274] <err> os:  xpsr:  0x01000000
+[00:00:02.612,304] <err> os: Faulting instruction address (r15/pc): 0x00011aea
+[00:00:02.612,335] <err> os: >>> ZEPHYR FATAL ERROR 4: Kernel panic on CPU 0
+[00:00:02.612,365] <err> os: Current thread: 0x20002890 (shell_uart)
+
+uart:~$ [00:00:00.008,300] <err> ADXL362: wrong part_id: 255
+uart:~$ *** Booting nRF Connect SDK v3.2.4-4c3fc0d44534 ***
+uart:~$ *** Using Zephyr OS v4.2.99-9673eec75908 ***
+uart:~$ [00:00:00.009,338] <inf> fsm: start -> BOOT
+uart:~$ [00:00:00.009,368] <wrn> fsm: BOOT after watchdog reset
+uart:~$ [00:00:00.009,399] <wrn> fsm: AFE not implemented
+uart:~$ [00:00:00.012,084] <inf> fs_nvs: 4 Sectors of 4096 bytes
+uart:~$ [00:00:00.012,115] <inf> fs_nvs: alloc wra: 3, fb8
+uart:~$ [00:00:00.012,115] <inf> fs_nvs: data wra: 3, d2c
+uart:~$ [00:00:00.125,030] <wrn> crash: Crash report saved (kind 1)
+uart:~$ [00:00:00.125,061] <inf> fsm: probe crash_init 115478 us rc 0
+uart:~$ [00:00:00.129,913] <inf> bt_sdc_hci_driver: SoftDevice Controller build revision:
+                                            82 ba ca d0 7d 8d 3c 96  b0 70 10 27 3b 6d 90 6a |....}.<. .p.';m.j
+                                            04 73 90 4f                                      |.s.O
+uart:~$ [00:00:00.134,643] <inf> bt_hci_core: HW Platform: Nordic Semiconductor (0x0002)
+uart:~$ [00:00:00.134,674] <inf> bt_hci_core: HW Variant: nRF52x (0x0002)
+uart:~$ [00:00:00.134,704] <inf> bt_hci_core: Firmware: Standard Bluetooth controller (0x00) Version 130.51898 Build 1015905744
+uart:~$ [00:00:00.135,131] <inf> bt_hci_core: No ID address. App must call settings_load()
+uart:~$ [00:00:00.136,657] <inf> bt_hci_core: HCI transport: SDC
+uart:~$ [00:00:00.136,779] <inf> bt_hci_core: Identity: CA:3B:0A:16:09:65 (random)
+uart:~$ [00:00:00.136,840] <inf> bt_hci_core: HCI: version 6.2 (0x10) revision 0x107e, manufacturer 0x0059
+uart:~$ [00:00:00.136,871] <inf> bt_hci_core: LMP: version 6.2 (0x10) subver 0x107e
+uart:~$ [00:00:00.137,878] <inf> ble: Bluetooth ready: packet v3, 18 B, 0 bonds
+uart:~$ [00:00:00.137,939] <inf> sensor: accel0 missing, temp0 ready
+uart:~$ uart:~$ uart:~$ [00:00:00.638,153] <inf> fsm: BOOT -> IDLE (INIT_OK)
+uart:~$ uart:~$
+=== C crash waiting, report stored 4
+### hs crash test panic
+hs crash test panic
+crash test panic[00:00:02.921,386] <err> os: r0/a1:  0x00000004  r1/a2:  0x00000000  r2/a3:  0x20002890
+[00:00:02.921,386] <err> os: r3/a4:  0x00000004 r12/ip:  0x00000000 r14/lr:  0x00011b6f
+[00:00:02.921,417] <err> os:  xpsr:  0x01000000
+[00:00:02.921,417] <err> os: Faulting instruction address (r15/pc): 0x00011aea
+[00:00:02.921,447] <err> os: >>> ZEPHYR FATAL ERROR 4: Kernel panic on CPU 0
+[00:00:02.921,508] <err> os: Current thread: 0x20002890 (shell_uart)
+
+uart:~$ [00:00:00.008,300] <err> ADXL362: wrong part_id: 255
+uart:~$ *** Booting nRF Connect SDK v3.2.4-4c3fc0d44534 ***
+uart:~$ *** Using Zephyr OS v4.2.99-9673eec75908 ***
+uart:~$ [00:00:00.009,338] <inf> fsm: start -> BOOT
+uart:~$ [00:00:00.009,368] <wrn> fsm: BOOT after watchdog reset
+uart:~$ [00:00:00.009,399] <wrn> fsm: AFE not implemented
+uart:~$ [00:00:00.014,770] <inf> fs_nvs: 4 Sectors of 4096 bytes
+uart:~$ [00:00:00.014,770] <inf> fs_nvs: alloc wra: 0, fd8
+uart:~$ [00:00:00.014,801] <inf> fs_nvs: data wra: 0, 464
+uart:~$ [00:00:00.035,797] <wrn> crash: Crash report saved (kind 1)
+uart:~$ [00:00:00.035,827] <inf> fsm: probe crash_init 26245 us rc 0
+uart:~$ [00:00:00.040,710] <inf> bt_sdc_hci_driver: SoftDevice Controller build revision:
+                                            82 ba ca d0 7d 8d 3c 96  b0 70 10 27 3b 6d 90 6a |....}.<. .p.';m.j
+                                            04 73 90 4f                                      |.s.O
+uart:~$ [00:00:00.045,440] <inf> bt_hci_core: HW Platform: Nordic Semiconductor (0x0002)
+uart:~$ [00:00:00.045,471] <inf> bt_hci_core: HW Variant: nRF52x (0x0002)
+uart:~$ [00:00:00.045,501] <inf> bt_hci_core: Firmware: Standard Bluetooth controller (0x00) Version 130.51898 Build 1015905744
+uart:~$ [00:00:00.045,928] <inf> bt_hci_core: No ID address. App must call settings_load()
+uart:~$ [00:00:00.047,485] <inf> bt_hci_core: HCI transport: SDC
+uart:~$ [00:00:00.047,637] <inf> bt_hci_core: Identity: CA:3B:0A:16:09:65 (random)
+uart:~$ [00:00:00.047,668] <inf> bt_hci_core: HCI: version 6.2 (0x10) revision 0x107e, manufacturer 0x0059
+uart:~$ [00:00:00.047,698] <inf> bt_hci_core: LMP: version 6.2 (0x10) subver 0x107e
+uart:~$ [00:00:00.048,736] <inf> ble: Bluetooth ready: packet v3, 18 B, 0 bonds
+uart:~$ [00:00:00.048,797] <inf> sensor: accel0 missing, temp0 ready
+uart:~$ uart:~$ uart:~$ [00:00:00.548,980] <inf> fsm: BOOT -> IDLE (INIT_OK)
+uart:~$ uart:~$
+### hs crash clear
+hs crash clear
+=== D WRITE_ERROR failure report 0
+### hs store fault 1
+hs store fault 1
+### hs press short
+hs press short
+uart:~$ [00:00:05.296,325] <inf> fsm: IDLE -> MEASURING (BUTTON_SHORT)
+uart:~$ [00:00:05.296,661] <wrn> pipeline: afe_measure not implemented
+uart:~$ [00:00:05.297,454] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+uart:~$ [00:00:05.297,668] <wrn> pipeline: bioz_calibrate not implemented
+uart:~$ [00:00:05.297,698] <wrn> pipeline: bioz_fit not implemented
+uart:~$ [00:00:05.297,729] <wrn> pipeline: bioz_quality not implemented
+uart:~$ [00:00:05.297,760] <wrn> pipeline: bioz_score not implemented
+uart:~$ [00:00:05.297,882] <inf> fsm: PROCESSING -> ERROR (WRITE_ERROR)
+uart:~$ uart:~$ [00:00:05.337,554] <inf> crash: probe failure_record flush 10131 us total 39611 us rc 0
+uart:~$ uart:~$
+### hs store fault 0
+hs store fault 0
+
+uart:~$ [00:00:00.008,300] <err> ADXL362: wrong part_id: 255
+uart:~$ *** Booting nRF Connect SDK v3.2.4-4c3fc0d44534 ***
+uart:~$ *** Using Zephyr OS v4.2.99-9673eec75908 ***
+uart:~$ [00:00:00.009,338] <inf> fsm: start -> BOOT
+uart:~$ [00:00:00.009,399] <wrn> fsm: AFE not implemented
+uart:~$ [00:00:00.011,993] <inf> fs_nvs: 4 Sectors of 4096 bytes
+uart:~$ [00:00:00.012,023] <inf> fs_nvs: alloc wra: 0, f98
+uart:~$ [00:00:00.012,023] <inf> fs_nvs: data wra: 0, d74
+uart:~$ [00:00:00.012,084] <inf> fsm: probe crash_init 2471 us rc 0
+uart:~$ [00:00:00.017,028] <inf> bt_sdc_hci_driver: SoftDevice Controller build revision:
+                                            82 ba ca d0 7d 8d 3c 96  b0 70 10 27 3b 6d 90 6a |....}.<. .p.';m.j
+                                            04 73 90 4f                                      |.s.O
+uart:~$ [00:00:00.021,759] <inf> bt_hci_core: HW Platform: Nordic Semiconductor (0x0002)
+uart:~$ [00:00:00.021,789] <inf> bt_hci_core: HW Variant: nRF52x (0x0002)
+uart:~$ [00:00:00.021,820] <inf> bt_hci_core: Firmware: Standard Bluetooth controller (0x00) Version 130.51898 Build 1015905744
+uart:~$ [00:00:00.022,247] <inf> bt_hci_core: No ID address. App must call settings_load()
+uart:~$ [00:00:00.023,864] <inf> bt_hci_core: HCI transport: SDC
+uart:~$ [00:00:00.024,017] <inf> bt_hci_core: Identity: CA:3B:0A:16:09:65 (random)
+uart:~$ [00:00:00.024,047] <inf> bt_hci_core: HCI: version 6.2 (0x10) revision 0x107e, manufacturer 0x0059
+uart:~$ [00:00:00.024,078] <inf> bt_hci_core: LMP: version 6.2 (0x10) subver 0x107e
+uart:~$ [00:00:00.025,115] <inf> ble: Bluetooth ready: packet v3, 18 B, 0 bonds
+uart:~$ [00:00:00.025,146] <inf> sensor: accel0 missing, temp0 ready
+uart:~$ uart:~$ uart:~$ [00:00:00.525,360] <inf> fsm: BOOT -> IDLE (INIT_OK)
+uart:~$ uart:~$
+=== D WRITE_ERROR failure report 1
+### hs store fault 1
+hs store fault 1
+### hs press short
+hs press short
+uart:~$ [00:00:02.449,493] <inf> fsm: IDLE -> MEASURING (BUTTON_SHORT)
+uart:~$ [00:00:02.449,859] <wrn> pipeline: afe_measure not implemented
+uart:~$ [00:00:02.450,653] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+uart:~$ [00:00:02.450,897] <wrn> pipeline: bioz_calibrate not implemented
+uart:~$ [00:00:02.450,927] <wrn> pipeline: bioz_fit not implemented
+uart:~$ [00:00:02.450,927] <wrn> pipeline: bioz_quality not implemented
+uart:~$ [00:00:02.450,958] <wrn> pipeline: bioz_score not implemented
+uart:~$ [00:00:02.451,080] <inf> fsm: PROCESSING -> ERROR (WRITE_ERROR)
+uart:~$ uart:~$ [00:00:02.588,104] <inf> crash: probe failure_record flush 10192 us total 136962 us rc 0
+uart:~$ uart:~$
+### hs store fault 0
+hs store fault 0
+
+uart:~$ [00:00:00.008,300] <err> ADXL362: wrong part_id: 255
+uart:~$ *** Booting nRF Connect SDK v3.2.4-4c3fc0d44534 ***
+uart:~$ *** Using Zephyr OS v4.2.99-9673eec75908 ***
+uart:~$ [00:00:00.009,338] <inf> fsm: start -> BOOT
+uart:~$ [00:00:00.009,399] <wrn> fsm: AFE not implemented
+uart:~$ [00:00:00.014,648] <inf> fs_nvs: 4 Sectors of 4096 bytes
+uart:~$ [00:00:00.014,648] <inf> fs_nvs: alloc wra: 1, fc8
+uart:~$ [00:00:00.014,678] <inf> fs_nvs: data wra: 1, 4b8
+uart:~$ [00:00:00.014,739] <inf> fsm: probe crash_init 5157 us rc 0
+uart:~$ [00:00:00.019,073] <inf> bt_sdc_hci_driver: SoftDevice Controller build revision:
+                                            82 ba ca d0 7d 8d 3c 96  b0 70 10 27 3b 6d 90 6a |....}.<. .p.';m.j
+                                            04 73 90 4f                                      |.s.O
+uart:~$ [00:00:00.023,803] <inf> bt_hci_core: HW Platform: Nordic Semiconductor (0x0002)
+uart:~$ [00:00:00.023,834] <inf> bt_hci_core: HW Variant: nRF52x (0x0002)
+uart:~$ [00:00:00.023,864] <inf> bt_hci_core: Firmware: Standard Bluetooth controller (0x00) Version 130.51898 Build 1015905744
+uart:~$ [00:00:00.024,291] <inf> bt_hci_core: No ID address. App must call settings_load()
+uart:~$ [00:00:00.025,268] <inf> bt_hci_core: HCI transport: SDC
+uart:~$ [00:00:00.025,421] <inf> bt_hci_core: Identity: CA:3B:0A:16:09:65 (random)
+uart:~$ [00:00:00.025,451] <inf> bt_hci_core: HCI: version 6.2 (0x10) revision 0x107e, manufacturer 0x0059
+uart:~$ [00:00:00.025,482] <inf> bt_hci_core: LMP: version 6.2 (0x10) subver 0x107e
+uart:~$ [00:00:00.026,519] <inf> ble: Bluetooth ready: packet v3, 18 B, 0 bonds
+uart:~$ [00:00:00.026,550] <inf> sensor: accel0 missing, temp0 ready
+uart:~$ uart:~$ uart:~$ [00:00:00.526,763] <inf> fsm: BOOT -> IDLE (INIT_OK)
+uart:~$ uart:~$
+=== D WRITE_ERROR failure report 2
+### hs store fault 1
+hs store fault 1
+### hs press short
+hs press short
+uart:~$ [00:00:02.448,699] <inf> fsm: IDLE -> MEASURING (BUTTON_SHORT)
+uart:~$ [00:00:02.449,066] <wrn> pipeline: afe_measure not implemented
+uart:~$ [00:00:02.449,859] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+uart:~$ [00:00:02.450,103] <wrn> pipeline: bioz_calibrate not implemented
+uart:~$ [00:00:02.450,103] <wrn> pipeline: bioz_fit not implemented
+uart:~$ [00:00:02.450,134] <wrn> pipeline: bioz_quality not implemented
+uart:~$ [00:00:02.450,164] <wrn> pipeline: bioz_score not implemented
+uart:~$ [00:00:02.450,286] <inf> fsm: PROCESSING -> ERROR (WRITE_ERROR)
+uart:~$ uart:~$ [00:00:02.481,475] <inf> crash: probe failure_record flush 10192 us total 31097 us rc 0
+uart:~$ uart:~$
+### hs store fault 0
+hs store fault 0
+
+uart:~$ [00:00:00.008,300] <err> ADXL362: wrong part_id: 255
+uart:~$ *** Booting nRF Connect SDK v3.2.4-4c3fc0d44534 ***
+uart:~$ *** Using Zephyr OS v4.2.99-9673eec75908 ***
+uart:~$ [00:00:00.009,338] <inf> fsm: start -> BOOT
+uart:~$ [00:00:00.009,368] <wrn> fsm: AFE not implemented
+uart:~$ [00:00:00.013,214] <inf> fs_nvs: 4 Sectors of 4096 bytes
+uart:~$ [00:00:00.013,244] <inf> fs_nvs: alloc wra: 1, fb8
+uart:~$ [00:00:00.013,244] <inf> fs_nvs: data wra: 1, 95c
+uart:~$ [00:00:00.013,336] <inf> fsm: probe crash_init 3753 us rc 0
+uart:~$ [00:00:00.017,639] <inf> bt_sdc_hci_driver: SoftDevice Controller build revision:
+                                            82 ba ca d0 7d 8d 3c 96  b0 70 10 27 3b 6d 90 6a |....}.<. .p.';m.j
+                                            04 73 90 4f                                      |.s.O
+uart:~$ [00:00:00.022,369] <inf> bt_hci_core: HW Platform: Nordic Semiconductor (0x0002)
+uart:~$ [00:00:00.022,399] <inf> bt_hci_core: HW Variant: nRF52x (0x0002)
+uart:~$ [00:00:00.022,430] <inf> bt_hci_core: Firmware: Standard Bluetooth controller (0x00) Version 130.51898 Build 1015905744
+uart:~$ [00:00:00.022,857] <inf> bt_hci_core: No ID address. App must call settings_load()
+uart:~$ [00:00:00.023,895] <inf> bt_hci_core: HCI transport: SDC
+uart:~$ [00:00:00.024,017] <inf> bt_hci_core: Identity: CA:3B:0A:16:09:65 (random)
+uart:~$ [00:00:00.024,047] <inf> bt_hci_core: HCI: version 6.2 (0x10) revision 0x107e, manufacturer 0x0059
+uart:~$ [00:00:00.024,108] <inf> bt_hci_core: LMP: version 6.2 (0x10) subver 0x107e
+uart:~$ [00:00:00.025,115] <inf> ble: Bluetooth ready: packet v3, 18 B, 0 bonds
+uart:~$ [00:00:00.025,177] <inf> sensor: accel0 missing, temp0 ready
+uart:~$ uart:~$ uart:~$ [00:00:00.525,360] <inf> fsm: BOOT -> IDLE (INIT_OK)
+uart:~$ uart:~$
+=== D WRITE_ERROR failure report 3
+### hs store fault 1
+hs store fault 1
+### hs press short
+hs press short
+uart:~$ [00:00:02.455,078] <inf> fsm: IDLE -> MEASURING (BUTTON_SHORT)
+uart:~$ [00:00:02.455,444] <wrn> pipeline: afe_measure not implemented
+uart:~$ [00:00:02.456,207] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+uart:~$ [00:00:02.456,451] <wrn> pipeline: bioz_calibrate not implemented
+uart:~$ [00:00:02.456,481] <wrn> pipeline: bioz_fit not implemented
+uart:~$ [00:00:02.456,512] <wrn> pipeline: bioz_quality not implemented
+uart:~$ [00:00:02.456,542] <wrn> pipeline: bioz_score not implemented
+uart:~$ [00:00:02.456,665] <inf> fsm: PROCESSING -> ERROR (WRITE_ERROR)
+uart:~$ uart:~$ [00:00:02.487,854] <inf> crash: probe failure_record flush 10192 us total 31097 us rc 0
+uart:~$ uart:~$
+### hs store fault 0
+hs store fault 0
+
+uart:~$ [00:00:00.008,300] <err> ADXL362: wrong part_id: 255
+uart:~$ *** Booting nRF Connect SDK v3.2.4-4c3fc0d44534 ***
+uart:~$ *** Using Zephyr OS v4.2.99-9673eec75908 ***
+uart:~$ [00:00:00.009,338] <inf> fsm: start -> BOOT
+uart:~$ [00:00:00.009,368] <wrn> fsm: AFE not implemented
+uart:~$ [00:00:00.011,810] <inf> fs_nvs: 4 Sectors of 4096 bytes
+uart:~$ [00:00:00.011,840] <inf> fs_nvs: alloc wra: 1, fa8
+uart:~$ [00:00:00.011,840] <inf> fs_nvs: data wra: 1, e00
+uart:~$ [00:00:00.011,962] <inf> fsm: probe crash_init 2349 us rc 0
+uart:~$ [00:00:00.016,296] <inf> bt_sdc_hci_driver: SoftDevice Controller build revision:
+                                            82 ba ca d0 7d 8d 3c 96  b0 70 10 27 3b 6d 90 6a |....}.<. .p.';m.j
+                                            04 73 90 4f                                      |.s.O
+uart:~$ [00:00:00.021,026] <inf> bt_hci_core: HW Platform: Nordic Semiconductor (0x0002)
+uart:~$ [00:00:00.021,057] <inf> bt_hci_core: HW Variant: nRF52x (0x0002)
+uart:~$ [00:00:00.021,087] <inf> bt_hci_core: Firmware: Standard Bluetooth controller (0x00) Version 130.51898 Build 1015905744
+uart:~$ [00:00:00.021,514] <inf> bt_hci_core: No ID address. App must call settings_load()
+uart:~$ [00:00:00.022,583] <inf> bt_hci_core: HCI transport: SDC
+uart:~$ [00:00:00.022,735] <inf> bt_hci_core: Identity: CA:3B:0A:16:09:65 (random)
+uart:~$ [00:00:00.022,766] <inf> bt_hci_core: HCI: version 6.2 (0x10) revision 0x107e, manufacturer 0x0059
+uart:~$ [00:00:00.022,796] <inf> bt_hci_core: LMP: version 6.2 (0x10) subver 0x107e
+uart:~$ [00:00:00.023,834] <inf> ble: Bluetooth ready: packet v3, 18 B, 0 bonds
+uart:~$ [00:00:00.023,864] <inf> sensor: accel0 missing, temp0 ready
+uart:~$ uart:~$ uart:~$ [00:00:00.524,078] <inf> fsm: BOOT -> IDLE (INIT_OK)
+uart:~$ uart:~$
+=== D WRITE_ERROR failure report 4
+### hs store fault 1
+hs store fault 1
+### hs press short
+hs press short
+uart:~$ [00:00:02.475,006] <inf> fsm: IDLE -> MEASURING (BUTTON_SHORT)
+uart:~$ [00:00:02.475,341] <wrn> pipeline: afe_measure not implemented
+uart:~$ [00:00:02.476,135] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+uart:~$ [00:00:02.476,379] <wrn> pipeline: bioz_calibrate not implemented
+uart:~$ [00:00:02.476,409] <wrn> pipeline: bioz_fit not implemented
+uart:~$ [00:00:02.476,409] <wrn> pipeline: bioz_quality not implemented
+uart:~$ [00:00:02.476,440] <wrn> pipeline: bioz_score not implemented
+uart:~$ [00:00:02.476,562] <inf> fsm: PROCESSING -> ERROR (WRITE_ERROR)
+uart:~$ uart:~$ [00:00:02.598,724] <inf> crash: probe failure_record flush 10162 us total 122039 us rc 0
+uart:~$ uart:~$
+### hs store fault 0
+hs store fault 0
+
+uart:~$ [00:00:00.008,300] <err> ADXL362: wrong part_id: 255
+uart:~$ *** Booting nRF Connect SDK v3.2.4-4c3fc0d44534 ***
+uart:~$ *** Using Zephyr OS v4.2.99-9673eec75908 ***
+uart:~$ [00:00:00.009,338] <inf> fsm: start -> BOOT
+uart:~$ [00:00:00.009,368] <wrn> fsm: AFE not implemented
+uart:~$ [00:00:00.014,709] <inf> fs_nvs: 4 Sectors of 4096 bytes
+uart:~$ [00:00:00.014,709] <inf> fs_nvs: alloc wra: 2, fe0
+uart:~$ [00:00:00.014,709] <inf> fs_nvs: data wra: 2, 498
+uart:~$ [00:00:00.014,831] <inf> fsm: probe crash_init 5249 us rc 0
+uart:~$ [00:00:00.019,317] <inf> bt_sdc_hci_driver: SoftDevice Controller build revision:
+                                            82 ba ca d0 7d 8d 3c 96  b0 70 10 27 3b 6d 90 6a |....}.<. .p.';m.j
+                                            04 73 90 4f                                      |.s.O
+uart:~$ [00:00:00.024,047] <inf> bt_hci_core: HW Platform: Nordic Semiconductor (0x0002)
+uart:~$ [00:00:00.024,078] <inf> bt_hci_core: HW Variant: nRF52x (0x0002)
+uart:~$ [00:00:00.024,108] <inf> bt_hci_core: Firmware: Standard Bluetooth controller (0x00) Version 130.51898 Build 1015905744
+uart:~$ [00:00:00.024,536] <inf> bt_hci_core: No ID address. App must call settings_load()
+uart:~$ [00:00:00.025,726] <inf> bt_hci_core: HCI transport: SDC
+uart:~$ [00:00:00.025,848] <inf> bt_hci_core: Identity: CA:3B:0A:16:09:65 (random)
+uart:~$ [00:00:00.025,909] <inf> bt_hci_core: HCI: version 6.2 (0x10) revision 0x107e, manufacturer 0x0059
+uart:~$ [00:00:00.025,939] <inf> bt_hci_core: LMP: version 6.2 (0x10) subver 0x107e
+uart:~$ [00:00:00.026,947] <inf> ble: Bluetooth ready: packet v3, 18 B, 0 bonds
+uart:~$ [00:00:00.027,008] <inf> sensor: accel0 missing, temp0 ready
+uart:~$ uart:~$ uart:~$ [00:00:00.527,191] <inf> fsm: BOOT -> IDLE (INIT_OK)
+uart:~$ uart:~$
+### hs crash show
+hs crash show
+crash: none
+failure: WRITE_ERROR
+  uptime 2 s
+  git unknown
+  build id 500bd00d845fdf727e89a23e87d4269901a9e7d3
+  init step NONE, err 0
+  log (1008 bytes):
+[00:00:00.022,583] <inf> bt_hci_core: HCI transport: SDC
+[00:00:00.022,735] <inf> bt_hci_core: Identity: CA:3B:0A:16:09:65 (random)
+[00:00:00.022,766] <inf> bt_hci_core: HCI: version 6.2 (0x10) revision 0x107e, manufacturer 0x0059
+[00:00:00.022,796] <inf> bt_hci_core: LMP: version 6.2 (0x10) subver 0x107e
+[00:00:00.023,834] <inf> ble: Bluetooth ready: packet v3, 18 B, 0 bonds
+[00:00:00.023,864] <inf> sensor: accel0 missing, temp0 ready
+[00:00:00.524,078] <inf> fsm: BOOT -> IDLE (INIT_OK)
+[00:00:02.475,006] <inf> fsm: IDLE -> MEASURING (BUTTON_SHORT)
+[00:00:02.475,341] <wrn> pipeline: afe_measure not implemented
+[00:00:02.476,135] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+[00:00:02.476,379] <wrn> pipeline: bioz_calibrate not implemented
+[00:00:02.476,409] <wrn> pipeline: bioz_fit not implemented
+[00:00:02.476,409] <wrn> pipeline: bioz_quality not implemented
+[00:00:02.476,440] <wrn> pipeline: bioz_score not implemented
+[00:00:02.476,562] <inf> fsm: PROCESSING -> ERROR (WRITE_ERROR)
+
+### hs crash clear
+hs crash clear
+

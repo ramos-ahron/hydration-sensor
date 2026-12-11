@@ -1,0 +1,59 @@
+    1.060 >>> hs store stat
+    1.153 hs store stat
+    1.153 count=64 unsent=64 lost=1466 session=122 slots=64
+    4.098 uart:~$ [00:01:01.068,878] <inf> ble: Connected, ATT MTU 23
+    4.626 uart:~$ [00:01:01.070,190] <wrn> bt_hci_core: opcode 0x2032 status 0x1a 
+    4.626 uart:~$ [00:01:01.070,220] <err> bt_conn: Failed LE Set PHY (-5)
+    5.063 uart:~$ [00:01:01.865,020] <inf> ble: Notifications on
+    5.329 uart:~$ [00:01:02.118,438] <inf> ble: Packet seq 3494 queued: 18 B in 1 fragments, MTU 65
+    5.579 uart:~$ [00:01:02.374,176] <inf> ble: Packet seq 3495 queued: 18 B in 1 fragments, MTU 65
+    6.094 uart:~$ [00:01:02.627,075] <inf> ble: Packet seq 3496 queued: 18 B in 1 fragments, MTU 65
+    6.345 uart:~$ [00:01:02.875,701] <inf> ble: Packet seq 3497 queued: 18 B in 1 fragments, MTU 65
+    6.953 uart:~$ [00:01:03.129,058] <inf> ble: Packet seq 3498 queued: 18 B in 1 fragments, MTU 65
+    7.391 uart:~$ [00:01:03.370,361] <inf> ble: Packet seq 3499 queued: 18 B in 1 fragments, MTU 65
+    7.814 uart:~$ [00:01:03.609,283] <inf> ble: Packet seq 3500 queued: 18 B in 1 fragments, MTU 65
+    8.409 uart:~$ [00:01:03.849,639] <inf> ble: Packet seq 3501 queued: 18 B in 1 fragments, MTU 65
+    8.939 uart:~$ [00:01:04.088,592] <inf> ble: Packet seq 3502 queued: 18 B in 1 fragments, MTU 65
+    9.110 uart:~$ [00:01:04.355,102] <inf> ble: Packet seq 3503 queued: 18 B in 1 fragments, MTU 65
+    9.468 uart:~$ [00:01:04.581,329] <inf> ble: Packet seq 3504 queued: 18 B in 1 fragments, MTU 65
+    9.640 uart:~$ --- 2 messages dropped ---
+    9.905 [00:01:04.810,241] <inf> ble: Packet seq 3505 queued: 18 B in 1 fragments, MTU 65
+    9.998 uart:~$ --- 2 messages dropped ---
+   10.543 [00:01:05.028,808] <inf> ble: Packet seq 3506 queued: 18 B in 1 fragments, MTU 65
+   10.543 uart:~$ --- 4 messages dropped ---
+   10.715 [00:01:05.243,896] <inf> ble: Packet seq 3507 queued: 18 B in 1 fragments, MTU 65
+   11.246 uart:~$ [00:01:05.455,718] <inf> ble: Packet seq 3508 queued: 18 B in 1 fragments, MTU 65
+   11.402 uart:~$ [00:01:05.664,855] <inf> ble: Packet seq 3509 queued: 18 B in 1 fragments, MTU 65
+   11.559 uart:~$ [00:01:05.871,582] <inf> ble: Packet seq 3510 queued: 18 B in 1 fragments, MTU 65
+   12.045 uart:~$ [00:01:06.075,012] <inf> ble: Packet seq 3511 queued: 18 B in 1 fragments, MTU 65
+   12.218 uart:~$ --- 2 messages dropped ---
+   12.374 [00:01:06.275,054] <inf> ble: Packet seq 3512 queued: 18 B in 1 fragments, MTU 65
+   12.546 uart:~$ --- 2 messages dropped ---
+   12.890 [00:01:06.471,649] <inf> ble: Packet seq 3513 queued: 18 B in 1 fragments, MTU 65
+   12.890 uart:~$ --- 3 messages dropped ---
+   13.219 [00:01:06.665,802] <inf> ble: Packet seq 3514 queued: 18 B in 1 fragments, MTU 65
+   13.547 uart:~$ [00:01:06.856,262] <inf> ble: Packet seq 3515 queued: 18 B in 1 fragments, MTU 65
+   13.782 uart:~$ [00:01:07.408,691] <inf> ble: Packet seq 3518 queued: 18 B in 1 fragments, MTU 65
+   14.391 uart:~$ [00:01:07.949,157] <inf> ble: Packet seq 3521 queued: 18 B in 1 fragments, MTU 65
+   14.908 uart:~$ --- 2 messages dropped ---
+   15.329 [00:01:08.822,845] <inf> ble: Packet seq 3526 queued: 18 B in 1 fragments, MTU 65
+   15.580 uart:~$ --- 3 messages dropped ---
+   16.066 [00:01:09.002,105] <inf> ble: Packet seq 3527 queued: 18 B in 1 fragments, MTU 65
+   16.331 uart:~$ --- 3 messages dropped ---
+   16.725 [00:01:09.172,546] <inf> ble: Packet seq 3528 queued: 18 B in 1 fragments, MTU 65
+   16.819 uart:~$ [00:01:09.342,803] <inf> ble: Packet seq 3529 queued: 18 B in 1 fragments, MTU 65
+   16.819 uart:~$ [00:01:09.511,413] <inf> ble: Packet seq 3530 queued: 18 B in 1 fragments, MTU 65
+   16.819 uart:~$ [00:01:10.022,216] <inf> ble: Packet seq 3533 queued: 18 B in 1 fragments, MTU 65
+   16.819 uart:~$ [00:01:10.513,763] <inf> ble: Packet seq 3536 queued: 18 B in 1 fragments, MTU 65
+   16.819 uart:~$ [00:01:11.164,672] <inf> ble: Packet seq 3540 queued: 18 B in 1 fragments, MTU 65
+   16.819 uart:~$ [00:01:11.331,451] <inf> ble: Packet seq 3541 queued: 18 B in 1 fragments, MTU 65
+   16.819 uart:~$ [00:01:11.489,196] <inf> ble: Packet seq 3542 queued: 18 B in 1 fragments, MTU 65
+   16.819 uart:~$ [00:01:11.644,256] <inf> ble: Packet seq 3543 queued: 18 B in 1 fragments, MTU 65
+   16.819 uart:~$ [00:01:12.080,200] <inf> ble: Packet seq 3545 queued: 18 B in 1 fragments, MTU 65
+   16.912 uart:~$ [00:01:13.378,356] <inf> ble: Packet seq 3550 queued: 18 B in 1 fragments, MTU 65
+   16.912 uart:~$ [00:01:14.337,005] <inf> ble: Packet seq 3554 queued: 18 B in 1 fragments, MTU 65
+   17.336 uart:~$ uart:~$ uart:~$ [00:01:14.572,540] <inf> ble: Packet seq 3555 queued: 18 B in 1 fragments, MTU 65
+   17.336 uart:~$ [00:01:14.801,666] <inf> ble: Packet seq 3556 queued: 18 B in 1 fragments, MTU 65
+   17.336 uart:~$ [00:01:15.027,557] <inf> ble: Packet seq 3557 queued: 18 B in 1 fragments, MTU 65
+   21.050 uart:~$ uart:~$ [00:01:18.294,189] <inf> ble: Disconnected (reason 0x13)
+   21.050 uart:~$ [00:01:18.296,508] <inf> ble: Advertising to bonded peers
