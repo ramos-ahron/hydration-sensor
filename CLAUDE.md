@@ -105,11 +105,12 @@ When a pattern shows up in several places and works, add it to a rule file.
 
 Design test: can a new team member tell what this code owns, which context it runs in, how it fails, and what must stay true, without reading other files? If not, fix the names or the interface.
 
-Three rules apply everywhere:
+Four rules apply everywhere:
 
 - The code has no comments. A reason goes into the commit message, a fact into a name or a test, open work into an issue. CI and the `after_edit.py` hook count comments.
 - A function that can fail returns `0` or a negative errno. Units go in names (`_ms`, `_mv`).
 - Never report a check as passed unless you ran it. Say what ran on the DK and what did not.
+- A new script is a bash `.sh` file that runs in Git Bash, on Linux and on macOS. Never add a `.ps1`. Work that bash cannot do portably (JSON, serial ports, ELF files) goes into Python in `ci/tools/` or next to the script, behind a short `.sh` entry point, and the Python has pytest tests.
 
 ## AI SDLC
 

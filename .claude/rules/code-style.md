@@ -85,6 +85,9 @@ firmware/
 The Linux runner and the host scripts are in `ci/` at the repo root: `linux.sh`, `linux-docker.sh`, `flash.sh`, `verify.sh`, `Dockerfile`, `requirements.txt` and `codechecker_review.yaml`.
 `flash.sh` and `verify.sh` only start the Python in `ci/tools/` (`dk.py`, `flash.py`, `verify.py`), whose tests are in `ci/tests/`.
 
+- A script MUST be a bash `.sh` file that runs in Git Bash, on Linux and on macOS. A `.ps1` MUST NOT be added.
+- A script SHOULD stay a thin entry point. Logic that bash does portably only with extra tools (JSON, serial ports, ELF files) goes into Python behind it.
+
 - Each module is one directory under `src/`. A `.c` file and its public `.h` file have the same
   base name and live in the same directory.
 - Put a new subsystem in a new directory. Do not add generic `utils.c` or `helpers.c` files.
