@@ -18,7 +18,7 @@ Read this file before you propose a new thread, queue, cache or other optimizati
 | O8 | Does the pipeline need its own work queue? | Probe event waits up to 995 ms | Pipeline work queue (`e5f2968`) | Up to 12.7 ms | Kept |
 | O9 | Does motion sampling need its own thread? | MEASURING 1332 ms, 0 samples in the sweep | Sensor thread during the sweep (`b297be2`) | 1012 ms, 97 samples in the sweep | Kept |
 | O10 | Does the Log need a RAM copy of the sent flags? | `record_unsent` 2772 ms | RAM mirror (since `f80eeab`) | 0.03 ms | Kept |
-| O11 | Can a flash page erase trip the watchdog? | 4 watchdog resets in 7 store runs of 300 Log write passes | - | - | Open, safety |
+| O11 | Can a flash page erase trip the watchdog? | 4 watchdog resets in 7 store runs of 300 Log write passes | `CONFIG_TASK_WDT_HW_FALLBACK_DELAY=200` | 0 resets in 7 runs; 4 in 7 runs before, same image otherwise | Kept |
 | O12 | Is the app build or flash faster in Docker than on Windows? | Pristine build median 155 s, flash 17.5 s | Build in the `hs-ci` container | `ci/linux.ps1 build` 67 s pristine, 8.5 s one file, flash 17.3 s | Kept |
 | O13 | How long do the Crash report and the Failure report block the state machine? | - | Crash report module (`55587e1`, `a4d2101`) | Boot: 2.3 to 5.3 ms, or 25 to 33 ms with a report to save. ERROR or FAULT entry: 31 to 40 ms. Up to 137 ms with a page erase | Measured |
 | O14 | Can `ci/verify.ps1` and `ci/linux.ps1` start faster? | `verify.ps1` app build 225 s on Windows; `linux.ps1 build` with no change 4.0 s | App build in Docker; `docker build` only when `ci/Dockerfile` changed | App build 75 s; no-change build 2.2 s | Kept |
@@ -519,8 +519,8 @@ Decision: Kept.
 
 ## O11: Can a flash page erase trip the watchdog?
 
-- Status: Open, device safety
-- Date: 2026-12-08
+- Status: Kept, device safety
+- Date: 2026-12-08, 2026-12-10
 - Code: the task watchdog in `safety/safety.c`, with `CONFIG_TASK_WDT_MIN_TIMEOUT=1000` and the default `CONFIG_TASK_WDT_HW_FALLBACK_DELAY=20`.
   The hardware watchdog therefore has a window of about 1020 ms, and the task watchdog feeds it from a timer about every 1000 ms.
 - Setup: the bench above.
@@ -562,8 +562,32 @@ Proposal options, not built and not measured:
 - Turn on `CONFIG_SOC_FLASH_NRF_PARTIAL_ERASE`, which erases a page in slices of a few ms.
   Check first that it works with `CONFIG_SOC_FLASH_NRF_RADIO_SYNC_MPSL=y`.
 
-After a change, run the stall probe and three store runs of 300 passes again, and expect 0 resets.
-Decision: none yet.
+### Measurement of 2026-12-10
+
+- Code: branch `refactor/architecture-pass` at `f2c269f`, plus the patches `0001` to `0003` and `0007`, rebased onto it in a scratch worktree.
+  The rebase needed two changes: the `main.c` loop of `0001` by hand, and `record_unsent()` renamed to `record_unsent_count()` in `obench.c`.
+- Images: the sent-flag-as-its-own-key variant (`0007`), because it writes the most and gave the most resets on 2026-12-08.
+  "Before" has the default `CONFIG_TASK_WDT_HW_FALLBACK_DELAY=20`.
+  "After" is the same image with `CONFIG_TASK_WDT_HW_FALLBACK_DELAY=200`.
+- Method: seven store runs of 300 passes on each image, with `ob stall on`.
+  The host script counted the reboots, and each reboot logged `BOOT after watchdog reset`.
+
+| Image | Store runs of 300 passes | Watchdog resets | Longest interrupt gap | Gaps of 80 ms or more, a run |
+|---|---|---|---|---|
+| Before, fallback delay 20 ms | 7 | 4 (0, 0, 2, 1, 0, 0, 1) | 85.1 ms | 6 or 7 |
+| After, fallback delay 200 ms | 7 | 0 | 85.1 ms | 6 or 7 |
+
+Findings:
+- The 85 ms halts did not change, as expected: the change widens the hardware window and does not shorten the erase.
+- With a window of 200 ms after the feed, no halt reached the hardware deadline.
+- With 4 resets in 2100 passes before, 0 in 2100 passes has a chance of about 2 % if the change did nothing (Poisson, mean 4).
+
+Decision: kept.
+`prj.conf` sets `CONFIG_TASK_WDT_HW_FALLBACK_DELAY=200`.
+The task watchdog channels keep their own timeouts (`DRIVE_WDT_MS` and the others).
+Only a hang with interrupts locked now resets 180 ms later, after about 1200 ms in place of 1020 ms.
+`CONFIG_SOC_FLASH_NRF_PARTIAL_ERASE` was not tried: one Kconfig line removes the resets, and partial erase changes the timing of every flash write.
+The data is in `docs/assets/operations/data/o11/`.
 Tracked in [#55](https://github.com/ramos-ahron/hydration-sensor/issues/55).
 
 ## O12: Is the app build or flash faster in Docker than on Windows?
