@@ -1,2 +1,0 @@
-mode=uart period_ms=20 count=300 rep=0 received=300 dropped_reported=0 RES runs=1 emit_us=6044830 call_avg_ns=15786 call_max_ns=103703 busy_permille=44 window_ms=9044
-mode=uart period_ms=20 count=300 rep=1 received=300 dropped_reported=0 RES runs=2 emit_us=6044921 call_avg_ns=15397 call_max_ns=48906 busy_permille=44 window_ms=9045

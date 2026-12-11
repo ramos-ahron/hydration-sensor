@@ -1,3 +1,0 @@
-mode=rtt period_ms=10 count=300 rep=0 received=300 dropped_reported=0 RES runs=3 emit_us=3032379 call_avg_ns=15044 call_max_ns=27031 busy_permille=19 window_ms=6032
-mode=rtt period_ms=10 count=300 rep=1 received=300 dropped_reported=0 RES runs=4 emit_us=3032409 call_avg_ns=15045 call_max_ns=27031 busy_permille=20 window_ms=6032
-mode=rtt period_ms=10 count=300 rep=2 received=300 dropped_reported=0 RES runs=5 emit_us=3032501 call_avg_ns=15268 call_max_ns=94375 busy_permille=19 window_ms=6032

@@ -1,3 +1,0 @@
-ccache -s after vol_ccache_fill, vol_ccache_warm1 and vol_ccache_warm2 (build_time.sh):
-  Hits:             1193 /  5261 (22.68%)
-  Misses:           4068 /  5261 (77.32%)

@@ -1,1 +1,0 @@
-mode=rtt period_ms=2 count=300 rep=0 received=300 dropped_reported=0 RES runs=7 emit_us=634399 call_avg_ns=14580 call_max_ns=27031 busy_permille=32 window_ms=3634

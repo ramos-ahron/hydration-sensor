@@ -1,1 +1,0 @@
-mode=uart period_ms=5 count=300 rep=0 received=151 dropped_reported=149 RES runs=6 emit_us=1541320 call_avg_ns=23163 call_max_ns=103703 busy_permille=56 window_ms=4541
