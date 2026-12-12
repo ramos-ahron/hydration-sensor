@@ -9,6 +9,10 @@
 - A commit that deletes code says "Removed X; it existed because Y" (the Chesterton note).
 - Do not commit build output (`firmware/build/`, `firmware/tests/*/build/`), editor files, `CLAUDE.local.md`, `.claude/settings.local.json`, or secrets.
 - Do not add an agent name or a `Co-Authored-By` line for an agent.
+- `ci/check_commits.sh` checks a range in CI (`pr.yml`): no merge, fixup or squash commits, a capitalized subject of at most 72 characters with no trailing period, a blank line before the body, and no agent credit.
+  It cannot check the imperative mood or the 50-character target; review does.
+- Rebase a pull request onto `main` instead of merging `main` into it.
+- The `DNM` label blocks the merge of a pull request until someone removes it.
 
 ## Before you submit
 
@@ -23,6 +27,7 @@
 - [ ] No heap, no magic numbers, units in names.
 - [ ] The README and the rule files match the new behaviour.
 - [ ] `python firmware/tools/comment_ratchet.py` passes.
+- [ ] `bash ci/check_commits.sh origin/main..HEAD` passes.
 - [ ] The image fits `firmware/size_budget.json`, or the commit raises the budget and says why.
 - [ ] Hardware testing (or its absence) is stated.
 
