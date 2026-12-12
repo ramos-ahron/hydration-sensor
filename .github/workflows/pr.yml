@@ -1,0 +1,44 @@
+name: pr
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, labeled, unlabeled]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event.action }}-${{ github.event.label.name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  do-not-merge:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Fail while the pull request has the DNM label
+        env:
+          HAS_DNM: ${{ contains(github.event.pull_request.labels.*.name, 'DNM') }}
+        run: |
+          if [ "$HAS_DNM" = true ]; then
+            echo "::error::The DNM label is set. Remove it when the pull request may merge."
+            exit 1
+          fi
+
+  commits:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+
+      - name: Check the commit messages of the pull request
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: bash ci/check_commits.sh "$BASE_SHA..$HEAD_SHA"

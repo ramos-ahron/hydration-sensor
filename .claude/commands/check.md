@@ -1,6 +1,6 @@
 ---
 description: Run the checks that need no board on the working tree (format, comment ratchet, Python lint, types and tests, workflow and shell lint, whitespace) and report each result
-allowed-tools: Bash(git status *), Bash(git diff *), Bash(git ls-files *), Bash(python firmware/tools/*), Bash(python .claude/hooks/*), Bash(clang-format *), Bash(uv sync *), Bash(uv run *)
+allowed-tools: Bash(git status *), Bash(git diff *), Bash(git ls-files *), Bash(python firmware/tools/*), Bash(python .claude/hooks/*), Bash(clang-format *), Bash(uv sync *), Bash(uv run *), Bash(bash ci/check_commits.sh *)
 ---
 
 # Check the working tree
@@ -26,6 +26,7 @@ Use `python3` where `python` does not exist.
    and `git ls-files -z '*.sh' | xargs -0 -r uv run shellcheck`.
    CI runs zizmor online, which adds the audits that need the GitHub API; report the local run as offline.
 5. `git diff --check HEAD` for whitespace errors and conflict markers.
+6. Commit messages, as the `commits` job of `.github/workflows/pr.yml` checks them: `bash ci/check_commits.sh origin/main..HEAD`.
 
 Report a table with one row per check: PASS, FAIL or NOT RUN, and the line of output that shows it.
 For a failure, quote the error and name the file.
