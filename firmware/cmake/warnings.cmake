@@ -1,0 +1,15 @@
+target_compile_options(
+    app
+    PRIVATE
+    -Wshadow
+    -Wfloat-equal
+    -Wdouble-promotion
+    -Wformat=2
+    -Wpointer-arith
+    -Wmissing-prototypes
+    -Wnull-dereference
+    -Wswitch-enum
+    $<$<C_COMPILER_ID:GNU>:-Wduplicated-cond>
+    $<$<C_COMPILER_ID:GNU>:-Wlogical-op>
+    $<$<C_COMPILER_ID:GNU>:-Wjump-misses-init>
+)

@@ -7,7 +7,14 @@ skinparam state {
 hide empty description
 
 legend right
-  **LED palette
+  **Rules for all states**
+  A critical battery moves the device to SHUTDOWN from each other state.
+  A low battery adds a yellow beat to the LED of the state.
+  Each stored Record posts TX_KICK to the Uplink.
+  When a laptop connects, the Uplink starts at the oldest unsent Record.
+  When the link drops, the device advertises to the bonded laptop again.
+
+  **LED palette**
   |= Color |= Meaning |
   | Red | Low hydration / fault / critical battery |
   | Yellow | Mild hydration / warning |
@@ -25,87 +32,44 @@ legend right
   BEAT = one 100 ms flash, repeated at a stated interval
 
   **LED priority**
-  1. Faults: INIT_FAULT, SENSOR_ERROR, SHUTDOWN
-  2. STORAGE_ERROR
-  3. BLE: PAIRING, CONNECTED
+  1. Faults: FAULT, ERROR (sensor), SHUTDOWN
+  2. ERROR (storage)
+  3. BLE: PAIRING, blue TRIPLE when a laptop connects
   4. Measurement activity: MEASURING, PROCESSING
   5. Hydration result
-  6. BATTERY_LOW beat
+  6. Low battery beat
   SLEEP beat only exists in SLEEP, so it never competes.
 endlegend
 
-[*] --> INIT : Power On
+state BOOT : Start the modules. Post init ok or init fail.\nLED: white, steady
+state FAULT : LED: red, fast
+state IDLE : Start the interval timer or the sleep guard.\nIf no link is up, advertise to the bonded laptop.\nLED: none yet (the hydration result waits for bioz_score())\nInternal: sleep guard [Uplink sends] / restart timer
+state MEASURING : Start the pipeline.\nLED: magenta, slow
+state PROCESSING : Start the calculation.\nLED: magenta, fast
+state ERROR : LED: red, slow (sensor). Yellow, slow (storage).
+state PAIRING : Stop the link. Advertise to all laptops.\nStart the timeout.\nLED: blue, slow
+state SLEEP : Stop the pipeline and the radio.\nLED: white beat
+state SHUTDOWN : Stop the pipeline and the radio.\nLED: off
 
-state INIT : LED: white STEADY (boot)
-state INIT_FAULT : LED: red FAST
-state SHUTDOWN : LED: off\nRed FAST for 2 s on button press
-state SLEEP_PREP : LED: off\nStops the pipeline, then the radio
-state SLEEP : LED: white BEAT
+[*] --> BOOT : power on or reset
 
-INIT --> INIT : watchdog reset
-INIT --> INIT_FAULT : Init Fail
-INIT_FAULT --> INIT : Button 1: Short Press
-INIT --> Active : Init OK
-INIT --> SHUTDOWN : BATTERY_CRITICAL
+BOOT --> IDLE : init ok
+BOOT --> FAULT : init fail
+FAULT --> BOOT : short press
 
-state Active {
+IDLE --> MEASURING : short press [Manual]\nor interval [Timer, Continuous]
+MEASURING --> PROCESSING : samples acquired
+PROCESSING --> IDLE : Record stored
+MEASURING --> ERROR : sensor fault / store Reject
+PROCESSING --> ERROR : write error
+ERROR --> IDLE : short press
 
-  state Measurement {
-    state M_IDLE : LED: hydration result for 10 s
-    state MEASURING : LED: magenta SLOW
-    state PROCESSING : LED: magenta FAST
-    state SENSOR_ERROR : LED: red SLOW\nStores the device-fault reject on entry
-    state RESULT_READY : LED: none (no FTI category in this build)
-    state STORE_LOCAL : LED: none\nStores the record as unsent, kicks the BLE sender
-    state STORAGE_ERROR : LED: yellow SLOW
+IDLE --> PAIRING : long press
+PAIRING --> IDLE : laptop connects,\nshort press or timeout
 
-    [*] --> M_IDLE
+IDLE --> SLEEP : sleep guard\n[Manual, Uplink drained or stuck]
+SLEEP --> BOOT : short press
 
-    M_IDLE --> MEASURING : Mode = Continuous\n[interval elapsed]
-    M_IDLE --> MEASURING : Mode = Timer\n[timer trigger]
-    M_IDLE --> MEASURING : Mode = Manual\n[Button 1: Short Press]
-
-    MEASURING --> MEASURING : retry [n < MAX_RETRY]
-    MEASURING --> PROCESSING : Acquired samples
-    MEASURING --> SENSOR_ERROR : Sensor fault /\nread error /\nsensor detached
-
-    PROCESSING --> SENSOR_ERROR : Sensor fault computed
-    PROCESSING --> RESULT_READY : Compute done
-
-    SENSOR_ERROR --> M_IDLE : Button 1: Short Press\n(ack / clear fault)
-
-    RESULT_READY --> STORE_LOCAL : always, also a reject\n(store before send)
-
-    STORE_LOCAL --> M_IDLE : Stored
-    STORE_LOCAL --> STORAGE_ERROR : Write error /\nstorage full
-
-    STORAGE_ERROR --> M_IDLE : Button 1: Short Press (ack)
-  }
-
-  --
-
-  state BLE {
-    state BLE_IDLE : LED: none
-    state PAIRING : LED: blue SLOW
-    state CONNECTED : LED: blue TRIPLE on entry, then none\nSends unsent records, oldest first
-    state DISCONNECTED : LED: none (transient)
-
-    [*] --> BLE_IDLE
-
-    BLE_IDLE --> PAIRING : Button 1: Long Press\n[M_STATE not in\nMeasuring/Processing]
-    PAIRING --> BLE_IDLE : Button 1: Short Press /\ntimeout
-    PAIRING --> CONNECTED : Connection complete
-    CONNECTED --> BLE_IDLE : Button 1: Long Press\n(force disconnect + re-advertise)\n[M_STATE not in\nMeasuring/Processing]
-    CONNECTED --> DISCONNECTED : Link lost /\npeer disconnect request
-    DISCONNECTED --> BLE_IDLE : re-advertise
-  }
-}
-
-Active --> SLEEP_PREP : M_IDLE for >= 10 s (result display done)\nand electrodes detached\nand Mode = Manual
-Active --> SHUTDOWN : BATTERY_CRITICAL
-
-SLEEP_PREP --> SLEEP : Prep complete
-SLEEP --> INIT : Button 1: Short Press
-SLEEP --> SHUTDOWN : Periodic battery check = CRITICAL
-SHUTDOWN --> INIT : Voltage above\ncritical + margin
+SHUTDOWN --> BOOT : battery recovers,\nor short press [entered from FAULT]
+SHUTDOWN --> SHUTDOWN : other short press\n/ red flash 2 s
 @enduml

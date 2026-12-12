@@ -19,3 +19,5 @@ target_include_directories(
 )
 
 target_sources(app PRIVATE src/main.c ../../src/storage/record.c)
+
+include(${CMAKE_CURRENT_SOURCE_DIR}/../../cmake/warnings.cmake)

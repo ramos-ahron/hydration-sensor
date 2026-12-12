@@ -1,0 +1,33 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: bench <bench@localhost>
+Date: Tue, 8 Dec 2026 00:09:30 -0600
+Subject: [PATCH] After O3: write the sent flag as its own 2-byte key, no read
+
+---
+ firmware/src/storage/record.c | 12 ++++++++----
+ 1 file changed, 8 insertions(+), 4 deletions(-)
+
+diff --git a/firmware/src/storage/record.c b/firmware/src/storage/record.c
+index e5586a3..bc038c5 100644
+--- a/firmware/src/storage/record.c
++++ b/firmware/src/storage/record.c
+@@ -225,11 +225,15 @@ int record_mark_sent(uint16_t id)
+     uint8_t buf[SLOT_BUF_LEN];
+     int rc = -ENOENT;
+ 
++    ARG_UNUSED(buf);
+     k_mutex_lock(&lock, K_FOREVER);
+-    if ((uint16_t)(id - oldest_id()) < m.count) {
+-        rc = rd_slot(id, buf);
+-        if (!rc && !buf[0]) {
+-            rc = wr_slot(id, true, buf + HDR, buf[1]);
++    if ((uint16_t)(id - oldest_id()) < m.count && mirror[id % SLOTS].valid) {
++        rc = 0;
++        if (!mirror[id % SLOTS].sent) {
++            char key[SLOT_KEY_LEN];
++
++            snprintf(key, SLOT_KEY_LEN, ROOT "/s/%u", id % SLOTS);
++            rc = settings_save_one(key, &id, sizeof(id)) ? -EIO : 0;
+             if (!rc) {
+                 mirror[id % SLOTS].sent = 1;
+             }

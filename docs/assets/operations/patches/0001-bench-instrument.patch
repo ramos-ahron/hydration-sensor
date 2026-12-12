@@ -1,0 +1,641 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: bench <bench@localhost>
+Date: Tue, 8 Dec 2026 00:04:12 -0600
+Subject: [PATCH 1/3] bench instrument
+
+---
+ firmware/bench.conf              |   7 +
+ firmware/src/bioz/bioz.c         |   9 +-
+ firmware/src/common/obench.c     | 414 +++++++++++++++++++++++++++++++
+ firmware/src/common/obench.h     |  29 +++
+ firmware/src/fsm/state_machine.c |   8 +-
+ firmware/src/main.c              |  11 +-
+ firmware/src/sensors/afe.c       |   3 +-
+ firmware/src/sensors/sensor.c    |  20 +-
+ 8 files changed, 484 insertions(+), 17 deletions(-)
+ create mode 100644 firmware/bench.conf
+ create mode 100644 firmware/src/common/obench.c
+ create mode 100644 firmware/src/common/obench.h
+
+diff --git a/firmware/bench.conf b/firmware/bench.conf
+new file mode 100644
+index 0000000..5ab2918
+--- /dev/null
++++ b/firmware/bench.conf
+@@ -0,0 +1,7 @@
++CONFIG_BENCH_HOOKS=y
++CONFIG_BENCH_ALLOW_USB=y
++CONFIG_FSM_MEASURE_MODE_TIMER=y
++CONFIG_MEASURE_INTERVAL_S=86400
++CONFIG_THREAD_RUNTIME_STATS=y
++CONFIG_TIMING_FUNCTIONS=y
++CONFIG_SHELL_STACK_SIZE=3072
+diff --git a/firmware/src/bioz/bioz.c b/firmware/src/bioz/bioz.c
+index 7621a69..9725ffb 100644
+--- a/firmware/src/bioz/bioz.c
++++ b/firmware/src/bioz/bioz.c
+@@ -1,23 +1,24 @@
+ #include "bioz/bioz.h"
++#include "common/obench.h"
+ 
+ #include <errno.h>
+ 
+ int bioz_calibrate(void)
+ {
+-    return -ENOTSUP;
++    return ob_math();
+ }
+ 
+ int bioz_fit(void)
+ {
+-    return -ENOTSUP;
++    return 0;
+ }
+ 
+ int bioz_quality(void)
+ {
+-    return -ENOTSUP;
++    return 0;
+ }
+ 
+ int bioz_score(void)
+ {
+-    return -ENOTSUP;
++    return 0;
+ }
+diff --git a/firmware/src/common/obench.c b/firmware/src/common/obench.c
+new file mode 100644
+index 0000000..4364fe1
+--- /dev/null
++++ b/firmware/src/common/obench.c
+@@ -0,0 +1,414 @@
++#include "common/obench.h"
++#include "fsm/state_machine.h"
++#include "fsm/state_processing.h"
++#include "storage/record.h"
++
++#include <errno.h>
++#include <stdlib.h>
++#include <string.h>
++
++#include <zephyr/kernel.h>
++#include <zephyr/logging/log.h>
++#include <zephyr/shell/shell.h>
++#include <zephyr/timing/timing.h>
++
++LOG_MODULE_REGISTER(bench, LOG_LEVEL_INF);
++
++#define OB_TRACE_N   3000
++#define OB_STORE_N   600
++#define OB_MOTION_N  64
++#define OB_STACK     3072
++#define OB_PRIO_FAST 0
++#define OB_PRIO_LOG  6
++
++enum ob_job {
++    OB_JOB_STORE,
++    OB_JOB_MEAS,
++    OB_JOB_LOG,
++};
++
++struct ob_trace_ent {
++    uint32_t t_ms;
++    uint32_t wait_us;
++    uint32_t handle_us;
++    uint8_t ev;
++    uint8_t from;
++    uint8_t to;
++};
++
++struct ob_store_ent {
++    uint32_t put_us;
++    uint32_t mark_us;
++    uint32_t unsent_us;
++    uint32_t next_us;
++    int16_t rc_put;
++    int16_t rc_mark;
++    int16_t rc_next;
++};
++
++static struct ob_trace_ent trace[OB_TRACE_N];
++static volatile uint32_t trace_n;
++static volatile bool trace_on;
++static atomic_t fsm_drops;
++
++static struct ob_store_ent store[OB_STORE_N];
++static uint32_t store_n;
++
++static uint32_t motion[OB_MOTION_N];
++static atomic_t motion_n;
++
++static volatile uint32_t sweep_ms;
++static volatile uint32_t math_ms;
++static volatile bool fake_accel;
++static uint32_t lcg = 12345;
++
++static volatile bool busy;
++static enum ob_job job;
++static uint32_t arg_a;
++static uint32_t arg_b;
++static K_SEM_DEFINE(go, 0, 1);
++
++static uint32_t r_runs;
++static uint32_t r_emit_us;
++static uint32_t r_call_avg_ns;
++static uint32_t r_call_max_ns;
++static uint32_t r_busy_pm;
++static uint32_t r_window_ms;
++
++static void probe_fn(struct k_timer *t)
++{
++    ARG_UNUSED(t);
++    fsm_post(STATE_EVENT_BATTERY_CHANGED);
++}
++static K_TIMER_DEFINE(probe_timer, probe_fn, NULL);
++
++static uint32_t cyc_us(uint32_t from, uint32_t to)
++{
++    return k_cyc_to_us_floor32(to - from);
++}
++
++void ob_fsm_trace(state_event_e event, uint32_t posted_cyc, uint32_t start_cyc, uint32_t end_cyc,
++                  state_top_e from, state_top_e to)
++{
++    if (!trace_on || trace_n >= OB_TRACE_N) {
++        return;
++    }
++    trace[trace_n] = (struct ob_trace_ent){
++        .t_ms = k_cyc_to_ms_floor32(start_cyc),
++        .wait_us = cyc_us(posted_cyc, start_cyc),
++        .handle_us = cyc_us(start_cyc, end_cyc),
++        .ev = (uint8_t)event,
++        .from = (uint8_t)from,
++        .to = (uint8_t)to,
++    };
++    trace_n++;
++}
++
++void ob_fsm_drop(void)
++{
++    atomic_inc(&fsm_drops);
++}
++
++int ob_sweep(void)
++{
++    const uint32_t ms = sweep_ms;
++
++    if (ms == 0) {
++        return -ENOTSUP;
++    }
++    const int64_t end = k_uptime_get() + ms;
++
++    while (k_uptime_get() < end) {
++        k_busy_wait(2000);
++        k_msleep(8);
++    }
++    return 0;
++}
++
++int ob_math(void)
++{
++    const uint32_t ms = math_ms;
++
++    if (ms == 0) {
++        return -ENOTSUP;
++    }
++    k_busy_wait(ms * 1000U);
++    return 0;
++}
++
++bool ob_fake_accel(void)
++{
++    return fake_accel;
++}
++
++int ob_fake_accel_fetch(float a[3])
++{
++    k_usleep(250);
++    for (int k = 0; k < 3; k++) {
++        lcg = lcg * 1103515245U + 12345U;
++        a[k] = (float)((int)((lcg >> 16) % 101U) - 50) / 1000.0f;
++    }
++    a[2] += 9.81f;
++    return 0;
++}
++
++void ob_motion_samples(uint32_t samples)
++{
++    const atomic_val_t i = atomic_inc(&motion_n);
++
++    if (i < OB_MOTION_N) {
++        motion[i] = samples;
++    }
++}
++
++static void store_job(uint32_t n)
++{
++    store_n = 0;
++    for (uint32_t i = 0; i < n && i < OB_STORE_N; i++) {
++        uint8_t buf[RECORD_MAX_LEN];
++        size_t len;
++        uint16_t id;
++
++        const uint32_t t0 = k_cycle_get_32();
++        const int rc_put = state_processing_store_result();
++        const uint32_t t1 = k_cycle_get_32();
++        const int rc_mark = record_mark_sent((uint16_t)(record_next_id() - 1));
++        const uint32_t t2 = k_cycle_get_32();
++        (void)record_unsent();
++        const uint32_t t3 = k_cycle_get_32();
++        const int rc_next = record_next_unsent((uint16_t)(record_next_id() - record_count()), buf,
++                                               &len, &id);
++        const uint32_t t4 = k_cycle_get_32();
++
++        store[i] = (struct ob_store_ent){
++            .put_us = cyc_us(t0, t1),
++            .mark_us = cyc_us(t1, t2),
++            .unsent_us = cyc_us(t2, t3),
++            .next_us = cyc_us(t3, t4),
++            .rc_put = (int16_t)rc_put,
++            .rc_mark = (int16_t)rc_mark,
++            .rc_next = (int16_t)rc_next,
++        };
++        store_n = i + 1;
++        k_msleep(20);
++    }
++    LOG_INF("store job done n=%u", store_n);
++}
++
++static void meas_job(uint32_t count, uint32_t interval_ms)
++{
++    for (uint32_t i = 0; i < count; i++) {
++        int waited = 0;
++
++        while (state_machine_state() != STATE_IDLE && waited < 20000) {
++            k_msleep(10);
++            waited += 10;
++        }
++        k_msleep(interval_ms);
++        fsm_post(STATE_EVENT_TIMER_TRIGGER);
++        k_msleep(50);
++    }
++    while (state_machine_state() != STATE_IDLE) {
++        k_msleep(10);
++    }
++    LOG_INF("meas job done n=%u", count);
++}
++
++static uint64_t idle_cycles(void)
++{
++    k_thread_runtime_stats_t all;
++
++    k_thread_runtime_stats_all_get(&all);
++    return all.idle_cycles;
++}
++
++static void log_job(uint32_t period_ms, uint32_t count)
++{
++    const uint64_t idle0 = idle_cycles();
++    const uint32_t t0 = k_cycle_get_32();
++    uint64_t total_ns = 0;
++    uint64_t max_ns = 0;
++
++    LOG_INF("bench start period=%u count=%u", period_ms, count);
++    for (uint32_t i = 0; i < count; i++) {
++        timing_t c0 = timing_counter_get();
++        LOG_INF("bench %u/%u state IDLE -> MEASURING batt=3012 mv", i, count);
++        timing_t c1 = timing_counter_get();
++        const uint64_t ns = timing_cycles_to_ns(timing_cycles_get(&c0, &c1));
++
++        total_ns += ns;
++        max_ns = MAX(max_ns, ns);
++        if (period_ms) {
++            k_msleep(period_ms);
++        }
++    }
++    const uint32_t t1 = k_cycle_get_32();
++    LOG_INF("bench done");
++    k_msleep(3000);
++    const uint32_t t2 = k_cycle_get_32();
++    const uint64_t idle1 = idle_cycles();
++    const uint32_t win = t2 - t0;
++
++    r_emit_us = cyc_us(t0, t1);
++    r_call_avg_ns = count ? (uint32_t)(total_ns / count) : 0;
++    r_call_max_ns = (uint32_t)max_ns;
++    r_window_ms = k_cyc_to_ms_floor32(win);
++    r_busy_pm = (uint32_t)(1000 - ((idle1 - idle0) * 1000 / win));
++    r_runs++;
++}
++
++static void ob_fn(void *p1, void *p2, void *p3)
++{
++    ARG_UNUSED(p1);
++    ARG_UNUSED(p2);
++    ARG_UNUSED(p3);
++
++    timing_init();
++    timing_start();
++    for (;;) {
++        (void)k_sem_take(&go, K_FOREVER);
++        switch (job) {
++            case OB_JOB_STORE:
++                k_thread_priority_set(k_current_get(), OB_PRIO_FAST);
++                store_job(arg_a);
++                break;
++            case OB_JOB_MEAS:
++                k_thread_priority_set(k_current_get(), OB_PRIO_FAST);
++                meas_job(arg_a, arg_b);
++                break;
++            case OB_JOB_LOG:
++                k_thread_priority_set(k_current_get(), OB_PRIO_LOG);
++                log_job(arg_a, arg_b);
++                break;
++        }
++        busy = false;
++    }
++}
++K_THREAD_DEFINE(ob_tid, OB_STACK, ob_fn, NULL, NULL, NULL, OB_PRIO_LOG, 0, 0);
++
++static int start_job(const struct shell *sh, enum ob_job j, uint32_t a, uint32_t b)
++{
++    if (busy) {
++        shell_error(sh, "busy");
++        return -EBUSY;
++    }
++    busy = true;
++    job = j;
++    arg_a = a;
++    arg_b = b;
++    k_sem_give(&go);
++    return 0;
++}
++
++static int cmd_probe(const struct shell *sh, size_t argc, char **argv)
++{
++    const uint32_t ms = strtoul(argv[1], NULL, 10);
++
++    if (ms == 0) {
++        k_timer_stop(&probe_timer);
++    } else {
++        k_timer_start(&probe_timer, K_MSEC(ms), K_MSEC(ms));
++    }
++    shell_print(sh, "probe %u", ms);
++    return 0;
++}
++
++static int cmd_trace(const struct shell *sh, size_t argc, char **argv)
++{
++    if (strcmp(argv[1], "on") == 0) {
++        trace_n = 0;
++        atomic_clear(&fsm_drops);
++        atomic_clear(&motion_n);
++        trace_on = true;
++    } else {
++        trace_on = false;
++    }
++    shell_print(sh, "trace %s", trace_on ? "on" : "off");
++    return 0;
++}
++
++static int cmd_dump(const struct shell *sh, size_t argc, char **argv)
++{
++    const bool was_on = trace_on;
++
++    trace_on = false;
++    shell_print(sh, "DUMP trace=%u drops=%d store=%u motion=%d", trace_n,
++                (int)atomic_get(&fsm_drops), store_n, (int)atomic_get(&motion_n));
++    for (uint32_t i = 0; i < trace_n; i++) {
++        const struct ob_trace_ent *e = &trace[i];
++
++        shell_print(sh, "T %u %u %u %u %u %u", e->t_ms, e->ev, e->from, e->to, e->wait_us,
++                    e->handle_us);
++    }
++    for (uint32_t i = 0; i < store_n; i++) {
++        const struct ob_store_ent *s = &store[i];
++
++        shell_print(sh, "S %u %u %u %u %u %d %d %d", i, s->put_us, s->mark_us, s->unsent_us,
++                    s->next_us, s->rc_put, s->rc_mark, s->rc_next);
++    }
++    for (int i = 0; i < MIN((int)atomic_get(&motion_n), OB_MOTION_N); i++) {
++        shell_print(sh, "M %d %u", i, motion[i]);
++    }
++    shell_print(sh, "END");
++    trace_on = was_on;
++    return 0;
++}
++
++static int cmd_store(const struct shell *sh, size_t argc, char **argv)
++{
++    return start_job(sh, OB_JOB_STORE, strtoul(argv[1], NULL, 10), 0);
++}
++
++static int cmd_meas(const struct shell *sh, size_t argc, char **argv)
++{
++    return start_job(sh, OB_JOB_MEAS, strtoul(argv[1], NULL, 10), strtoul(argv[2], NULL, 10));
++}
++
++static int cmd_log(const struct shell *sh, size_t argc, char **argv)
++{
++    return start_job(sh, OB_JOB_LOG, strtoul(argv[1], NULL, 10), strtoul(argv[2], NULL, 10));
++}
++
++static int cmd_work(const struct shell *sh, size_t argc, char **argv)
++{
++    sweep_ms = strtoul(argv[1], NULL, 10);
++    math_ms = strtoul(argv[2], NULL, 10);
++    shell_print(sh, "work sweep_ms=%u math_ms=%u", sweep_ms, math_ms);
++    return 0;
++}
++
++static int cmd_accel(const struct shell *sh, size_t argc, char **argv)
++{
++    fake_accel = strtoul(argv[1], NULL, 10) != 0;
++    shell_print(sh, "fake accel %d", fake_accel);
++    return 0;
++}
++
++static int cmd_status(const struct shell *sh, size_t argc, char **argv)
++{
++    shell_print(sh, "STATUS busy=%d trace=%u drops=%d store=%u state=%d", busy, trace_n,
++                (int)atomic_get(&fsm_drops), store_n, (int)state_machine_state());
++    return 0;
++}
++
++static int cmd_res(const struct shell *sh, size_t argc, char **argv)
++{
++    shell_print(sh,
++                "RES runs=%u emit_us=%u call_avg_ns=%u call_max_ns=%u busy_permille=%u "
++                "window_ms=%u",
++                r_runs, r_emit_us, r_call_avg_ns, r_call_max_ns, r_busy_pm, r_window_ms);
++    return 0;
++}
++
++SHELL_STATIC_SUBCMD_SET_CREATE(ob_sub, SHELL_CMD_ARG(probe, NULL, "<ms|0>", cmd_probe, 2, 0),
++                               SHELL_CMD_ARG(trace, NULL, "<on|off>", cmd_trace, 2, 0),
++                               SHELL_CMD(dump, NULL, "dump", cmd_dump),
++                               SHELL_CMD_ARG(store, NULL, "<n>", cmd_store, 2, 0),
++                               SHELL_CMD_ARG(meas, NULL, "<count> <interval_ms>", cmd_meas, 3, 0),
++                               SHELL_CMD_ARG(log, NULL, "<period_ms> <count>", cmd_log, 3, 0),
++                               SHELL_CMD_ARG(work, NULL, "<sweep_ms> <math_ms>", cmd_work, 3, 0),
++                               SHELL_CMD_ARG(accel, NULL, "<0|1>", cmd_accel, 2, 0),
++                               SHELL_CMD(status, NULL, "status", cmd_status),
++                               SHELL_CMD(res, NULL, "log bench result", cmd_res),
++                               SHELL_SUBCMD_SET_END);
++SHELL_CMD_REGISTER(ob, &ob_sub, "operations bench", NULL);
+diff --git a/firmware/src/common/obench.h b/firmware/src/common/obench.h
+new file mode 100644
+index 0000000..3635aa6
+--- /dev/null
++++ b/firmware/src/common/obench.h
+@@ -0,0 +1,29 @@
++#ifndef OBENCH_H
++#define OBENCH_H
++
++#include "fsm/state_common.h"
++
++#include <stdbool.h>
++#include <stdint.h>
++
++struct ob_msg {
++    state_event_e event;
++    uint32_t posted_cyc;
++};
++
++void ob_fsm_trace(state_event_e event, uint32_t posted_cyc, uint32_t start_cyc, uint32_t end_cyc,
++                  state_top_e from, state_top_e to);
++
++void ob_fsm_drop(void);
++
++int ob_sweep(void);
++
++int ob_math(void);
++
++bool ob_fake_accel(void);
++
++int ob_fake_accel_fetch(float a[3]);
++
++void ob_motion_samples(uint32_t samples);
++
++#endif
+diff --git a/firmware/src/fsm/state_machine.c b/firmware/src/fsm/state_machine.c
+index 0c4cbca..8f9c25a 100644
+--- a/firmware/src/fsm/state_machine.c
++++ b/firmware/src/fsm/state_machine.c
+@@ -1,5 +1,6 @@
+ #include "ble/ble_service.h"
+ #include "common/enum_to_string.h"
++#include "common/obench.h"
+ #include "fsm/state_boot.h"
+ #include "fsm/state_common.h"
+ #include "fsm/state_error.h"
+@@ -36,7 +37,7 @@ struct fsm_timer_slot {
+ 
+ LOG_MODULE_REGISTER(fsm, LOG_LEVEL_INF);
+ 
+-K_MSGQ_DEFINE(fsm_msgq, sizeof(state_event_e), 16, 4);
++K_MSGQ_DEFINE(fsm_msgq, sizeof(struct ob_msg), 16, 4);
+ 
+ static const struct state_transition state_transitions[] = {
+     { STATE_BOOT, STATE_EVENT_INIT_OK, STATE_IDLE },
+@@ -242,7 +243,10 @@ static bool internal_event(state_event_e event)
+ 
+ void fsm_post(state_event_e event)
+ {
+-    if (k_msgq_put(&fsm_msgq, &event, K_NO_WAIT) != 0) {
++    const struct ob_msg msg = { .event = event, .posted_cyc = k_cycle_get_32() };
++
++    if (k_msgq_put(&fsm_msgq, &msg, K_NO_WAIT) != 0) {
++        ob_fsm_drop();
+         LOG_WRN("FSM queue full, dropped %s", state_event_to_string(event));
+     }
+ }
+diff --git a/firmware/src/main.c b/firmware/src/main.c
+index 4af94f0..b5a7774 100644
+--- a/firmware/src/main.c
++++ b/firmware/src/main.c
+@@ -1,3 +1,4 @@
++#include "common/obench.h"
+ #include "fsm/state_machine.h"
+ 
+ #include <zephyr/kernel.h>
+@@ -7,9 +8,13 @@ int main(void)
+     state_machine_init();
+ 
+     for (;;) {
+-        state_event_e event;
+-        k_msgq_get(&fsm_msgq, &event, K_FOREVER);
+-        state_machine_process_event(event);
++        struct ob_msg msg;
++        k_msgq_get(&fsm_msgq, &msg, K_FOREVER);
++        const state_top_e from = state_machine_state();
++        const uint32_t start_cyc = k_cycle_get_32();
++        state_machine_process_event(msg.event);
++        ob_fsm_trace(msg.event, msg.posted_cyc, start_cyc, k_cycle_get_32(), from,
++                     state_machine_state());
+     }
+     return 0;
+ }
+diff --git a/firmware/src/sensors/afe.c b/firmware/src/sensors/afe.c
+index b944410..23dc733 100644
+--- a/firmware/src/sensors/afe.c
++++ b/firmware/src/sensors/afe.c
+@@ -1,3 +1,4 @@
++#include "common/obench.h"
+ #include "sensors/afe.h"
+ 
+ #include <errno.h>
+@@ -9,7 +10,7 @@ int afe_init(void)
+ 
+ int afe_measure(void)
+ {
+-    return -ENOTSUP;
++    return ob_sweep();
+ }
+ 
+ int afe_stop(void)
+diff --git a/firmware/src/sensors/sensor.c b/firmware/src/sensors/sensor.c
+index d65c33d..24f8ed2 100644
+--- a/firmware/src/sensors/sensor.c
++++ b/firmware/src/sensors/sensor.c
+@@ -1,3 +1,4 @@
++#include "common/obench.h"
+ #include "hs/thresholds.h"
+ #include "sensors/sensor.h"
+ 
+@@ -72,7 +73,7 @@ static int sample_until_stopped(float *rms_m_s2)
+     struct sensor_motion m;
+ 
+     sensor_motion_reset(&m);
+-    if (!dev_usable(accel_dev)) {
++    if (!dev_usable(accel_dev) && !ob_fake_accel()) {
+         return -ENODEV;
+     }
+     while (!sensor_sampling_done(m.samples, atomic_get(&sampling_stop) != 0)) {
+@@ -82,15 +83,20 @@ static int sample_until_stopped(float *rms_m_s2)
+         if (m.samples > 0) {
+             k_msleep(ACCEL_SAMPLE_PERIOD_MS);
+         }
+-        if (sensor_sample_fetch(accel_dev) != 0
+-            || sensor_channel_get(accel_dev, SENSOR_CHAN_ACCEL_XYZ, v) != 0) {
+-            return -EIO;
+-        }
+-        for (int k = 0; k < SENSOR_AXES; k++) {
+-            a[k] = sensor_value_to_float(&v[k]);
++        if (ob_fake_accel()) {
++            (void)ob_fake_accel_fetch(a);
++        } else {
++            if (sensor_sample_fetch(accel_dev) != 0
++                || sensor_channel_get(accel_dev, SENSOR_CHAN_ACCEL_XYZ, v) != 0) {
++                return -EIO;
++            }
++            for (int k = 0; k < SENSOR_AXES; k++) {
++                a[k] = sensor_value_to_float(&v[k]);
++            }
+         }
+         sensor_motion_add(&m, a);
+     }
++    ob_motion_samples(m.samples);
+     if (sensor_motion_stuck(&m)) {
+         return -EIO;
+     }

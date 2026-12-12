@@ -1,0 +1,17 @@
+tests:
+  hs.pipeline:
+    platform_allow:
+      - native_sim/native/64
+      - nrf52840dk/nrf52840
+    integration_platforms:
+      - native_sim/native/64
+    tags: hs
+  hs.pipeline.wdt_init_fault:
+    extra_configs:
+      - CONFIG_TASK_WDT=n
+    platform_allow:
+      - native_sim/native/64
+      - nrf52840dk/nrf52840
+    integration_platforms:
+      - native_sim/native/64
+    tags: hs

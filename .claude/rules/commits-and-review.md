@@ -1,0 +1,38 @@
+# Commits and review
+
+## Commits
+
+- One logical change per commit. Formatting-only changes go in their own commit.
+- Subject line in the imperative, capitalized, no trailing period, about 50 characters
+  ("Add STATE_EVENT_BATTERY_CHANGED", "Debounce button and use a 2s long press").
+- Add a body when the _why_ is not obvious from the subject.
+- A commit that deletes code says "Removed X; it existed because Y" (the Chesterton note).
+- Do not commit build output (`firmware/build/`, `firmware/tests/*/build/`), editor files, `CLAUDE.local.md`, `.claude/settings.local.json`, or secrets.
+- Do not add an agent name or a `Co-Authored-By` line for an agent.
+
+## Before you submit
+
+- [ ] clang-format 23.1.3 reports no changes.
+- [ ] Each `.c` file follows the order in `code-style.md`, and public functions match the header order.
+- [ ] The firmware builds for `nrf52840dk/nrf52840` and twister passes on `native_sim`.
+- [ ] Every new public function has a module prefix.
+- [ ] Every `CONFIG_` symbol that the code uses exists in `Kconfig` (or upstream). `kconfig_refs.py` checks this in CI and in `ci/verify.sh`.
+- [ ] clang-tidy reports nothing (`bash ci/linux-docker.sh tidy`). A report that is correct code goes into `ci/codechecker_review.yaml` by hash, with the reason.
+- [ ] Every failing call is handled or cast to `(void)` on purpose.
+- [ ] State that is shared between contexts is protected, and ISR paths do not block.
+- [ ] No heap, no magic numbers, units in names.
+- [ ] The README and the rule files match the new behaviour.
+- [ ] `python firmware/tools/comment_ratchet.py` passes.
+- [ ] The image fits `firmware/size_budget.json`, or the commit raises the budget and says why.
+- [ ] Hardware testing (or its absence) is stated.
+
+The `/check` command runs the checks that do not need the board.
+
+## Review priorities
+
+Review in this order: (1) correctness and device safety, (2) concurrency and context, (3) error
+handling, (4) interfaces and module boundaries, (5) tests, (6) readability. The formatter handles
+layout, so do not spend review time on it.
+
+The author does not review its own work in the same context.
+Use the `firmware-reviewer` agent or `/review-change`.

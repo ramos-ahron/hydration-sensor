@@ -4,61 +4,38 @@
 
 #include <errno.h>
 
+#include <zephyr/drivers/hwinfo.h>
 #include <zephyr/ztest.h>
+
+#define PERIOD_SLACK_MS 100
 
 static int batt_events;
 
-extern void safety_set_batt_override(int mv);
-extern void safety_set_vbus_override(int v);
-
-/**
- * @brief Sets the battery override and checks the level and the number of events it posted.
- *
- * @param[in] mv           Battery voltage in mV.
- * @param[in] want         Level that battery_level() must return.
- * @param[in] want_events  Number of BATTERY_CHANGED events that the override must post.
- */
 static void step(int mv, battery_level_e want, int want_events)
 {
     const int before = batt_events;
 
-    safety_set_batt_override(mv);
+    safety_set_batt_override((uint16_t)mv);
     zassert_equal(battery_level(), want, "mv %d: level %d, want %d", mv, battery_level(), want);
     zassert_equal(batt_events - before, want_events, "mv %d: %d events", mv, batt_events - before);
-    zassert_equal(battery_mv(), mv);
+    zassert_equal(battery_mv(), mv, "mv %d: battery_mv() %d", mv, battery_mv());
 }
 
-/**
- * @brief Starts the safety module one time before the suite.
- *
- * @return NULL. The suite has no fixture.
- */
 static void *setup(void)
 {
-    zassert_equal(safety_init(), 0);
+    zassert_equal(safety_init(), 0, "safety_init() failed");
     return NULL;
 }
 
-/**
- * @brief Sets the battery to OK and the VBUS to absent before each test.
- *
- * @param[in] f  Test fixture. The function does not use this value.
- */
 static void before(void *f)
 {
     ARG_UNUSED(f);
-    /* Go back to OK from any level. Set VBUS to absent, because the bench has no hardware VBUS. */
     safety_set_batt_override(BATT_LOW_MV + BATT_MARGIN_MV);
-    safety_set_vbus_override(0);
+    safety_set_vbus_override(SAFETY_VBUS_OVERRIDE_ABSENT);
 }
 
 ZTEST_SUITE(safety, NULL, setup, before, NULL, NULL);
 
-/**
- * @brief Stand-in for the state machine. It counts battery events only.
- *
- * @param[in] event  Event that the safety module posts.
- */
 void fsm_post(state_event_e event)
 {
     if (event == STATE_EVENT_BATTERY_CHANGED) {
@@ -68,8 +45,23 @@ void fsm_post(state_event_e event)
 
 ZTEST(safety, test_init_idempotent)
 {
-    zassert_equal(safety_init(), 0);
-    zassert_equal(safety_init(), 0);
+    zassert_equal(safety_init(), 0, "a second safety_init() failed");
+    zassert_equal(safety_init(), 0, "a third safety_init() failed");
+}
+
+ZTEST(safety, test_reset_cause_is_the_same_after_clear)
+{
+    const uint32_t first = safety_reset_cause();
+    uint32_t supported;
+
+    if (hwinfo_get_supported_reset_cause(&supported) != 0) {
+        ztest_test_skip();
+    }
+    zassert_not_equal(first, 0, "reset cause 0 on a platform that reports causes 0x%x", supported);
+    (void)hwinfo_clear_reset_cause();
+    zassert_equal(safety_reset_cause(), first,
+                  "reset cause 0x%x after the register was cleared, want 0x%x as read at init",
+                  safety_reset_cause(), first);
 }
 
 ZTEST(safety, test_low_hysteresis)
@@ -85,9 +77,7 @@ ZTEST(safety, test_critical_hysteresis)
     step(BATT_CRITICAL_MV, BATTERY_LEVEL_LOW, 1);
     step(BATT_CRITICAL_MV - 1, BATTERY_LEVEL_CRITICAL, 1);
     step(BATT_CRITICAL_MV + BATT_MARGIN_MV - 1, BATTERY_LEVEL_CRITICAL, 0);
-    zassert_false(battery_above_margin());
     step(BATT_CRITICAL_MV + BATT_MARGIN_MV, BATTERY_LEVEL_LOW, 1);
-    zassert_true(battery_above_margin());
 }
 
 ZTEST(safety, test_critical_to_ok)
@@ -98,41 +88,56 @@ ZTEST(safety, test_critical_to_ok)
     step(BATT_LOW_MV + BATT_MARGIN_MV, BATTERY_LEVEL_OK, 1);
 }
 
+ZTEST(safety, test_critical_posts_again_at_each_periodic_check)
+{
+    int before;
+
+    step(BATT_CRITICAL_MV - 1, BATTERY_LEVEL_CRITICAL, 1);
+    before = batt_events;
+    k_sleep(K_MSEC(BATTERY_PERIOD_MS + PERIOD_SLACK_MS));
+    zassert_equal(batt_events - before, 1,
+                  "CRITICAL with no change: %d events in one battery period, want 1",
+                  batt_events - before);
+    zassert_equal(battery_level(), BATTERY_LEVEL_CRITICAL,
+                  "level %d after the period, want CRITICAL", battery_level());
+}
+
 ZTEST(safety, test_auto_restores_unknown)
 {
     step(BATT_LOW_MV - 1, BATTERY_LEVEL_LOW, 1);
     const int before = batt_events;
 
-    safety_set_batt_override(-1);
-    /* The test boards have no battery ADC channel. An unknown reading keeps the level. */
-    zassert_true(battery_mv() < 0);
-    zassert_equal(battery_level(), BATTERY_LEVEL_LOW);
-    zassert_equal(batt_events, before);
-    zassert_true(battery_above_margin());
+    safety_clear_batt_override();
+    zassert_true(battery_mv() < 0, "auto with no ADC: battery_mv() %d, want unknown", battery_mv());
+    zassert_equal(battery_level(), BATTERY_LEVEL_LOW, "unknown reading changed the level to %d",
+                  battery_level());
+    zassert_equal(batt_events, before, "unknown reading posted %d events", batt_events - before);
 }
 
 ZTEST(safety, test_charging_lockout)
 {
-    zassert_false(safety_vbus_present());
-    zassert_equal(safety_check(), 0);
-    safety_set_vbus_override(1);
-    zassert_true(safety_vbus_present());
-    zassert_equal(safety_check(), -EPERM);
-    safety_set_vbus_override(0);
-    zassert_equal(safety_check(), 0);
+    zassert_false(safety_vbus_present(), "VBUS present with the override at absent");
+    zassert_equal(safety_check(), 0, "check without VBUS returned %d, want 0", safety_check());
+    safety_set_vbus_override(SAFETY_VBUS_OVERRIDE_PRESENT);
+    zassert_true(safety_vbus_present(), "VBUS absent with the override at present");
+    zassert_equal(safety_check(), -EPERM, "check with VBUS returned %d, want -EPERM",
+                  safety_check());
+    safety_set_vbus_override(SAFETY_VBUS_OVERRIDE_ABSENT);
+    zassert_equal(safety_check(), 0, "check after VBUS left returned %d, want 0", safety_check());
 }
 
-ZTEST(safety, test_drive_watchdog_smoke)
+ZTEST(safety, test_drive_begin_twice_uses_one_channel)
 {
     safety_drive_feed();
     safety_drive_end();
-    /* Loop two times the channel count. If a call leaks a channel, the loop uses all channels. */
     for (int i = 0; i < 2 * CONFIG_TASK_WDT_CHANNELS; i++) {
-        safety_drive_begin();
-        safety_drive_begin();
+        int err = safety_drive_begin();
+
+        zassert_equal(err, 0, "loop %d: first begin returned %d", i, err);
+        err = safety_drive_begin();
+        zassert_equal(err, 0, "loop %d: second begin returned %d", i, err);
         safety_drive_feed();
         safety_drive_end();
         safety_drive_end();
     }
-    (void)safety_reset_was_watchdog();
 }

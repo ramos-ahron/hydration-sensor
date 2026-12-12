@@ -8,17 +8,23 @@
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
 #include <zephyr/settings/settings.h>
+#include <zephyr/sys/byteorder.h>
+#include <zephyr/sys/util.h>
 
 #define SLOTS        CONFIG_RECORD_SLOTS
+#define ROOT         CONFIG_RECORD_SETTINGS_ROOT
 #define HDR          2
 #define SLOT_KEY_LEN 16
 #define SLOT_BUF_LEN (HDR + RECORD_MAX_LEN)
+#define META_LEN     (4 * sizeof(uint16_t) + sizeof(uint32_t))
+#define SLOTS_MAX    1024
 
-struct meta {
+struct record_meta {
     uint16_t next_id;
     uint16_t count;
     uint32_t lost;
     uint16_t boot;
+    uint16_t slots;
 };
 
 struct slot {
@@ -30,100 +36,147 @@ struct slot {
 LOG_MODULE_REGISTER(record, LOG_LEVEL_INF);
 
 BUILD_ASSERT(65536 % SLOTS == 0, "CONFIG_RECORD_SLOTS must be a power of 2");
+BUILD_ASSERT(SLOTS <= SLOTS_MAX, "CONFIG_RECORD_SLOTS is above SLOTS_MAX");
+BUILD_ASSERT(sizeof(ROOT "/r/") + 4 <= SLOT_KEY_LEN,
+             "CONFIG_RECORD_SETTINGS_ROOT is too long for a slot key of a larger Log");
 
-static struct meta m;
+#define SLOT_DIGITS ((SLOTS - 1) < 10 ? 1 : ((SLOTS - 1) < 100 ? 2 : 3))
+
+BUILD_ASSERT(sizeof(ROOT "/r/") + SLOT_DIGITS <= SLOT_KEY_LEN,
+             "CONFIG_RECORD_SETTINGS_ROOT is too long for the slot key buffer");
+BUILD_ASSERT(sizeof(ROOT "/meta") <= SLOT_KEY_LEN,
+             "CONFIG_RECORD_SETTINGS_ROOT is too long for the meta key buffer");
+
+static struct record_meta m;
 static struct slot mirror[SLOTS];
 static bool inited;
 static bool fault;
+static uint16_t load_unsent;
+static uint16_t stale_slots;
 static K_MUTEX_DEFINE(lock);
 
-/**
- * @brief Copies one saved key from flash into RAM.
- *
- * Zephyr calls this function one time for each key under "hs". The calls occur
- * while record_init() runs settings_load_subtree("hs"). Zephyr removes the
- * "hs/" prefix first, so @p key is "meta" or "r/<slot>".
- *
- *   Key          Action                         RAM result (example values)
- *   ---------    ---------------------------    ------------------------------------
- *   "meta"       copy all 8 bytes          -->  m = { next_id 70, count 64,
- *                                                     lost 3, boot 5 }
- *   "r/0"        copy the 2-byte header    -->  mirror[0] = { sent 1, len 39, valid 1 }
- *   "r/6"        copy the 2-byte header    -->  mirror[6] = { sent 0, len 39, valid 1 }
- *   other key    ignore                         no change
- *
- * A slot value in flash has this layout. This function reads only bytes 0 and 1.
- *
- *   byte 0     byte 1     bytes 2 to (len + 1)
- *   [ sent ]   [ len ]    [ record, len bytes ]
- *   '--- header (HDR) ---'
- *
- * The mirror is a RAM table with one summary for each slot. The record bytes stay
- * in flash.
- *
- * This function ignores a slot key in these conditions:
- *   - The slot number is SLOTS or more.
- *   - The saved value is shorter than HDR bytes.
- *   - The read of the header fails.
- *
- * @param[in] key      Key name, without the "hs/" prefix.
- * @param[in] len      Size of the saved value in bytes.
- * @param[in] read_cb  Function that copies bytes of the saved value into a buffer.
- * @param[in] arg      Value to give to @p read_cb. Do not change it.
- *
- * @retval 0     The key loaded, the key is not one of ours, or the function
- *               ignored a slot key.
- * @retval -EIO  The read of "meta" failed.
- */
+#ifdef CONFIG_RECORD_TEST_READ_FAULT
+static uint16_t read_fault_id;
+static uint32_t read_fault_left;
+static uint32_t read_fault_hits;
+#endif
+
+#ifdef CONFIG_RECORD_TEST_META_WRITE_FAULT
+static uint32_t meta_fault_left;
+#endif
+
+#ifdef CONFIG_RECORD_TEST_MARK_FAULT
+static uint32_t mark_fault_left;
+#endif
+
+static void meta_decode(const uint8_t *in, struct record_meta *meta)
+{
+    meta->next_id = sys_get_le16(in);
+    in += sizeof(uint16_t);
+    meta->count = sys_get_le16(in);
+    in += sizeof(uint16_t);
+    meta->lost = sys_get_le32(in);
+    in += sizeof(uint32_t);
+    meta->boot = sys_get_le16(in);
+    in += sizeof(uint16_t);
+    meta->slots = sys_get_le16(in);
+}
+
+static void meta_encode(const struct record_meta *meta, uint8_t *out)
+{
+    memset(out, 0, META_LEN);
+    sys_put_le16(meta->next_id, out);
+    out += sizeof(uint16_t);
+    sys_put_le16(meta->count, out);
+    out += sizeof(uint16_t);
+    sys_put_le32(meta->lost, out);
+    out += sizeof(uint32_t);
+    sys_put_le16(meta->boot, out);
+    out += sizeof(uint16_t);
+    sys_put_le16(meta->slots, out);
+}
+
+static bool slots_valid(uint16_t slots)
+{
+    return slots <= SLOTS_MAX && (slots & (slots - 1)) == 0;
+}
+
 static int set_cb(const char *key, size_t len, settings_read_cb read_cb, void *arg)
 {
     const char *next;
 
     if (settings_name_steq(key, "meta", &next) && !next) {
-        return read_cb(arg, &m, sizeof(m)) < 0 ? -EIO : 0;
+        uint8_t bytes[META_LEN];
+        struct record_meta stored;
+
+        if (len != META_LEN || read_cb(arg, bytes, sizeof(bytes)) != (ssize_t)META_LEN) {
+            return -EIO;
+        }
+        meta_decode(bytes, &stored);
+        if (!slots_valid(stored.slots)) {
+            return -EIO;
+        }
+        m = stored;
+        m.count = MIN(m.count, SLOTS);
+        return 0;
     }
 
     if (settings_name_steq(key, "r", &next) && next) {
         unsigned long s = strtoul(next, NULL, 10);
         uint8_t hdr[HDR];
 
-        if (s < SLOTS && len >= HDR && read_cb(arg, hdr, HDR) == HDR) {
-            mirror[s] = (struct slot){ hdr[0], hdr[1], 1 };
+        if (len >= HDR && read_cb(arg, hdr, HDR) == HDR) {
+            if (!hdr[0]) {
+                load_unsent++;
+            }
+            if (s < SLOTS) {
+                mirror[s] = (struct slot){ hdr[0], hdr[1], 1 };
+            }
         }
     }
     return 0;
 }
-SETTINGS_STATIC_HANDLER_DEFINE(hs, "hs", NULL, set_cb, NULL, NULL);
 
-/**
- * @brief Writes the settings key for the slot that holds record @p id.
- *
- * The slot number is @p id modulo SLOTS. For example, with 64 slots, ID 70 gives
- * "hs/r/6".
- *
- * @param[out] key  Receives the key. Must hold SLOT_KEY_LEN bytes.
- * @param[in]  id   Record ID.
- */
+static int commit_cb(void)
+{
+    if (m.slots != 0 && m.slots != SLOTS) {
+        LOG_WRN("Log written with %u slots, this build has %d: %u Records dropped, %u unsent",
+                m.slots, SLOTS, m.count, load_unsent);
+        stale_slots = MAX(stale_slots, m.slots);
+        m.lost += load_unsent;
+        m.count = 0;
+    }
+    m.slots = SLOTS;
+    load_unsent = 0;
+    return 0;
+}
+SETTINGS_STATIC_HANDLER_DEFINE(hs, ROOT, NULL, set_cb, commit_cb, NULL);
+
 static void slot_key(char key[SLOT_KEY_LEN], uint16_t id)
 {
-    snprintf(key, SLOT_KEY_LEN, "hs/r/%u", id % SLOTS);
+    snprintf(key, SLOT_KEY_LEN, ROOT "/r/%u", id % SLOTS);
 }
 
-/**
- * @brief Copies one slot value into a buffer during settings_load_subtree_direct().
- *
- * rd_slot() gives this function to Zephyr. Zephyr calls it for the slot key.
- *
- * @param[in]  key      Key name. This function does not use it.
- * @param[in]  len      Size of the saved value in bytes.
- * @param[in]  read_cb  Function that copies bytes of the saved value into a buffer.
- * @param[in]  arg      Value to give to @p read_cb. Do not change it.
- * @param[out] param    Buffer that receives the value. Must hold SLOT_BUF_LEN bytes.
- *
- * @retval 1     The value is copied, and its size is HDR plus its length byte. The load stops.
- * @retval -EIO  The read failed, or the size does not agree with the length byte. The length
- *               byte in @p param is then 0.
- */
+static int delete_stale_slots(void)
+{
+    char key[SLOT_KEY_LEN];
+
+    if (!stale_slots) {
+        return 0;
+    }
+    for (int s = 0; s < MAX(stale_slots, SLOTS); s++) {
+        snprintf(key, SLOT_KEY_LEN, ROOT "/r/%d", s);
+        if (settings_delete(key)) {
+            return -EIO;
+        }
+        if (s < SLOTS) {
+            mirror[s].valid = 0;
+        }
+    }
+    stale_slots = 0;
+    return 0;
+}
+
 static int rd_cb(const char *key, size_t len, settings_read_cb read_cb, void *arg, void *param)
 {
     uint8_t *buf = param;
@@ -136,23 +189,18 @@ static int rd_cb(const char *key, size_t len, settings_read_cb read_cb, void *ar
     return 1;
 }
 
-/**
- * @brief Reads the slot value of record @p id from flash.
- *
- * The value is the 2-byte header and then the record bytes. See set_cb() for the layout.
- *
- * @param[in]  id   Record ID.
- * @param[out] buf  Receives the slot value. Must hold SLOT_BUF_LEN bytes.
- *
- * @retval 0     The slot value is in @p buf. Its length byte is 1 to RECORD_MAX_LEN.
- * @retval -EIO  The key is not in flash, the read failed or was short, or the length byte is
- *               out of range.
- */
 static int rd_slot(uint16_t id, uint8_t *buf)
 {
     char key[SLOT_KEY_LEN];
 
     buf[1] = 0;
+#ifdef CONFIG_RECORD_TEST_READ_FAULT
+    if (read_fault_left > 0 && id == read_fault_id) {
+        read_fault_left--;
+        read_fault_hits++;
+        return -EIO;
+    }
+#endif
     slot_key(key, id);
     if (settings_load_subtree_direct(key, rd_cb, buf) || buf[1] < 1 || buf[1] > RECORD_MAX_LEN) {
         return -EIO;
@@ -160,20 +208,6 @@ static int rd_slot(uint16_t id, uint8_t *buf)
     return 0;
 }
 
-/**
- * @brief Writes record @p id and its header to its slot in flash.
- *
- * The new value replaces the old value in the slot. This function does not change
- * the mirror or the metadata.
- *
- * @param[in] id    Record ID.
- * @param[in] sent  true if the record is already sent.
- * @param[in] rec   Record bytes.
- * @param[in] len   Size of @p rec in bytes. Must range from 1 to RECORD_MAX_LEN.
- *
- * @retval 0     The write completed.
- * @retval -EIO  The write failed.
- */
 static int wr_slot(uint16_t id, bool sent, const uint8_t *rec, size_t len)
 {
     uint8_t buf[SLOT_BUF_LEN] = { sent, len };
@@ -184,48 +218,25 @@ static int wr_slot(uint16_t id, bool sent, const uint8_t *rec, size_t len)
     return settings_save_one(key, buf, HDR + len) ? -EIO : 0;
 }
 
-/**
- * @brief Writes the metadata to flash.
- *
- * This function does not change @c m. The caller copies @p nm into @c m after the
- * write completes.
- *
- * @param[in] nm  New metadata.
- *
- * @retval 0     The write completed.
- * @retval -EIO  The write failed.
- */
-static int wr_meta(const struct meta *nm)
+static int wr_meta(const struct record_meta *nm)
 {
-    return settings_save_one("hs/meta", nm, sizeof(*nm)) ? -EIO : 0;
+#ifdef CONFIG_RECORD_TEST_META_WRITE_FAULT
+    if (meta_fault_left > 0) {
+        meta_fault_left--;
+        return -EIO;
+    }
+#endif
+    uint8_t bytes[META_LEN];
+
+    meta_encode(nm, bytes);
+    return settings_save_one(ROOT "/meta", bytes, sizeof(bytes)) ? -EIO : 0;
 }
 
-/**
- * @brief Gives the ID of the oldest record in the log.
- *
- * The result is correct after the ID counter wraps at 65536. If the log is empty,
- * the result is equal to the next ID.
- *
- * @return ID of the oldest record.
- */
 static uint16_t oldest_id(void)
 {
     return (uint16_t)(m.next_id - m.count);
 }
 
-/**
- * @brief Reads record @p id from flash and copies it to the caller.
- *
- * The caller must hold @c lock.
- *
- * @param[in]  id    Record ID.
- * @param[out] rec   Receives the record. Must hold RECORD_MAX_LEN bytes.
- * @param[out] len   Receives the size of the record in bytes.
- * @param[out] sent  Receives the sent flag. Can be NULL.
- *
- * @retval 0     The record is copied.
- * @retval -EIO  The read failed. The outputs do not change.
- */
 static int out(uint16_t id, uint8_t *rec, size_t *len, bool *sent)
 {
     uint8_t buf[SLOT_BUF_LEN];
@@ -247,11 +258,14 @@ int record_init(void)
 
     k_mutex_lock(&lock, K_FOREVER);
     if (!inited) {
-        struct meta nm;
+        struct record_meta nm;
 
         rc = settings_subsys_init();
         if (!rc) {
-            rc = settings_load_subtree("hs");
+            rc = settings_load_subtree(ROOT);
+        }
+        if (!rc) {
+            rc = delete_stale_slots();
         }
         nm = m;
         nm.boot++;
@@ -268,7 +282,7 @@ int record_init(void)
 
 int record_put(const uint8_t *rec, size_t len, bool sent, uint16_t *id)
 {
-    struct meta nm;
+    struct record_meta nm;
     uint16_t slot;
     int rc;
 
@@ -306,7 +320,22 @@ int record_put(const uint8_t *rec, size_t len, bool sent, uint16_t *id)
 
 uint16_t record_next_id(void)
 {
-    return m.next_id;
+    uint16_t next_id;
+
+    k_mutex_lock(&lock, K_FOREVER);
+    next_id = m.next_id;
+    k_mutex_unlock(&lock);
+    return next_id;
+}
+
+uint16_t record_oldest_id(void)
+{
+    uint16_t oldest;
+
+    k_mutex_lock(&lock, K_FOREVER);
+    oldest = oldest_id();
+    k_mutex_unlock(&lock);
+    return oldest;
 }
 
 int record_mark_sent(uint16_t id)
@@ -315,6 +344,13 @@ int record_mark_sent(uint16_t id)
     int rc = -ENOENT;
 
     k_mutex_lock(&lock, K_FOREVER);
+#ifdef CONFIG_RECORD_TEST_MARK_FAULT
+    if (mark_fault_left > 0) {
+        mark_fault_left--;
+        k_mutex_unlock(&lock);
+        return -EIO;
+    }
+#endif
     if ((uint16_t)(id - oldest_id()) < m.count) {
         rc = rd_slot(id, buf);
         if (!rc && !buf[0]) {
@@ -328,19 +364,22 @@ int record_mark_sent(uint16_t id)
     return rc;
 }
 
-int record_oldest_unsent(uint8_t *rec, size_t *len, uint16_t *id)
+int record_next_unsent(uint16_t from, uint8_t *rec, size_t *len, uint16_t *id)
 {
+    uint16_t start;
     int rc = -ENOENT;
 
     k_mutex_lock(&lock, K_FOREVER);
-    for (uint16_t i = 0; i < m.count; i++) {
-        uint16_t cur = oldest_id() + i;
+    start = (uint16_t)(from - oldest_id());
+    if (start > m.count) {
+        start = 0;
+    }
+    for (uint16_t i = start; i < m.count; i++) {
+        const uint16_t cur = oldest_id() + i;
 
         if (mirror[cur % SLOTS].valid && !mirror[cur % SLOTS].sent) {
             rc = out(cur, rec, len, NULL);
-            if (!rc && id) {
-                *id = cur;
-            }
+            *id = cur;
             break;
         }
     }
@@ -348,7 +387,7 @@ int record_oldest_unsent(uint8_t *rec, size_t *len, uint16_t *id)
     return rc;
 }
 
-int record_store_peek(uint16_t back, uint8_t *rec, size_t *len, uint16_t *id, bool *sent)
+int record_peek(uint16_t back, uint8_t *rec, size_t *len, uint16_t *id, bool *sent)
 {
     int rc = -ENOENT;
 
@@ -367,34 +406,51 @@ int record_store_peek(uint16_t back, uint8_t *rec, size_t *len, uint16_t *id, bo
 
 uint16_t record_count(void)
 {
-    return m.count;
+    uint16_t count;
+
+    k_mutex_lock(&lock, K_FOREVER);
+    count = m.count;
+    k_mutex_unlock(&lock);
+    return count;
 }
 
-uint16_t record_unsent(void)
+uint16_t record_unsent_count(void)
 {
     uint16_t n = 0;
 
     k_mutex_lock(&lock, K_FOREVER);
-    for (uint16_t i = 0; i < SLOTS; i++) {
-        n += mirror[i].valid && !mirror[i].sent;
+    for (uint16_t i = 0; i < m.count; i++) {
+        const uint16_t slot = (uint16_t)(oldest_id() + i) % SLOTS;
+
+        n += mirror[slot].valid && !mirror[slot].sent;
     }
     k_mutex_unlock(&lock);
     return n;
 }
 
-uint32_t record_lost(void)
+uint32_t record_lost_count(void)
 {
-    return m.lost;
+    uint32_t lost;
+
+    k_mutex_lock(&lock, K_FOREVER);
+    lost = m.lost;
+    k_mutex_unlock(&lock);
+    return lost;
 }
 
 uint16_t record_session_id(void)
 {
-    return m.boot;
+    uint16_t boot;
+
+    k_mutex_lock(&lock, K_FOREVER);
+    boot = m.boot;
+    k_mutex_unlock(&lock);
+    return boot;
 }
 
 int record_clear(void)
 {
-    struct meta nm;
+    struct record_meta nm;
     char key[SLOT_KEY_LEN];
     int rc = 0;
 
@@ -407,6 +463,9 @@ int record_clear(void)
                 mirror[i].valid = 0;
             }
         }
+    }
+    if (!rc) {
+        rc = delete_stale_slots();
     }
     nm = m;
     nm.count = 0;
@@ -421,26 +480,55 @@ int record_clear(void)
     return rc;
 }
 
+#ifdef CONFIG_BENCH_HOOKS
 void record_inject_fault(bool on)
 {
     fault = on;
 }
+#endif
+
+#ifdef CONFIG_RECORD_TEST_READ_FAULT
+void record_test_fail_reads(uint16_t id, uint32_t n)
+{
+    k_mutex_lock(&lock, K_FOREVER);
+    read_fault_id = id;
+    read_fault_left = n;
+    read_fault_hits = 0;
+    k_mutex_unlock(&lock);
+}
+
+uint32_t record_test_failed_reads(void)
+{
+    uint32_t n;
+
+    k_mutex_lock(&lock, K_FOREVER);
+    n = read_fault_hits;
+    k_mutex_unlock(&lock);
+    return n;
+}
+#endif
+
+#ifdef CONFIG_RECORD_TEST_META_WRITE_FAULT
+void record_test_fail_meta_writes(uint32_t n)
+{
+    k_mutex_lock(&lock, K_FOREVER);
+    meta_fault_left = n;
+    k_mutex_unlock(&lock);
+}
+#endif
+
+#ifdef CONFIG_RECORD_TEST_MARK_FAULT
+void record_test_fail_marks(uint32_t n)
+{
+    k_mutex_lock(&lock, K_FOREVER);
+    mark_fault_left = n;
+    k_mutex_unlock(&lock);
+}
+#endif
 
 #ifdef CONFIG_SHELL
 #include <zephyr/shell/shell.h>
 
-/**
- * @brief Shell command "hs store list [n]". Print the newest @p n records, newest first.
- *
- * The default for @p n is 5. Each line shows the ID, the sent flag, the size, and the
- * record bytes in hexadecimal. The list stops early if the log holds fewer records.
- *
- * @param[in] sh    Shell that received the command.
- * @param[in] argc  Number of arguments.
- * @param[in] argv  Arguments. The optional @c argv[1] is the number of records to print.
- *
- * @retval 0  Always.
- */
 static int cmd_list(const struct shell *sh, size_t argc, char **argv)
 {
     uint16_t n = argc > 1 ? strtoul(argv[1], NULL, 10) : 5;
@@ -452,7 +540,7 @@ static int cmd_list(const struct shell *sh, size_t argc, char **argv)
         uint16_t id;
         bool sent;
 
-        if (record_store_peek(b, rec, &len, &id, &sent)) {
+        if (record_peek(b, rec, &len, &id, &sent)) {
             break;
         }
         for (size_t i = 0; i < len; i++) {
@@ -463,52 +551,19 @@ static int cmd_list(const struct shell *sh, size_t argc, char **argv)
     return 0;
 }
 
-/**
- * @brief Shell command "hs store stat". Print the log counters.
- *
- * The counters are the record count, the unsent count, the lost count, the session ID,
- * and the number of slots.
- *
- * @param[in] sh    Shell that received the command.
- * @param[in] argc  Number of arguments. The function does not use this value.
- * @param[in] argv  Arguments. The function does not use these values.
- *
- * @retval 0  Always.
- */
 static int cmd_stat(const struct shell *sh, size_t argc, char **argv)
 {
     shell_print(sh, "count=%u unsent=%u lost=%u session=%u slots=%d", record_count(),
-                record_unsent(), (unsigned)record_lost(), record_session_id(), SLOTS);
+                record_unsent_count(), (unsigned)record_lost_count(), record_session_id(), SLOTS);
     return 0;
 }
 
-/**
- * @brief Shell command "hs store clear". Delete all records. See record_clear().
- *
- * @param[in] sh    Shell that received the command. The function does not use this value.
- * @param[in] argc  Number of arguments. The function does not use this value.
- * @param[in] argv  Arguments. The function does not use these values.
- *
- * @retval 0     All records are deleted.
- * @retval -EIO  A delete or write failed.
- */
 static int cmd_clear(const struct shell *sh, size_t argc, char **argv)
 {
     return record_clear();
 }
 
-/**
- * @brief Shell command "hs store fault <0|1>". Set the test fault. See record_inject_fault().
- *
- * A number other than 0 makes record_put() fail with -EIO. 0 stops the fault. A value
- * that is not a number counts as 0.
- *
- * @param[in] sh    Shell that received the command. The function does not use this value.
- * @param[in] argc  Number of arguments. The function does not use this value.
- * @param[in] argv  Arguments. @c argv[1] is the fault value.
- *
- * @retval 0  Always.
- */
+#ifdef CONFIG_BENCH_HOOKS
 static int cmd_fault(const struct shell *sh, size_t argc, char **argv)
 {
     record_inject_fault(atoi(argv[1]) != 0);
@@ -520,5 +575,11 @@ SHELL_STATIC_SUBCMD_SET_CREATE(sub, SHELL_CMD_ARG(list, NULL, "[n]", cmd_list, 1
                                SHELL_CMD(clear, NULL, "Erase all records", cmd_clear),
                                SHELL_CMD_ARG(fault, NULL, "<0|1>", cmd_fault, 2, 0),
                                SHELL_SUBCMD_SET_END);
+#else
+SHELL_STATIC_SUBCMD_SET_CREATE(sub, SHELL_CMD_ARG(list, NULL, "[n]", cmd_list, 1, 1),
+                               SHELL_CMD(stat, NULL, "Counters", cmd_stat),
+                               SHELL_CMD(clear, NULL, "Erase all records", cmd_clear),
+                               SHELL_SUBCMD_SET_END);
+#endif
 SHELL_SUBCMD_ADD((hs), store, &sub, "Record store", NULL, 1, 0);
-#endif  // CONFIG_SHELL
+#endif

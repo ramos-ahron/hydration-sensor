@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "model": "opus",
+  "permissions": {
+    "allow": [
+      "Bash(git status *)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git show *)",
+      "Bash(git grep *)",
+      "Bash(git blame *)",
+      "Bash(git merge-base *)",
+      "Bash(git merge-tree *)",
+      "Bash(git rev-parse *)",
+      "Bash(git ls-files *)",
+      "Bash(gh issue view *)",
+      "Bash(gh issue list *)",
+      "Bash(gh pr view *)",
+      "Bash(gh pr diff *)",
+      "Bash(gh pr checks *)",
+      "Bash(python firmware/tools/comment_ratchet.py)",
+      "Bash(python firmware/tools/comment_ratchet.py --selftest)",
+      "Bash(python firmware/tools/comment_ratchet.py --report)",
+      "Bash(python firmware/tools/ble_decode.py --selftest)",
+      "Bash(python .claude/hooks/guard_bash.py --selftest)",
+      "Bash(python .claude/hooks/after_edit.py --selftest)",
+      "Bash(clang-format --version)",
+      "Bash(clang-format --dry-run *)",
+      "Bash(west build *)",
+      "Bash(west twister *)",
+      "Bash(nrfjprog --ids)"
+    ],
+    "ask": [
+      "Bash(gh issue create *)",
+      "Bash(gh issue comment *)",
+      "Bash(gh issue close *)",
+      "Bash(gh issue edit *)",
+      "Bash(gh pr create *)",
+      "Bash(gh pr comment *)",
+      "Bash(gh pr merge *)",
+      "Bash(git push *)",
+      "Bash(nrfjprog --eraseall *)",
+      "Bash(nrfjprog --recover *)",
+      "PowerShell(nrfjprog --eraseall *)",
+      "PowerShell(nrfjprog --recover *)",
+      "PowerShell(git push *)"
+    ],
+    "deny": [
+      "Edit(/firmware/tools/comment_baseline.json)",
+      "Write(/firmware/tools/comment_baseline.json)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$(command -v python || command -v python3)\" \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_bash.py\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$(command -v python || command -v python3)\" \"$CLAUDE_PROJECT_DIR/.claude/hooks/after_edit.py\"",
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  }
+}
