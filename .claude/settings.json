@@ -28,7 +28,10 @@
       "Bash(clang-format --dry-run *)",
       "Bash(west build *)",
       "Bash(west twister *)",
-      "Bash(nrfjprog --ids)"
+      "Bash(nrfjprog --ids)",
+      "mcp__nordic",
+      "mcp__zephyr-docs",
+      "mcp__context7"
     ],
     "ask": [
       "Bash(gh issue create *)",

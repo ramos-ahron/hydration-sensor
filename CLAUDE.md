@@ -87,6 +87,7 @@ Each loads when you work on a matching path, and people read the same files.
 | `comments.md` | No comments, and where reasons and facts go instead |
 | `testing.md` | ztest suites, test-first, mutation |
 | `commits-and-review.md` | Commits, the checklist before you submit, review order |
+| `live-docs.md` | Where to look up SDK, Zephyr and library facts, and which source wins |
 
 **MUST** is a rule. **SHOULD** is the default; a deviation needs a stated reason in the commit or PR. **MAY** is an allowed option.
 A deviation from a MUST rule needs agreement in review and a reason in the commit message.
@@ -160,5 +161,5 @@ If your output contradicts a rule in `.claude/rules/`, say so explicitly instead
 | `.claude/skills/` | `dk-bench` (board work with `ci/verify.sh`), `firmware-tdd` (test list first), `ponytail` (simplest durable design), `github-issues`, `delete-comment`. They load only when the task needs them. |
 | `.claude/agents/` | `firmware-reviewer`, `hardware-verifier`, `docs-checker`. |
 | `.claude/hooks/` | `guard_bash.py` blocks destructive git and baseline writes; `after_edit.py` formats C files and reports new comments. |
-| `.mcp.json` | The Atlassian (Jira) MCP server. Each person approves it once and signs in with `/mcp`. GitHub goes through the `gh` CLI. |
+| `.mcp.json` | The Atlassian (Jira) MCP server and the live-docs servers `nordic`, `zephyr-docs` and `context7` (see `.claude/rules/live-docs.md`). Each person approves them once and signs in with `/mcp`. GitHub goes through the `gh` CLI. |
 | `CLAUDE.local.md` | Your machine and your preferences. It loads after this file, so it wins where the two differ. Git ignores it. |
