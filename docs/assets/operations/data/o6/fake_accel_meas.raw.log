@@ -1,0 +1,90 @@
+    1.063 >>> ob work 1000 0
+    1.156 ob work 1000 0
+    1.156 work sweep_ms=1000 math_ms=0
+    1.498 >>> ob accel 1
+    1.577 uart:~$ ob accel 1
+    1.577 fake accel 1
+    1.921 >>> ob trace on
+    2.014 uart:~$ ob trace on
+    2.014 trace on
+    2.357 >>> ob meas 5 300
+    2.435 uart:~$ ob meas 5 300
+    2.779 >>> ob status
+    2.872 uart:~$ ob status
+    2.872 STATUS busy=1 trace=1 drops=0 store=0 state=3
+    3.680 uart:~$ [00:00:07.844,635] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+    4.727 uart:~$ uart:~$ [00:00:08.857,238] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+    4.727 uart:~$ [00:00:08.857,421] <wrn> pipeline: bioz_calibrate not implemented
+    4.727 uart:~$ [00:00:08.869,415] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+    4.727 uart:~$ [00:00:08.871,978] <inf> ble: Advertising to bonded peers
+    4.727 uart:~$ [00:00:09.176,879] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+    5.412 >>> ob status
+    5.506 uart:~$ uart:~$ ob status
+    5.506 STATUS busy=1 trace=9 drops=0 store=0 state=3
+    6.022 uart:~$ [00:00:10.189,483] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+    6.115 uart:~$ [00:00:10.189,697] <wrn> pipeline: bioz_calibrate not implemented
+    6.115 uart:~$ [00:00:10.201,690] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+    6.115 uart:~$ [00:00:10.204,254] <inf> ble: Advertising to bonded peers
+    6.115 uart:~$ [00:00:10.509,094] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+    7.377 uart:~$ uart:~$ [00:00:11.521,759] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+    7.377 uart:~$ [00:00:11.521,972] <wrn> pipeline: bioz_calibrate not implemented
+    7.377 uart:~$ [00:00:12.104,095] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+    7.456 uart:~$ [00:00:12.106,781] <inf> ble: Advertising to bonded peers
+    7.456 uart:~$ [00:00:12.407,104] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+    8.049 >>> ob status
+    8.142 uart:~$ uart:~$ ob status
+    8.142 STATUS busy=1 trace=13 drops=0 store=0 state=3
+    9.293 uart:~$ [00:00:13.419,952] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+    9.293 uart:~$ [00:00:13.420,135] <wrn> pipeline: bioz_calibrate not implemented
+    9.293 uart:~$ [00:00:13.428,100] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+    9.293 uart:~$ [00:00:13.430,786] <inf> ble: Advertising to bonded peers
+    9.293 uart:~$ [00:00:13.731,109] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+   10.620 uart:~$ uart:~$ [00:00:14.743,804] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+   10.620 uart:~$ [00:00:14.743,988] <wrn> pipeline: bioz_calibrate not implemented
+   10.620 uart:~$ [00:00:14.751,953] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+   10.620 uart:~$ [00:00:14.754,608] <inf> ble: Advertising to bonded peers
+   10.620 uart:~$ [00:00:14.754,730] <inf> bench: meas job done n=5
+   10.699 >>> ob status
+   10.778 uart:~$ uart:~$ ob status
+   10.778 STATUS busy=0 trace=20 drops=0 store=0 state=2
+   11.372 >>> ob probe 0
+   11.451 uart:~$ ob probe 0
+   11.451 probe 0
+   11.796 >>> ob trace off
+   11.874 uart:~$ ob trace off
+   11.874 trace off
+   12.205 >>> ob dump
+   12.284 uart:~$ ob dump
+   12.284 DUMP trace=20 drops=0 store=0 motion=5
+   12.284 T 7844 8 2 3 91 152
+   12.284 T 8857 9 3 4 30 152
+   12.284 T 8857 11 4 2 30 14526
+   12.284 T 8872 18 2 2 2685 0
+   12.284 T 9176 8 2 3 91 152
+   12.284 T 10189 9 3 4 30 152
+   12.284 T 10189 11 4 2 30 14556
+   12.284 T 10204 18 2 2 2655 30
+   12.284 T 10509 8 2 3 91 152
+   12.284 T 11521 9 3 4 30 152
+   12.284 T 11522 11 4 2 30 584808
+   12.284 T 12106 18 2 2 2777 0
+   12.284 T 12407 8 2 3 91 152
+   12.284 T 13419 9 3 4 30 183
+   12.284 T 13420 11 4 2 61 10620
+   12.284 T 13430 18 2 2 2777 0
+   12.284 T 13731 8 2 3 91 152
+   12.284 T 14743 9 3 4 30 183
+   12.284 T 14744 11 4 2 30 10620
+   12.284 T 14754 18 2 2 2777 0
+   12.284 M 0 97
+   12.284 M 1 97
+   12.284 M 2 97
+   12.284 M 3 97
+   12.284 M 4 97
+   12.284 END
+   12.536 >>> ob work 0 0
+   12.628 uart:~$ ob work 0 0
+   12.628 work sweep_ms=0 math_ms=0
+   12.957 >>> ob accel 0
+   13.050 uart:~$ ob accel 0
+   13.050 fake accel 0

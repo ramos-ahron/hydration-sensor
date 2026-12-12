@@ -1,0 +1,79 @@
+    1.027 >>> hs store stat
+    1.105 hs store stat
+    1.105 count=64 unsent=64 lost=1530 session=126 slots=64
+    3.090 >>> kernel thread list
+    3.168 uart:~$ kernel thread list
+    3.168 Scheduler: 2654 since last call
+    3.168 Threads:
+    3.168  0x20002e70 BT RX WQ  
+    3.168 	options: 0x0, priority: -8 timeout: 0
+    3.168 	state: pending, entry: 0x30125
+    3.168 	Total execution cycles: 1 (0 %)
+    3.168 	stack size 2240, unused 2000, usage 240 / 2240 (10 %)
+    3.168 
+    3.168  0x20002288 sensor_sampler
+    3.168 	options: 0x0, priority: 4 timeout: 0
+    3.168 	state: pending, entry: 0x12e89
+    3.168 	Total execution cycles: 114 (0 %)
+    3.168 	stack size 1024, unused 712, usage 312 / 1024 (30 %)
+    3.168 
+    3.168  0x20001fd8 ob_tid    
+    3.168 	options: 0x0, priority: 0 timeout: 0
+    3.168 	state: pending, entry: 0x11515
+    3.168 	Total execution cycles: 884 (0 %)
+    3.168 	stack size 3072, unused 2720, usage 352 / 3072 (11 %)
+    3.168 
+    3.168  0x200032c8 input     
+    3.168 	options: 0x0, priority: 14 timeout: 0
+    3.168 	state: pending, entry: 0x261fd
+    3.168 	Total execution cycles: 1 (0 %)
+    3.168 	stack size 1024, unused 776, usage 248 / 1024 (24 %)
+    3.168 
+    3.168  0x20002190 pipeline  
+    3.246 	options: 0x0, priority: 5 timeout: -9223372036854775808
+    3.246 	state: pending, entry: 0x30125
+    3.246 	Total execution cycles: 43285 (2 %)
+    3.246 	stack size 2048, unused 1656, usage 392 / 2048 (19 %)
+    3.246 
+    3.246 *0x200029e0 shell_uart
+    3.246 	options: 0x0, priority: 14 timeout: 0
+    3.246 	state: queued, entry: 0x1950d
+    3.246 	Total execution cycles: 13916 (0 %)
+    3.246 	stack size 3072, unused 1936, usage 1136 / 3072 (36 %)
+    3.246 
+    3.246  0x20002d78 BT LW WQ  
+    3.246 	options: 0x0, priority: 10 timeout: 0
+    3.246 	state: pending, entry: 0x30125
+    3.246 	Total execution cycles: 817 (0 %)
+    3.246 	stack size 1856, unused 964, usage 892 / 1856 (48 %)
+    3.246 
+    3.246  0x20003f80 sysworkq  
+    3.246 	options: 0x1, priority: -1 timeout: -9223372036854775808
+    3.246 	state: pending, entry: 0x30125
+    3.246 	Total execution cycles: 1769 (0 %)
+    3.246 	stack size 2048, unused 1360, usage 688 / 2048 (33 %)
+    3.246 
+    3.246  0x20003c98 MPSL Work 
+    3.246 	options: 0x0, priority: -10 timeout: 0
+    3.246 	state: pending, entry: 0x30125
+    3.326 	Total execution cycles: 2526 (0 %)
+    3.326 	stack size 1024, unused 624, usage 400 / 1024 (39 %)
+    3.326 
+    3.326  0x20002418 logging   
+    3.326 	options: 0x0, priority: 14 timeout: -9223372036854775808
+    3.326 	state: pending, entry: 0x16671
+    3.326 	Total execution cycles: 465 (0 %)
+    3.326 	stack size 2048, unused 1696, usage 352 / 2048 (17 %)
+    3.326 
+    3.326  0x20003d90 idle      
+    3.326 	options: 0x1, priority: 15 timeout: 0
+    3.326 	state: , entry: 0x2f395
+    3.326 	Total execution cycles: 1686370 (94 %)
+    3.326 	stack size 320, unused 256, usage 64 / 320 (20 %)
+    3.326 
+    3.326  0x20003e68 main      
+    3.326 	options: 0x1, priority: 0 timeout: -9223372036854775808
+    3.326 	state: pending, entry: 0x2ed15
+    3.326 	Total execution cycles: 35469 (1 %)
+    3.326 	stack size 2048, unused 920, usage 1128 / 2048 (55 %)
+    3.326 

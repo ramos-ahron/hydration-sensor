@@ -1,0 +1,640 @@
+    1.004 >>> ob work 100 0
+    1.097 ob work 100 0
+    1.097 work sweep_ms=100 math_ms=0
+    1.425 >>> ob accel 0
+    1.504 uart:~$ ob accel 0
+    1.504 fake accel 0
+    1.862 >>> ob trace on
+    1.941 uart:~$ ob trace on
+    1.941 trace on
+    2.286 >>> ob meas 64 300
+    2.364 uart:~$ ob meas 64 300
+    2.723 >>> ob status
+    2.816 uart:~$ ob status
+    2.816 STATUS busy=1 trace=4 drops=0 store=0 state=2
+    3.159 uart:~$ [00:00:07.694,458] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+    3.159 uart:~$ [00:00:07.796,752] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+    3.252 uart:~$ [00:00:07.796,936] <wrn> pipeline: bioz_calibrate not implemented
+    3.252 uart:~$ [00:00:07.809,143] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+    3.252 uart:~$ [00:00:07.811,706] <inf> ble: Advertising to bonded peers
+    3.252 uart:~$ [00:00:08.116,058] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+    3.252 uart:~$ [00:00:08.218,383] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+    3.252 uart:~$ [00:00:08.218,566] <wrn> pipeline: bioz_calibrate not implemented
+    3.252 uart:~$ [00:00:08.239,196] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+    3.252 uart:~$ [00:00:08.241,760] <inf> ble: Advertising to bonded peers
+    4.047 uart:~$ uart:~$ [00:00:08.547,668] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+    4.047 uart:~$ [00:00:08.649,963] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+    4.047 uart:~$ [00:00:08.650,146] <wrn> pipeline: bioz_calibrate not implemented
+    4.047 uart:~$ [00:00:08.662,384] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+    4.047 uart:~$ [00:00:08.664,947] <inf> ble: Advertising to bonded peers
+    4.047 uart:~$ [00:00:08.969,268] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+    4.125 uart:~$ [00:00:09.071,594] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+    4.125 uart:~$ [00:00:09.071,777] <wrn> pipeline: bioz_calibrate not implemented
+    4.125 uart:~$ [00:00:09.094,329] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+    4.125 uart:~$ [00:00:09.096,893] <inf> ble: Advertising to bonded peers
+    4.870 uart:~$ uart:~$ [00:00:09.401,214] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+    4.870 uart:~$ [00:00:09.503,845] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+    4.870 uart:~$ [00:00:09.504,028] <wrn> pipeline: bioz_calibrate not implemented
+    4.950 uart:~$ [00:00:09.516,357] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+    4.950 uart:~$ [00:00:09.518,920] <inf> ble: Advertising to bonded peers
+    4.950 uart:~$ [00:00:09.823,242] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+    4.950 uart:~$ [00:00:09.925,537] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+    4.950 uart:~$ [00:00:09.925,720] <wrn> pipeline: bioz_calibrate not implemented
+    4.950 uart:~$ [00:00:09.938,049] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+    4.950 uart:~$ [00:00:09.940,612] <inf> ble: Advertising to bonded peers
+    5.401 >>> ob status
+    5.494 uart:~$ uart:~$ ob status
+    5.494 STATUS busy=1 trace=28 drops=0 store=0 state=2
+    5.746 uart:~$ [00:00:10.244,964] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+    5.746 uart:~$ [00:00:10.347,473] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+    5.746 uart:~$ [00:00:10.347,656] <wrn> pipeline: bioz_calibrate not implemented
+    5.746 uart:~$ [00:00:10.367,401] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+    5.746 uart:~$ [00:00:10.369,964] <inf> ble: Advertising to bonded peers
+    5.839 uart:~$ [00:00:10.677,154] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+    5.839 uart:~$ [00:00:10.779,449] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+    5.839 uart:~$ [00:00:10.779,632] <wrn> pipeline: bioz_calibrate not implemented
+    5.839 uart:~$ [00:00:10.800,262] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+    5.839 uart:~$ [00:00:10.802,825] <inf> ble: Advertising to bonded peers
+    6.633 uart:~$ uart:~$ [00:00:11.109,008] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+    6.633 uart:~$ [00:00:11.211,334] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+    6.633 uart:~$ [00:00:11.211,517] <wrn> pipeline: bioz_calibrate not implemented
+    6.633 uart:~$ [00:00:11.232,116] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+    6.633 uart:~$ [00:00:11.234,680] <inf> ble: Advertising to bonded peers
+    6.633 uart:~$ [00:00:11.540,924] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+    6.633 uart:~$ [00:00:11.643,463] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+    6.712 uart:~$ [00:00:11.643,646] <wrn> pipeline: bioz_calibrate not implemented
+    6.712 uart:~$ [00:00:11.666,656] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+    6.712 uart:~$ [00:00:11.669,219] <inf> ble: Advertising to bonded peers
+    7.957 uart:~$ uart:~$ [00:00:11.973,571] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+    7.957 uart:~$ [00:00:12.076,049] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+    7.957 uart:~$ [00:00:12.076,232] <wrn> pipeline: bioz_calibrate not implemented
+    7.957 uart:~$ [00:00:12.088,714] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+    7.957 uart:~$ [00:00:12.091,278] <inf> ble: Advertising to bonded peers
+    7.957 uart:~$ [00:00:12.395,599] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+    7.957 uart:~$ [00:00:12.497,924] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+    8.036 uart:~$ [00:00:12.498,107] <wrn> pipeline: bioz_calibrate not implemented
+    8.036 >>> ob status
+    8.114 uart:~$ uart:~$ ob status
+    8.114 STATUS busy=1 trace=46 drops=0 store=0 state=4
+    9.155 uart:~$ [00:00:13.352,996] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+    9.155 uart:~$ [00:00:13.355,682] <inf> ble: Advertising to bonded peers
+    9.155 uart:~$ [00:00:13.656,036] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+    9.155 uart:~$ [00:00:13.758,361] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+    9.155 uart:~$ [00:00:13.758,544] <wrn> pipeline: bioz_calibrate not implemented
+    9.155 uart:~$ [00:00:13.766,723] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+    9.155 uart:~$ [00:00:13.769,439] <inf> ble: Advertising to bonded peers
+    9.155 uart:~$ [00:00:14.069,763] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+    9.155 uart:~$ [00:00:14.172,088] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+    9.249 uart:~$ [00:00:14.172,271] <wrn> pipeline: bioz_calibrate not implemented
+    9.949 uart:~$ uart:~$ [00:00:14.180,511] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+    9.949 uart:~$ [00:00:14.183,258] <inf> ble: Advertising to bonded peers
+    9.949 uart:~$ [00:00:14.483,581] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+    9.949 uart:~$ [00:00:14.586,212] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+   10.029 uart:~$ [00:00:14.586,395] <wrn> pipeline: bioz_calibrate not implemented
+   10.029 uart:~$ [00:00:14.596,618] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+   10.029 uart:~$ [00:00:14.599,182] <inf> ble: Advertising to bonded peers
+   10.029 uart:~$ [00:00:14.905,120] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+   10.029 uart:~$ [00:00:15.007,446] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+   10.029 uart:~$ [00:00:15.007,629] <wrn> pipeline: bioz_calibrate not implemented
+   10.743 >>> ob status
+   10.836 uart:~$ uart:~$ ob status
+   10.836 STATUS busy=1 trace=69 drops=0 store=0 state=3
+   10.836 uart:~$ [00:00:15.022,094] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+   10.836 uart:~$ [00:00:15.024,688] <inf> ble: Advertising to bonded peers
+   10.836 uart:~$ [00:00:15.326,293] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+   10.836 uart:~$ [00:00:15.428,619] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+   10.836 uart:~$ [00:00:15.428,802] <wrn> pipeline: bioz_calibrate not implemented
+   10.836 uart:~$ [00:00:15.449,798] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+   10.836 uart:~$ [00:00:15.452,362] <inf> ble: Advertising to bonded peers
+   10.836 uart:~$ [00:00:15.757,568] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+   10.930 uart:~$ [00:00:15.859,954] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+   10.930 uart:~$ [00:00:15.860,137] <wrn> pipeline: bioz_calibrate not implemented
+   11.649 uart:~$ uart:~$ [00:00:15.870,513] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+   11.649 uart:~$ [00:00:15.873,107] <inf> ble: Advertising to bonded peers
+   11.649 uart:~$ [00:00:16.178,985] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+   11.649 uart:~$ [00:00:16.281,280] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+   11.649 uart:~$ [00:00:16.281,463] <wrn> pipeline: bioz_calibrate not implemented
+   11.743 uart:~$ [00:00:16.291,778] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+   11.743 uart:~$ [00:00:16.294,342] <inf> ble: Advertising to bonded peers
+   11.743 uart:~$ [00:00:16.600,250] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+   11.743 uart:~$ [00:00:16.702,545] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+   11.743 uart:~$ [00:00:16.702,728] <wrn> pipeline: bioz_calibrate not implemented
+   12.521 uart:~$ uart:~$ [00:00:16.714,477] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+   12.521 uart:~$ [00:00:16.717,071] <inf> ble: Advertising to bonded peers
+   12.521 uart:~$ [00:00:17.021,423] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+   12.521 uart:~$ [00:00:17.123,870] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+   12.521 uart:~$ [00:00:17.124,053] <wrn> pipeline: bioz_calibrate not implemented
+   12.521 uart:~$ [00:00:17.145,019] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+   12.521 uart:~$ [00:00:17.147,583] <inf> ble: Advertising to bonded peers
+   12.614 uart:~$ [00:00:17.452,697] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+   12.614 uart:~$ [00:00:17.554,992] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+   12.614 uart:~$ [00:00:17.555,175] <wrn> pipeline: bioz_calibrate not implemented
+   13.332 uart:~$ uart:~$ [00:00:17.576,019] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+   13.410 uart:~$ [00:00:17.578,613] <inf> ble: Advertising to bonded peers
+   13.410 uart:~$ [00:00:17.884,033] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+   13.410 uart:~$ [00:00:17.986,541] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+   13.410 uart:~$ [00:00:17.986,724] <wrn> pipeline: bioz_calibrate not implemented
+   13.410 uart:~$ [00:00:18.005,523] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+   13.410 uart:~$ [00:00:18.008,087] <inf> ble: Advertising to bonded peers
+   13.410 uart:~$ [00:00:18.315,307] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+   13.410 uart:~$ [00:00:18.417,633] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+   13.410 uart:~$ [00:00:18.417,816] <wrn> pipeline: bioz_calibrate not implemented
+   13.410 >>> ob status
+   13.504 uart:~$ uart:~$ ob status
+   13.504 STATUS busy=1 trace=96 drops=0 store=0 state=2
+   14.235 uart:~$ [00:00:18.436,553] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+   14.235 uart:~$ [00:00:18.439,147] <inf> ble: Advertising to bonded peers
+   14.235 uart:~$ [00:00:18.746,734] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+   14.235 uart:~$ [00:00:18.849,060] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+   14.235 uart:~$ [00:00:18.849,243] <wrn> pipeline: bioz_calibrate not implemented
+   14.235 uart:~$ [00:00:18.867,004] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+   14.235 uart:~$ [00:00:18.869,689] <inf> ble: Advertising to bonded peers
+   14.313 uart:~$ [00:00:19.170,013] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+   14.313 uart:~$ [00:00:19.272,338] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+   14.313 uart:~$ [00:00:19.272,521] <wrn> pipeline: bioz_calibrate not implemented
+   15.092 uart:~$ uart:~$ [00:00:19.281,982] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+   15.092 uart:~$ [00:00:19.284,576] <inf> ble: Advertising to bonded peers
+   15.092 uart:~$ [00:00:19.591,247] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+   15.092 uart:~$ [00:00:19.693,572] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+   15.092 uart:~$ [00:00:19.693,756] <wrn> pipeline: bioz_calibrate not implemented
+   15.092 uart:~$ [00:00:19.703,155] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+   15.092 uart:~$ [00:00:19.705,718] <inf> ble: Advertising to bonded peers
+   15.092 uart:~$ [00:00:20.012,420] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+   15.185 uart:~$ [00:00:20.114,715] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+   15.185 uart:~$ [00:00:20.114,898] <wrn> pipeline: bioz_calibrate not implemented
+   15.889 uart:~$ uart:~$ [00:00:20.135,040] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+   15.889 uart:~$ [00:00:20.137,634] <inf> ble: Advertising to bonded peers
+   15.982 uart:~$ [00:00:20.443,725] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+   15.982 uart:~$ [00:00:20.546,020] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+   15.982 uart:~$ [00:00:20.546,203] <wrn> pipeline: bioz_calibrate not implemented
+   15.982 uart:~$ [00:00:20.560,638] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+   15.982 uart:~$ [00:00:20.563,201] <inf> ble: Advertising to bonded peers
+   15.982 uart:~$ [00:00:20.865,264] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+   15.982 uart:~$ [00:00:20.967,590] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+   15.982 uart:~$ [00:00:20.967,773] <wrn> pipeline: bioz_calibrate not implemented
+   16.061 >>> ob status
+   16.154 uart:~$ uart:~$ ob status
+   16.154 STATUS busy=1 trace=120 drops=0 store=0 state=2
+   16.747 uart:~$ [00:00:20.977,325] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+   16.747 uart:~$ [00:00:20.979,949] <inf> ble: Advertising to bonded peers
+   16.747 uart:~$ [00:00:21.286,499] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+   16.747 uart:~$ [00:00:21.388,793] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+   16.839 uart:~$ [00:00:21.388,977] <wrn> pipeline: bioz_calibrate not implemented
+   16.839 uart:~$ [00:00:21.406,280] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+   16.839 uart:~$ [00:00:21.408,935] <inf> ble: Advertising to bonded peers
+   16.839 uart:~$ [00:00:21.709,259] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+   16.839 uart:~$ [00:00:21.811,798] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+   16.839 uart:~$ [00:00:21.811,981] <wrn> pipeline: bioz_calibrate not implemented
+   17.618 uart:~$ uart:~$ [00:00:21.821,563] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+   17.618 uart:~$ [00:00:21.824,157] <inf> ble: Advertising to bonded peers
+   17.618 uart:~$ [00:00:22.130,432] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+   17.618 uart:~$ [00:00:22.232,757] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+   17.618 uart:~$ [00:00:22.232,940] <wrn> pipeline: bioz_calibrate not implemented
+   17.618 uart:~$ [00:00:22.242,492] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+   17.618 uart:~$ [00:00:22.245,056] <inf> ble: Advertising to bonded peers
+   17.698 uart:~$ [00:00:22.551,605] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+   17.698 uart:~$ [00:00:22.654,022] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+   17.698 uart:~$ [00:00:22.654,205] <wrn> pipeline: bioz_calibrate not implemented
+   18.505 uart:~$ uart:~$ [00:00:22.673,980] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+   18.505 uart:~$ [00:00:22.676,574] <inf> ble: Advertising to bonded peers
+   18.505 uart:~$ [00:00:22.983,001] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+   18.505 uart:~$ [00:00:23.085,540] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+   18.505 uart:~$ [00:00:23.085,723] <wrn> pipeline: bioz_calibrate not implemented
+   18.505 uart:~$ [00:00:23.095,306] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+   18.505 uart:~$ [00:00:23.097,869] <inf> ble: Advertising to bonded peers
+   18.505 uart:~$ [00:00:23.404,174] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+   18.505 uart:~$ [00:00:23.506,561] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+   18.505 uart:~$ [00:00:23.506,744] <wrn> pipeline: bioz_calibrate not implemented
+   18.770 >>> ob status
+   18.849 uart:~$ uart:~$ ob status
+   18.849 STATUS busy=1 trace=145 drops=0 store=0 state=3
+   19.271 uart:~$ [00:00:23.526,794] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+   19.364 uart:~$ [00:00:23.529,388] <inf> ble: Advertising to bonded peers
+   19.364 uart:~$ [00:00:23.835,510] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+   19.364 uart:~$ [00:00:23.937,957] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+   19.364 uart:~$ [00:00:23.938,140] <wrn> pipeline: bioz_calibrate not implemented
+   19.364 uart:~$ [00:00:23.955,596] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+   19.364 uart:~$ [00:00:23.958,251] <inf> ble: Advertising to bonded peers
+   19.364 uart:~$ [00:00:24.258,575] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+   19.364 uart:~$ [00:00:24.361,022] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+   19.364 uart:~$ [00:00:24.361,206] <wrn> pipeline: bioz_calibrate not implemented
+   20.147 uart:~$ uart:~$ [00:00:24.370,941] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+   20.147 uart:~$ [00:00:24.373,535] <inf> ble: Advertising to bonded peers
+   20.147 uart:~$ [00:00:24.679,748] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+   20.147 uart:~$ [00:00:24.782,043] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+   20.239 uart:~$ [00:00:24.782,226] <wrn> pipeline: bioz_calibrate not implemented
+   20.239 uart:~$ [00:00:24.798,889] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+   20.239 uart:~$ [00:00:24.801,513] <inf> ble: Advertising to bonded peers
+   20.239 uart:~$ [00:00:25.101,837] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+   20.239 uart:~$ [00:00:25.204,162] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+   20.239 uart:~$ [00:00:25.204,345] <wrn> pipeline: bioz_calibrate not implemented
+   21.032 uart:~$ uart:~$ [00:00:25.224,426] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+   21.032 uart:~$ [00:00:25.227,020] <inf> ble: Advertising to bonded peers
+   21.032 uart:~$ [00:00:25.533,172] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+   21.032 uart:~$ [00:00:25.635,498] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+   21.032 uart:~$ [00:00:25.635,681] <wrn> pipeline: bioz_calibrate not implemented
+   21.032 uart:~$ [00:00:25.645,446] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+   21.032 uart:~$ [00:00:25.648,010] <inf> ble: Advertising to bonded peers
+   21.032 uart:~$ [00:00:25.954,345] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+   21.111 uart:~$ [00:00:26.056,671] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+   21.111 uart:~$ [00:00:26.056,854] <wrn> pipeline: bioz_calibrate not implemented
+   21.470 >>> ob status
+   21.563 uart:~$ uart:~$ ob status
+   21.563 STATUS busy=1 trace=172 drops=0 store=0 state=2
+   21.827 uart:~$ [00:00:26.066,741] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+   21.827 uart:~$ [00:00:26.069,335] <inf> ble: Advertising to bonded peers
+   21.827 uart:~$ [00:00:26.375,549] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+   21.921 uart:~$ [00:00:26.477,874] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+   21.921 uart:~$ [00:00:26.478,057] <wrn> pipeline: bioz_calibrate not implemented
+   21.921 uart:~$ [00:00:26.495,697] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+   21.921 uart:~$ [00:00:26.498,382] <inf> ble: Advertising to bonded peers
+   21.921 uart:~$ [00:00:26.798,706] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+   21.921 uart:~$ [00:00:26.901,153] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+   21.921 uart:~$ [00:00:26.901,336] <wrn> pipeline: bioz_calibrate not implemented
+   22.730 uart:~$ uart:~$ [00:00:26.918,975] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+   22.730 uart:~$ [00:00:26.921,722] <inf> ble: Advertising to bonded peers
+   22.730 uart:~$ [00:00:27.222,045] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+   22.730 uart:~$ [00:00:27.324,676] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+   22.730 uart:~$ [00:00:27.324,859] <wrn> pipeline: bioz_calibrate not implemented
+   22.730 uart:~$ [00:00:27.334,808] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+   22.730 uart:~$ [00:00:27.337,371] <inf> ble: Advertising to bonded peers
+   22.730 uart:~$ [00:00:27.643,280] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+   22.730 uart:~$ [00:00:27.745,788] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+   22.808 uart:~$ [00:00:27.745,971] <wrn> pipeline: bioz_calibrate not implemented
+   23.589 uart:~$ uart:~$ [00:00:27.764,312] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+   23.589 uart:~$ [00:00:27.767,089] <inf> ble: Advertising to bonded peers
+   23.589 uart:~$ [00:00:28.067,413] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+   23.589 uart:~$ [00:00:28.169,677] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+   23.589 uart:~$ [00:00:28.169,860] <wrn> pipeline: bioz_calibrate not implemented
+   23.589 uart:~$ [00:00:28.179,748] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+   23.589 uart:~$ [00:00:28.182,312] <inf> ble: Advertising to bonded peers
+   23.589 uart:~$ [00:00:28.488,586] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+   23.589 uart:~$ [00:00:28.590,850] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+   23.589 uart:~$ [00:00:28.591,033] <wrn> pipeline: bioz_calibrate not implemented
+   24.195 >>> ob status
+   24.273 uart:~$ uart:~$ ob status
+   24.273 STATUS busy=1 trace=196 drops=0 store=0 state=2
+   24.351 uart:~$ [00:00:28.605,072] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+   24.351 uart:~$ [00:00:28.607,635] <inf> ble: Advertising to bonded peers
+   24.444 uart:~$ [00:00:28.909,790] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+   24.444 uart:~$ [00:00:29.012,054] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+   24.444 uart:~$ [00:00:29.012,237] <wrn> pipeline: bioz_calibrate not implemented
+   24.444 uart:~$ [00:00:29.022,186] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+   24.444 uart:~$ [00:00:29.024,749] <inf> ble: Advertising to bonded peers
+   24.444 uart:~$ [00:00:29.330,963] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+   24.444 uart:~$ [00:00:29.433,227] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+   24.444 uart:~$ [00:00:29.433,410] <wrn> pipeline: bioz_calibrate not implemented
+   25.241 uart:~$ uart:~$ [00:00:29.443,481] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+   25.241 uart:~$ [00:00:29.446,075] <inf> ble: Advertising to bonded peers
+   25.241 uart:~$ [00:00:29.752,197] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+   25.241 uart:~$ [00:00:29.854,492] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+   25.241 uart:~$ [00:00:29.854,675] <wrn> pipeline: bioz_calibrate not implemented
+   25.241 uart:~$ [00:00:29.864,654] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+   25.241 uart:~$ [00:00:29.867,218] <inf> ble: Advertising to bonded peers
+   25.334 uart:~$ [00:00:30.173,400] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+   25.334 uart:~$ [00:00:30.275,695] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+   25.334 uart:~$ [00:00:30.275,878] <wrn> pipeline: bioz_calibrate not implemented
+   26.050 uart:~$ uart:~$ [00:00:30.286,804] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+   26.050 uart:~$ [00:00:30.289,398] <inf> ble: Advertising to bonded peers
+   26.050 uart:~$ [00:00:30.594,573] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+   26.130 uart:~$ [00:00:30.696,899] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+   26.130 uart:~$ [00:00:30.697,082] <wrn> pipeline: bioz_calibrate not implemented
+   26.130 uart:~$ [00:00:30.715,270] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+   26.130 uart:~$ [00:00:30.717,956] <inf> ble: Advertising to bonded peers
+   26.130 uart:~$ [00:00:31.018,280] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+   26.130 uart:~$ [00:00:31.120,574] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+   26.130 uart:~$ [00:00:31.120,758] <wrn> pipeline: bioz_calibrate not implemented
+   26.925 uart:~$ uart:~$ [00:00:31.131,713] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+   26.925 uart:~$ [00:00:31.134,307] <inf> ble: Advertising to bonded peers
+   26.925 uart:~$ [00:00:31.439,453] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+   26.925 uart:~$ [00:00:31.541,778] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+   26.925 uart:~$ [00:00:31.541,961] <wrn> pipeline: bioz_calibrate not implemented
+   26.925 >>> ob status
+   27.003 uart:~$ [00:00:31.560,638] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+   27.003 uart:~$ ob status
+   27.003 STATUS busy=1 trace=224 drops=0 store=0 state=2
+   27.780 uart:~$ [00:00:31.563,201] <inf> ble: Advertising to bonded peers
+   27.780 uart:~$ [00:00:31.870,941] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+   27.780 uart:~$ [00:00:31.973,327] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+   27.780 uart:~$ [00:00:31.973,510] <wrn> pipeline: bioz_calibrate not implemented
+   27.780 uart:~$ [00:00:31.992,187] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+   27.780 uart:~$ [00:00:31.994,750] <inf> ble: Advertising to bonded peers
+   27.874 uart:~$ [00:00:32.302,368] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+   27.874 uart:~$ [00:00:32.404,724] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+   27.874 uart:~$ [00:00:32.404,907] <wrn> pipeline: bioz_calibrate not implemented
+   27.874 uart:~$ [00:00:32.415,832] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+   27.874 uart:~$ [00:00:32.418,365] <inf> ble: Advertising to bonded peers
+   27.874 uart:~$ [00:00:32.723,541] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+   27.874 uart:~$ [00:00:32.825,805] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+   27.874 uart:~$ [00:00:32.825,988] <wrn> pipeline: bioz_calibrate not implemented
+   28.640 uart:~$ uart:~$ [00:00:32.844,909] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+   28.640 uart:~$ [00:00:32.847,473] <inf> ble: Advertising to bonded peers
+   28.640 uart:~$ [00:00:33.154,815] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+   28.640 uart:~$ [00:00:33.257,415] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+   28.640 uart:~$ [00:00:33.257,598] <wrn> pipeline: bioz_calibrate not implemented
+   28.640 uart:~$ [00:00:33.268,615] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+   28.719 uart:~$ [00:00:33.271,148] <inf> ble: Advertising to bonded peers
+   28.719 uart:~$ [00:00:33.575,988] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+   28.719 uart:~$ [00:00:33.678,466] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+   28.719 uart:~$ [00:00:33.678,649] <wrn> pipeline: bioz_calibrate not implemented
+   29.527 uart:~$ uart:~$ [00:00:33.689,788] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+   29.527 uart:~$ [00:00:33.692,352] <inf> ble: Advertising to bonded peers
+   29.527 uart:~$ [00:00:33.997,161] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+   29.527 uart:~$ [00:00:34.099,670] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+   29.527 uart:~$ [00:00:34.099,853] <wrn> pipeline: bioz_calibrate not implemented
+   29.527 uart:~$ [00:00:34.119,232] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+   29.527 uart:~$ [00:00:34.121,765] <inf> ble: Advertising to bonded peers
+   29.527 uart:~$ [00:00:34.428,466] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+   29.527 uart:~$ [00:00:34.530,731] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+   29.527 uart:~$ [00:00:34.530,914] <wrn> pipeline: bioz_calibrate not implemented
+   29.620 >>> ob status
+   29.713 uart:~$ uart:~$ ob status
+   29.713 STATUS busy=1 trace=248 drops=0 store=0 state=2
+   30.304 uart:~$ [00:00:34.540,252] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+   30.304 uart:~$ [00:00:34.542,816] <inf> ble: Advertising to bonded peers
+   30.304 uart:~$ [00:00:34.849,700] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+   30.397 uart:~$ [00:00:34.951,995] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+   30.397 uart:~$ [00:00:34.952,178] <wrn> pipeline: bioz_calibrate not implemented
+   30.397 uart:~$ [00:00:34.961,456] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+   30.397 uart:~$ [00:00:34.963,989] <inf> ble: Advertising to bonded peers
+   30.397 uart:~$ [00:00:35.270,874] <inf> fsm: IDLE -> MEASURING (TIMER_TRIGGER)
+   30.397 uart:~$ [00:00:35.373,382] <inf> fsm: MEASURING -> PROCESSING (ACQUIRED_SAMPLES)
+   30.397 uart:~$ [00:00:35.373,565] <wrn> pipeline: bioz_calibrate not implemented
+   31.378 uart:~$ uart:~$ [00:00:35.393,554] <inf> fsm: PROCESSING -> IDLE (STORE_DONE)
+   31.378 uart:~$ [00:00:35.396,118] <inf> ble: Advertising to bonded peers
+   31.378 uart:~$ [00:00:35.402,038] <inf> bench: meas job done n=64
+   32.263 >>> ob status
+   32.342 uart:~$ uart:~$ ob status
+   32.342 STATUS busy=0 trace=256 drops=0 store=0 state=2
+   32.921 >>> ob probe 0
+   33.014 uart:~$ ob probe 0
+   33.014 probe 0
+   33.359 >>> ob trace off
+   33.452 uart:~$ ob trace off
+   33.452 trace off
+   33.811 >>> ob dump
+   33.889 uart:~$ ob dump
+   33.889 DUMP trace=256 drops=0 store=0 motion=0
+   33.889 T 7694 8 2 3 91 152
+   33.889 T 7796 9 3 4 61 122
+   33.889 T 7796 11 4 2 30 14770
+   33.889 T 7811 18 2 2 2655 0
+   33.889 T 8116 8 2 3 91 152
+   33.889 T 8218 9 3 4 61 122
+   33.889 T 8218 11 4 2 30 23193
+   33.889 T 8241 18 2 2 2685 0
+   33.889 T 8547 8 2 3 91 152
+   33.889 T 8649 9 3 4 61 122
+   33.889 T 8650 11 4 2 30 14801
+   33.889 T 8664 18 2 2 2655 0
+   33.889 T 8969 8 2 3 91 152
+   33.889 T 9071 9 3 4 61 122
+   33.889 T 9071 11 4 2 30 25115
+   33.889 T 9096 18 2 2 2685 0
+   33.889 T 9401 8 2 3 91 152
+   33.889 T 9503 9 3 4 61 122
+   33.889 T 9504 11 4 2 30 14892
+   33.889 T 9518 18 2 2 2655 0
+   33.889 T 9823 8 2 3 91 152
+   33.889 T 9925 9 3 4 61 122
+   33.889 T 9925 11 4 2 30 14892
+   33.889 T 9940 18 2 2 2685 0
+   33.889 T 10244 8 2 3 91 152
+   33.889 T 10347 9 3 4 61 122
+   33.889 T 10347 11 4 2 30 22308
+   33.889 T 10369 18 2 2 2655 0
+   33.889 T 10677 8 2 3 91 152
+   33.889 T 10779 9 3 4 61 122
+   33.889 T 10779 11 4 2 30 23193
+   33.889 T 10802 18 2 2 2685 0
+   33.889 T 11108 8 2 3 91 152
+   33.889 T 11211 9 3 4 61 122
+   33.889 T 11211 11 4 2 30 23162
+   33.889 T 11234 18 2 2 2655 0
+   33.983 T 11540 8 2 3 91 152
+   33.983 T 11643 9 3 4 61 122
+   33.983 T 11643 11 4 2 30 25573
+   33.983 T 11669 18 2 2 2685 0
+   33.983 T 11973 8 2 3 91 152
+   33.983 T 12076 9 3 4 61 122
+   33.983 T 12076 11 4 2 30 15045
+   33.983 T 12091 18 2 2 2655 0
+   33.983 T 12395 8 2 3 91 152
+   33.983 T 12497 9 3 4 61 122
+   33.983 T 12498 11 4 2 30 857574
+   33.983 T 13355 18 2 2 2807 0
+   33.983 T 13656 8 2 3 91 152
+   33.983 T 13758 9 3 4 61 122
+   33.983 T 13758 11 4 2 30 10894
+   33.983 T 13769 18 2 2 2807 0
+   33.983 T 14069 8 2 3 91 152
+   33.983 T 14172 9 3 4 61 122
+   33.983 T 14172 11 4 2 30 10955
+   33.983 T 14183 18 2 2 2838 30
+   33.983 T 14483 8 2 3 91 152
+   33.983 T 14586 9 3 4 61 122
+   33.983 T 14586 11 4 2 30 12786
+   33.983 T 14599 18 2 2 2655 0
+   33.983 T 14905 8 2 3 91 152
+   33.983 T 15007 9 3 4 61 122
+   33.983 T 15007 11 4 2 30 17028
+   33.983 T 15024 18 2 2 2685 0
+   33.983 T 15326 8 2 3 91 152
+   33.983 T 15428 9 3 4 61 122
+   33.983 T 15428 11 4 2 30 23559
+   33.983 T 15452 18 2 2 2655 0
+   33.983 T 15757 8 2 3 91 152
+   33.983 T 15859 9 3 4 61 122
+   33.983 T 15860 11 4 2 30 12939
+   33.983 T 15873 18 2 2 2685 0
+   33.983 T 16178 8 2 3 91 152
+   33.983 T 16281 9 3 4 61 152
+   33.983 T 16281 11 4 2 30 12878
+   33.983 T 16294 18 2 2 2655 0
+   33.983 T 16600 8 2 3 91 152
+   33.983 T 16702 9 3 4 61 122
+   33.983 T 16702 11 4 2 30 14312
+   33.983 T 16717 18 2 2 2685 0
+   33.983 T 17021 8 2 3 91 152
+   33.983 T 17123 9 3 4 61 122
+   34.075 T 17124 11 4 2 30 23559
+   34.075 T 17147 18 2 2 2685 0
+   34.075 T 17452 8 2 3 91 152
+   34.075 T 17554 9 3 4 61 122
+   34.075 T 17555 11 4 2 30 23406
+   34.075 T 17578 18 2 2 2716 0
+   34.075 T 17884 8 2 3 91 152
+   34.075 T 17986 9 3 4 61 122
+   34.075 T 17986 11 4 2 30 21362
+   34.075 T 18008 18 2 2 2655 0
+   34.075 T 18315 8 2 3 91 152
+   34.075 T 18417 9 3 4 61 122
+   34.075 T 18417 11 4 2 30 21301
+   34.075 T 18439 18 2 2 2685 0
+   34.075 T 18746 8 2 3 91 152
+   34.075 T 18849 9 3 4 61 122
+   34.075 T 18849 11 4 2 30 20446
+   34.075 T 18869 18 2 2 2777 0
+   34.075 T 19169 8 2 3 91 152
+   34.075 T 19272 9 3 4 61 122
+   34.075 T 19272 11 4 2 30 12023
+   34.075 T 19284 18 2 2 2716 0
+   34.075 T 19591 8 2 3 91 152
+   34.075 T 19693 9 3 4 61 122
+   34.075 T 19693 11 4 2 30 11962
+   34.075 T 19705 18 2 2 2655 0
+   34.075 T 20012 8 2 3 91 152
+   34.075 T 20114 9 3 4 61 122
+   34.075 T 20114 11 4 2 30 22705
+   34.075 T 20137 18 2 2 2716 0
+   34.075 T 20443 8 2 3 91 152
+   34.075 T 20545 9 3 4 30 152
+   34.075 T 20546 11 4 2 30 16998
+   34.075 T 20563 18 2 2 2655 0
+   34.075 T 20865 8 2 3 91 152
+   34.075 T 20967 9 3 4 30 152
+   34.075 T 20967 11 4 2 30 12145
+   34.075 T 20979 18 2 2 2716 0
+   34.075 T 21286 8 2 3 91 152
+   34.075 T 21388 9 3 4 61 122
+   34.075 T 21389 11 4 2 30 19958
+   34.075 T 21408 18 2 2 2746 0
+   34.075 T 21709 8 2 3 91 152
+   34.075 T 21811 9 3 4 30 152
+   34.075 T 21812 11 4 2 30 12176
+   34.154 T 21824 18 2 2 2716 0
+   34.154 T 22130 8 2 3 91 152
+   34.154 T 22232 9 3 4 30 152
+   34.154 T 22232 11 4 2 30 12115
+   34.154 T 22245 18 2 2 2655 0
+   34.154 T 22551 8 2 3 91 152
+   34.154 T 22653 9 3 4 61 122
+   34.154 T 22654 11 4 2 30 22369
+   34.154 T 22676 18 2 2 2716 0
+   34.154 T 22982 8 2 3 91 152
+   34.154 T 23085 9 3 4 61 122
+   34.154 T 23085 11 4 2 30 12145
+   34.154 T 23097 18 2 2 2655 0
+   34.154 T 23404 8 2 3 91 152
+   34.154 T 23506 9 3 4 30 152
+   34.154 T 23506 11 4 2 30 22613
+   34.154 T 23529 18 2 2 2716 0
+   34.154 T 23835 8 2 3 91 152
+   34.154 T 23937 9 3 4 61 122
+   34.154 T 23938 11 4 2 30 20141
+   34.154 T 23958 18 2 2 2777 0
+   34.154 T 24258 8 2 3 91 152
+   34.154 T 24360 9 3 4 61 122
+   34.154 T 24361 11 4 2 30 12329
+   34.154 T 24373 18 2 2 2716 0
+   34.154 T 24679 8 2 3 91 152
+   34.154 T 24782 9 3 4 61 122
+   34.154 T 24782 11 4 2 30 19317
+   34.154 T 24801 18 2 2 2746 0
+   34.154 T 25101 8 2 3 91 152
+   34.154 T 25204 9 3 4 61 122
+   34.154 T 25204 11 4 2 30 22644
+   34.154 T 25227 18 2 2 2716 0
+   34.154 T 25533 8 2 3 91 152
+   34.154 T 25635 9 3 4 30 152
+   34.154 T 25635 11 4 2 30 12329
+   34.154 T 25648 18 2 2 2655 0
+   34.154 T 25954 8 2 3 91 152
+   34.154 T 26056 9 3 4 61 122
+   34.247 T 26056 11 4 2 30 12451
+   34.247 T 26069 18 2 2 2685 0
+   34.247 T 26375 8 2 3 91 152
+   34.247 T 26477 9 3 4 61 122
+   34.247 T 26478 11 4 2 30 20324
+   34.247 T 26498 18 2 2 2777 0
+   34.247 T 26798 8 2 3 91 152
+   34.247 T 26901 9 3 4 61 122
+   34.247 T 26901 11 4 2 30 20355
+   34.247 T 26921 18 2 2 2868 0
+   34.247 T 27222 8 2 3 91 152
+   34.247 T 27324 9 3 4 61 122
+   34.247 T 27324 11 4 2 30 12512
+   34.247 T 27337 18 2 2 2655 0
+   34.247 T 27643 8 2 3 91 152
+   34.247 T 27745 9 3 4 61 122
+   34.247 T 27746 11 4 2 30 21087
+   34.247 T 27767 18 2 2 2838 0
+   34.247 T 28067 8 2 3 91 152
+   34.247 T 28169 9 3 4 30 152
+   34.247 T 28169 11 4 2 30 12451
+   34.247 T 28182 18 2 2 2655 0
+   34.247 T 28488 8 2 3 91 152
+   34.247 T 28590 9 3 4 61 122
+   34.247 T 28591 11 4 2 30 16601
+   34.247 T 28607 18 2 2 2685 0
+   34.247 T 28909 8 2 3 91 152
+   34.247 T 29011 9 3 4 30 152
+   34.247 T 29012 11 4 2 30 12512
+   34.247 T 29024 18 2 2 2655 0
+   34.247 T 29330 8 2 3 91 152
+   34.247 T 29433 9 3 4 30 152
+   34.247 T 29433 11 4 2 30 12634
+   34.247 T 29446 18 2 2 2685 0
+   34.247 T 29752 8 2 3 91 152
+   34.247 T 29854 9 3 4 61 122
+   34.247 T 29854 11 4 2 30 12542
+   34.247 T 29867 18 2 2 2655 0
+   34.247 T 30173 8 2 3 91 152
+   34.247 T 30275 9 3 4 61 122
+   34.247 T 30275 11 4 2 30 13488
+   34.247 T 30289 18 2 2 2685 0
+   34.247 T 30594 8 2 3 91 152
+   34.247 T 30696 9 3 4 61 122
+   34.247 T 30697 11 4 2 30 20874
+   34.247 T 30718 18 2 2 2807 0
+   34.342 T 31018 8 2 3 91 152
+   34.342 T 31120 9 3 4 61 122
+   34.342 T 31120 11 4 2 30 13519
+   34.342 T 31134 18 2 2 2685 0
+   34.342 T 31439 8 2 3 91 152
+   34.342 T 31541 9 3 4 30 152
+   34.342 T 31541 11 4 2 30 21270
+   34.342 T 31563 18 2 2 2655 0
+   34.342 T 31870 8 2 3 91 152
+   34.342 T 31973 9 3 4 30 152
+   34.342 T 31973 11 4 2 30 21240
+   34.342 T 31994 18 2 2 2685 0
+   34.342 T 32302 8 2 3 61 183
+   34.342 T 32404 9 3 4 30 152
+   34.342 T 32404 11 4 2 30 13458
+   34.342 T 32418 18 2 2 2655 0
+   34.342 T 32723 8 2 3 61 183
+   34.342 T 32825 9 3 4 30 152
+   34.342 T 32826 11 4 2 61 21453
+   34.342 T 32847 18 2 2 2685 0
+   34.342 T 33154 8 2 3 61 183
+   34.342 T 33257 9 3 4 30 152
+   34.342 T 33257 11 4 2 30 13549
+   34.342 T 33271 18 2 2 2655 0
+   34.342 T 33575 8 2 3 61 183
+   34.342 T 33678 9 3 4 30 152
+   34.342 T 33678 11 4 2 61 13671
+   34.342 T 33692 18 2 2 2685 0
+   34.342 T 33997 8 2 3 61 183
+   34.342 T 34099 9 3 4 30 152
+   34.342 T 34099 11 4 2 30 21911
+   34.342 T 34121 18 2 2 2655 0
+   34.342 T 34428 8 2 3 61 183
+   34.342 T 34530 9 3 4 30 152
+   34.342 T 34530 11 4 2 61 11871
+   34.342 T 34542 18 2 2 2685 0
+   34.342 T 34849 8 2 3 61 183
+   34.342 T 34951 9 3 4 30 152
+   34.342 T 34952 11 4 2 30 11840
+   34.342 T 34964 18 2 2 2655 0
+   34.342 T 35270 8 2 3 61 183
+   34.342 T 35373 9 3 4 30 152
+   34.342 T 35373 11 4 2 61 22521
+   34.342 T 35396 18 2 2 2685 0
+   34.342 END
+   34.345 >>> ob work 0 0
+   34.435 uart:~$ ob work 0 0
+   34.435 work sweep_ms=0 math_ms=0
+   34.764 >>> ob accel 0
+   34.843 uart:~$ ob accel 0
+   34.843 fake accel 0
