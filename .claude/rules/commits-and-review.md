@@ -11,8 +11,30 @@
 - Do not add an agent name or a `Co-Authored-By` line for an agent.
 - `ci/check_commits.sh` checks a range in CI (`pr.yml`): no merge, fixup or squash commits, a capitalized subject of at most 72 characters with no trailing period, a blank line before the body, and no agent credit.
   It cannot check the imperative mood or the 50-character target; review does.
-- Rebase a pull request onto `main` instead of merging `main` into it.
 - The `DNM` label blocks the merge of a pull request until someone removes it.
+
+## Keeping a branch current
+
+- Never merge `main` into a branch, and never use the "Update branch" button.
+  Both add a merge commit, and the `commits` check fails on it.
+- When `main` moves ahead, rebase and push with a lease:
+
+```bash
+git fetch origin
+git rebase origin/main
+git push --force-with-lease origin features/<name>
+```
+
+- Use `--force-with-lease`, never `--force`.
+  It refuses the push when someone else pushed to the branch since your last fetch.
+- One person works on each `features/` branch.
+  After a rebase, a second person's commits on the same branch are overwritten.
+- Fix a rebase conflict in the commit that caused it, then run `git rebase --continue`.
+  `git rebase --abort` returns the branch to where it was.
+- Run `git config pull.rebase true` once in each clone, so `git pull` rebases instead of creating a merge commit.
+- The ruleset requires the branch to be up to date with `main` before it can merge.
+- Merge a pull request with "Rebase and merge".
+  The repository settings turn the other methods off.
 
 ## Before you submit
 
