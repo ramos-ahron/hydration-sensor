@@ -1,0 +1,28 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: bench <bench@localhost>
+Date: Tue, 8 Dec 2026 00:09:25 -0600
+Subject: [PATCH] Before: run the pipeline inline on the state machine thread
+
+---
+ firmware/src/pipeline/pipeline.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/firmware/src/pipeline/pipeline.c b/firmware/src/pipeline/pipeline.c
+index efe2328..3b1b64e 100644
+--- a/firmware/src/pipeline/pipeline.c
++++ b/firmware/src/pipeline/pipeline.c
+@@ -122,12 +122,12 @@ SYS_INIT(pipeline_init, APPLICATION, CONFIG_APPLICATION_INIT_PRIORITY);
+ 
+ void pipeline_measure(void)
+ {
+-    (void)k_work_submit_to_queue(&pipeline_q, &measure_work);
++    measure_handler(&measure_work);
+ }
+ 
+ void pipeline_process(void)
+ {
+-    (void)k_work_submit_to_queue(&pipeline_q, &process_work);
++    process_handler(&process_work);
+ }
+ 
+ const struct pipeline_result *pipeline_result(void)

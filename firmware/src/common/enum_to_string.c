@@ -5,14 +5,20 @@
 const char *state_to_string(state_top_e value)
 {
     switch (value) {
-        case STATE_INIT:
-            return "INIT";
-        case STATE_INIT_FAULT:
-            return "INIT_FAULT";
-        case STATE_ACTIVE:
-            return "ACTIVE";
-        case STATE_SLEEP_PREP:
-            return "SLEEP_PREP";
+        case STATE_BOOT:
+            return "BOOT";
+        case STATE_FAULT:
+            return "FAULT";
+        case STATE_IDLE:
+            return "IDLE";
+        case STATE_MEASURING:
+            return "MEASURING";
+        case STATE_PROCESSING:
+            return "PROCESSING";
+        case STATE_ERROR:
+            return "ERROR";
+        case STATE_PAIRING:
+            return "PAIRING";
         case STATE_SLEEP:
             return "SLEEP";
         case STATE_SHUTDOWN:
@@ -32,8 +38,6 @@ const char *state_event_to_string(state_event_e value)
             return "INIT_OK";
         case STATE_EVENT_INIT_FAIL:
             return "INIT_FAIL";
-        case STATE_EVENT_PREP_COMPLETE:
-            return "PREP_COMPLETE";
         case STATE_EVENT_SLEEP_GUARD:
             return "SLEEP_GUARD";
         case STATE_EVENT_BATTERY_CRITICAL:
@@ -44,16 +48,12 @@ const char *state_event_to_string(state_event_e value)
             return "AUTO_TRIGGER";
         case STATE_EVENT_TIMER_TRIGGER:
             return "TIMER_TRIGGER";
-        case STATE_EVENT_RETRY:
-            return "RETRY";
         case STATE_EVENT_ACQUIRED_SAMPLES:
             return "ACQUIRED_SAMPLES";
         case STATE_EVENT_SENSOR_FAULT:
             return "SENSOR_FAULT";
         case STATE_EVENT_COMPUTE_DONE:
             return "COMPUTE_DONE";
-        case STATE_EVENT_RESULT_TO_STORE:
-            return "RESULT_TO_STORE";
         case STATE_EVENT_STORE_DONE:
             return "STORE_DONE";
         case STATE_EVENT_WRITE_ERROR:
@@ -64,8 +64,8 @@ const char *state_event_to_string(state_event_e value)
             return "PAIRING_TIMEOUT";
         case STATE_EVENT_LINK_LOST:
             return "LINK_LOST";
-        case STATE_EVENT_BLE_IDLE:
-            return "BLE_IDLE";
+        case STATE_EVENT_LINK_RELEASED:
+            return "LINK_RELEASED";
         case STATE_EVENT_BLE_SUBSCRIBED:
             return "BLE_SUBSCRIBED";
         case STATE_EVENT_TX_KICK:
@@ -101,42 +101,6 @@ const char *led_color_to_string(led_color_e value)
     return "";
 }
 
-const char *measurement_state_to_string(measurement_state_e value)
-{
-    switch (value) {
-        case MEASUREMENT_STATE_M_IDLE:
-            return "M_IDLE";
-        case MEASUREMENT_STATE_MEASURING:
-            return "MEASURING";
-        case MEASUREMENT_STATE_PROCESSING:
-            return "PROCESSING";
-        case MEASUREMENT_STATE_SENSOR_ERROR:
-            return "SENSOR_ERROR";
-        case MEASUREMENT_STATE_RESULT_READY:
-            return "RESULT_READY";
-        case MEASUREMENT_STATE_STORE_LOCAL:
-            return "STORE_LOCAL";
-        case MEASUREMENT_STATE_STORAGE_ERROR:
-            return "STORAGE_ERROR";
-    }
-    return "";
-}
-
-const char *ble_state_to_string(ble_state_e value)
-{
-    switch (value) {
-        case BLE_STATE_BLE_IDLE:
-            return "BLE_IDLE";
-        case BLE_STATE_PAIRING:
-            return "PAIRING";
-        case BLE_STATE_CONNECTED:
-            return "CONNECTED";
-        case BLE_STATE_DISCONNECTED:
-            return "DISCONNECTED";
-    }
-    return "";
-}
-
 const char *battery_level_to_string(battery_level_e value)
 {
     switch (value) {
@@ -150,4 +114,48 @@ const char *battery_level_to_string(battery_level_e value)
     return "";
 }
 
-#endif  // CONFIG_FSM_ENUM_STRINGS
+const char *crash_kind_to_string(crash_kind_e value)
+{
+    switch (value) {
+        case CRASH_KIND_NONE:
+            return "NONE";
+        case CRASH_KIND_FATAL_ERROR:
+            return "FATAL_ERROR";
+        case CRASH_KIND_WATCHDOG:
+            return "WATCHDOG";
+        case CRASH_KIND_LOCKUP:
+            return "LOCKUP";
+        case CRASH_KIND_SENSOR_FAULT:
+            return "SENSOR_FAULT";
+        case CRASH_KIND_WRITE_ERROR:
+            return "WRITE_ERROR";
+        case CRASH_KIND_INIT_FAIL:
+            return "INIT_FAIL";
+        case CRASH_KIND_COUNT:
+            return "";
+    }
+    return "";
+}
+
+const char *crash_init_step_to_string(crash_init_step_e value)
+{
+    switch (value) {
+        case CRASH_INIT_STEP_NONE:
+            return "NONE";
+        case CRASH_INIT_STEP_SAFETY:
+            return "SAFETY";
+        case CRASH_INIT_STEP_RECORD:
+            return "RECORD";
+        case CRASH_INIT_STEP_BLE:
+            return "BLE";
+        case CRASH_INIT_STEP_SENSOR:
+            return "SENSOR";
+        case CRASH_INIT_STEP_AFE:
+            return "AFE";
+        case CRASH_INIT_STEP_COUNT:
+            return "";
+    }
+    return "";
+}
+
+#endif

@@ -1,7 +1,11 @@
-# nRF build files
 build/
+firmware/build-archive/
 
-# Local filesystem customizations
 .vscode/
 
 graphify-out/
+
+CLAUDE.local.md
+.claude/settings.local.json
+.claude/worktrees/
+.venv/

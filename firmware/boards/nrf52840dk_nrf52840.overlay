@@ -28,7 +28,6 @@
         long-delay-ms = <2000>;
     };
 
-    // Initialize battery monitor
     zephyr,user {
         io-channels = <&adc 0>;
     };
@@ -51,7 +50,6 @@
 };
 
 &pinctrl {
-    // Reroute signal to GPIO pins
     spi2_default: spi2_default {
         group1 {
             psels = <NRF_PSEL(SPIM_SCK,  1, 15)>,
@@ -72,17 +70,12 @@
 
 &i2c0 {
     mcp9808: jc42@18 {
-        /** Migration to Zephyr v4.0, which is used by NCS v3.2.4 migrates
-         *  MCP9808 driver to a generic JEDEC JC-42.4. Source found in
-         *  https://docs.zephyrproject.org/latest/build/dts/api/bindings/sensor/jedec%2Cjc-42.4-temp.html
-         */
         compatible = "jedec,jc-42.4-temp";
         reg = <0x18>;
         status = "okay";
     };
 };
 
-// The board puts the SPI1 MISO pin on P1.08. The button uses P1.08, so keep SPI1 off.
 &spi1 {
     status = "disabled";
 };

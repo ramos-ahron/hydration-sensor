@@ -1,4 +1,4 @@
-#include "fsm/state_machine.h"
+#include "fsm/fsm_post.h"
 #include "hs/thresholds.h"
 #include "safety/battery.h"
 #include "safety/safety.h"
@@ -10,11 +10,12 @@
 #include <zephyr/drivers/hwinfo.h>
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
+#include <zephyr/sys/atomic.h>
 #include <zephyr/task_wdt/task_wdt.h>
 
 #if defined(CONFIG_HAS_NRFX)
 #include <hal/nrf_power.h>
-#endif  // defined(CONFIG_HAS_NRFX)
+#endif
 
 #define BATT_UNKNOWN (-1)
 
@@ -24,28 +25,23 @@ LOG_MODULE_REGISTER(safety, LOG_LEVEL_INF);
 #define HAS_BATT_ADC 1
 static const struct adc_dt_spec batt_adc = ADC_DT_SPEC_GET(DT_PATH(zephyr_user));
 static bool batt_adc_ok;
-#endif  // DT_NODE_HAS_PROP(DT_PATH(zephyr_user), io_channels)
+#endif
 
 static bool inited;
 static bool reset_read;
-static bool reset_wdt;
+static uint32_t reset_cause;
 static bool wdt_ok;
 static int wdt_id = -1;
 
 static int batt_mv_last = BATT_UNKNOWN;
 static int batt_override = BATT_UNKNOWN;
-static int vbus_override = -1; /* -1 auto, 0 absent, 1 present */
+static atomic_t vbus_override = ATOMIC_INIT(SAFETY_VBUS_OVERRIDE_OFF);
 static battery_level_e batt_lvl = BATTERY_LEVEL_OK;
 static K_MUTEX_DEFINE(batt_lock);
 
 static void batt_work_fn(struct k_work *work);
 static K_WORK_DELAYABLE_DEFINE(batt_work, batt_work_fn);
 
-/**
- * @brief Read the reset cause one time and clear it.
- *
- * The function can run before safety_init(). A second call does nothing.
- */
 static void reset_cause_read(void)
 {
     uint32_t cause = 0;
@@ -55,17 +51,11 @@ static void reset_cause_read(void)
     }
     reset_read = true;
     if (hwinfo_get_reset_cause(&cause) == 0) {
-        reset_wdt = (cause & RESET_WATCHDOG) != 0;
+        reset_cause = cause;
         (void)hwinfo_clear_reset_cause();
     }
 }
 
-/**
- * @brief Read the supply voltage with the ADC.
- *
- * @return Voltage in mV. The value is BATT_UNKNOWN if the build has no ADC channel, the ADC is
- *         not ready, or a read fails.
- */
 static int batt_read_hw(void)
 {
 #ifdef HAS_BATT_ADC
@@ -83,16 +73,9 @@ static int batt_read_hw(void)
     return mv < 0 ? 0 : mv;
 #else
     return BATT_UNKNOWN;
-#endif  // HAS_BATT_ADC
+#endif
 }
 
-/**
- * @brief Read the battery, find the level, and tell the state machine about a change.
- *
- * The function holds @c batt_lock while it reads, classifies and posts.
- *
- * @param[in] periodic  true when the periodic work item calls the function.
- */
 static void batt_evaluate(bool periodic)
 {
     k_mutex_lock(&batt_lock, K_FOREVER);
@@ -111,13 +94,6 @@ static void batt_evaluate(bool periodic)
     }
 }
 
-/**
- * @brief Work handler for @c batt_work. Check the battery, then schedule the next check.
- *
- * The system work queue thread runs this function every BATTERY_PERIOD_MS.
- *
- * @param[in] work  Work item that expired. The function does not use this argument.
- */
 static void batt_work_fn(struct k_work *work)
 {
     ARG_UNUSED(work);
@@ -125,29 +101,24 @@ static void batt_work_fn(struct k_work *work)
     (void)k_work_schedule(&batt_work, K_MSEC(BATTERY_PERIOD_MS));
 }
 
-/**
- * @brief Set a fixed battery voltage for tests, or return to the hardware reading.
- *
- * The function checks the battery again at once.
- *
- * @param[in] mv  Voltage in mV to use. A negative value means use the ADC.
- */
-void safety_set_batt_override(int mv)
+#ifdef CONFIG_BENCH_HOOKS
+void safety_set_batt_override(uint16_t mv)
 {
-    batt_override = mv < 0 ? BATT_UNKNOWN : mv;
+    batt_override = mv;
     batt_evaluate(false);
 }
 
-/**
- * @brief Set a fixed VBUS state for tests, or return to the hardware reading.
- *
- * @param[in] v  0 means VBUS is absent. Any positive value means VBUS is present. A negative
- *               value means use the hardware.
- */
-void safety_set_vbus_override(int v)
+void safety_clear_batt_override(void)
 {
-    vbus_override = v < 0 ? -1 : (v != 0);
+    batt_override = BATT_UNKNOWN;
+    batt_evaluate(false);
 }
+
+void safety_set_vbus_override(safety_vbus_override_e override)
+{
+    atomic_set(&vbus_override, override);
+}
+#endif
 
 int safety_init(void)
 {
@@ -165,15 +136,15 @@ int safety_init(void)
     if (hw_wdt != NULL && !device_is_ready(hw_wdt)) {
         hw_wdt = NULL;
     }
-#endif  // defined(CONFIG_TASK_WDT_HW_FALLBACK) && defined(CONFIG_WATCHDOG)
+#endif
 
     err = task_wdt_init(hw_wdt);
     wdt_ok = err == 0;
     if (!wdt_ok) {
-        LOG_WRN("task watchdog init failed (err %d); drive runs unguarded", err);
+        LOG_WRN("task watchdog init failed (err %d); the drive is refused", err);
     }
 
-    safety_drive_begin();
+    (void)safety_drive_begin();
     safety_drive_end();
 
 #ifdef HAS_BATT_ADC
@@ -183,7 +154,7 @@ int safety_init(void)
     }
 #else
     LOG_WRN("no battery ADC channel");
-#endif  // HAS_BATT_ADC
+#endif
 
     batt_evaluate(false);
     (void)k_work_schedule(&batt_work, K_MSEC(BATTERY_PERIOD_MS));
@@ -192,14 +163,19 @@ int safety_init(void)
 
 bool safety_vbus_present(void)
 {
-    if (vbus_override >= 0) {
-        return vbus_override != 0;
+    switch ((safety_vbus_override_e)atomic_get(&vbus_override)) {
+        case SAFETY_VBUS_OVERRIDE_ABSENT:
+            return false;
+        case SAFETY_VBUS_OVERRIDE_PRESENT:
+            return true;
+        case SAFETY_VBUS_OVERRIDE_OFF:
+            break;
     }
 #if defined(NRF_POWER) && NRF_POWER_HAS_USBREG
     return nrf_power_usbregstatus_vbusdet_get(NRF_POWER);
 #else
     return false;
-#endif  // defined(NRF_POWER) && NRF_POWER_HAS_USBREG
+#endif
 }
 
 int safety_check(void)
@@ -215,19 +191,21 @@ int safety_check(void)
     return -EPERM;
 }
 
-void safety_drive_begin(void)
+int safety_drive_begin(void)
 {
     if (!wdt_ok) {
-        return;
+        return -ENODEV;
     }
     if (wdt_id >= 0) {
         (void)task_wdt_feed(wdt_id);
-        return;
+        return 0;
     }
     wdt_id = task_wdt_add(DRIVE_WDT_MS, NULL, NULL);
     if (wdt_id < 0) {
         LOG_WRN("drive watchdog add failed (err %d)", wdt_id);
+        return wdt_id;
     }
+    return 0;
 }
 
 void safety_drive_feed(void)
@@ -245,10 +223,10 @@ void safety_drive_end(void)
     }
 }
 
-bool safety_reset_was_watchdog(void)
+uint32_t safety_reset_cause(void)
 {
     reset_cause_read();
-    return reset_wdt;
+    return reset_cause;
 }
 
 int battery_mv(void)
@@ -261,11 +239,6 @@ battery_level_e battery_level(void)
     return batt_lvl;
 }
 
-bool battery_above_margin(void)
-{
-    return batt_above_margin(batt_mv_last);
-}
-
 #ifdef CONFIG_SHELL
 #include "common/enum_to_string.h"
 
@@ -273,37 +246,25 @@ bool battery_above_margin(void)
 
 #include <zephyr/shell/shell.h>
 
-/**
- * @brief Shell command "hs batt [<mv>|auto]". Show the battery, and optionally set the override.
- *
- * With an argument, the command sets the override to a voltage, or to the ADC with "auto". It
- * then prints the voltage, the level and the override.
- *
- * @param[in] sh    Shell that received the command.
- * @param[in] argc  Number of arguments.
- * @param[in] argv  Arguments. The optional @c argv[1] is a voltage in mV or "auto".
- *
- * @retval 0        The function printed the state.
- * @retval -EINVAL  @c argv[1] is not "auto" or a number that is zero or more. The function
- *                  prints the usage.
- */
 static int cmd_batt(const struct shell *sh, size_t argc, char **argv)
 {
+#ifdef CONFIG_BENCH_HOOKS
     int err = 0;
 
     if (argc > 1) {
         if (strcmp(argv[1], "auto") == 0) {
-            safety_set_batt_override(-1);
+            safety_clear_batt_override();
         } else {
             const long mv = shell_strtol(argv[1], 10, &err);
 
-            if (err || mv < 0) {
+            if (err || mv < 0 || mv > UINT16_MAX) {
                 shell_error(sh, "usage: hs batt [<mv>|auto]");
                 return -EINVAL;
             }
-            safety_set_batt_override((int)mv);
+            safety_set_batt_override((uint16_t)mv);
         }
     }
+#endif
     if (batt_override >= 0) {
         shell_print(sh, "batt mv=%d level=%s override=%d", battery_mv(),
                     battery_level_to_string(battery_level()), batt_override);
@@ -314,36 +275,29 @@ static int cmd_batt(const struct shell *sh, size_t argc, char **argv)
     return 0;
 }
 
-/**
- * @brief Shell command "hs vbus [0|1|auto]". Show VBUS, and optionally set the override.
- *
- * With an argument, the command sets the override. It then prints the VBUS state, the override
- * and the setting of CONFIG_BENCH_ALLOW_USB.
- *
- * @param[in] sh    Shell that received the command.
- * @param[in] argc  Number of arguments.
- * @param[in] argv  Arguments. The optional @c argv[1] is "0", "1" or "auto".
- *
- * @retval 0        The function printed the state.
- * @retval -EINVAL  @c argv[1] is not "0", "1" or "auto". The function prints the usage.
- */
 static int cmd_vbus(const struct shell *sh, size_t argc, char **argv)
 {
+#ifdef CONFIG_BENCH_HOOKS
     if (argc > 1) {
         if (strcmp(argv[1], "auto") == 0) {
-            safety_set_vbus_override(-1);
-        } else if (strcmp(argv[1], "0") == 0 || strcmp(argv[1], "1") == 0) {
-            safety_set_vbus_override(argv[1][0] - '0');
+            safety_set_vbus_override(SAFETY_VBUS_OVERRIDE_OFF);
+        } else if (strcmp(argv[1], "0") == 0) {
+            safety_set_vbus_override(SAFETY_VBUS_OVERRIDE_ABSENT);
+        } else if (strcmp(argv[1], "1") == 0) {
+            safety_set_vbus_override(SAFETY_VBUS_OVERRIDE_PRESENT);
         } else {
             shell_error(sh, "usage: hs vbus [0|1|auto]");
             return -EINVAL;
         }
     }
+#endif
     const int bench = IS_ENABLED(CONFIG_BENCH_ALLOW_USB);
 
-    if (vbus_override >= 0) {
+    const safety_vbus_override_e override = (safety_vbus_override_e)atomic_get(&vbus_override);
+
+    if (override != SAFETY_VBUS_OVERRIDE_OFF) {
         shell_print(sh, "vbus present=%d override=%d bench_allow=%d", safety_vbus_present(),
-                    vbus_override, bench);
+                    override == SAFETY_VBUS_OVERRIDE_PRESENT, bench);
     } else {
         shell_print(sh, "vbus present=%d override=off bench_allow=%d", safety_vbus_present(),
                     bench);
@@ -351,6 +305,11 @@ static int cmd_vbus(const struct shell *sh, size_t argc, char **argv)
     return 0;
 }
 
+#ifdef CONFIG_BENCH_HOOKS
 SHELL_SUBCMD_ADD((hs), batt, NULL, "Battery: hs batt [<mv>|auto]", cmd_batt, 1, 1);
 SHELL_SUBCMD_ADD((hs), vbus, NULL, "VBUS: hs vbus [0|1|auto]", cmd_vbus, 1, 1);
-#endif  // CONFIG_SHELL
+#else
+SHELL_SUBCMD_ADD((hs), batt, NULL, "Battery: hs batt", cmd_batt, 1, 0);
+SHELL_SUBCMD_ADD((hs), vbus, NULL, "VBUS: hs vbus", cmd_vbus, 1, 0);
+#endif
+#endif

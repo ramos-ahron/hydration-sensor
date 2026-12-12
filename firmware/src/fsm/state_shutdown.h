@@ -3,13 +3,10 @@
 
 #include "fsm/state_common.h"
 
-// TODO: Decide if SHUTDOWN needs a preparation state.
+#include <stdbool.h>
 
-/**
- * @brief Enter the shutdown state.
- *
- * @param[in] from  Previous state.
- */
 void state_shutdown_run(state_top_e from);
 
-#endif  // STATE_SHUTDOWN_H
+bool state_shutdown_process_event(state_event_e *event);
+
+#endif
