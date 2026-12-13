@@ -117,7 +117,8 @@ Four rules apply everywhere:
 
 ## AI SDLC
 
-Before any coding task, use the `ai-sdlc` skill: tier the work (Light / Medium / Hard / Critical) and follow its phase and review table. Where installed skills disagree, `ai-sdlc` section 4 decides.
+Before any task that edits files, use the `hs-sdlc` skill: align with the user at the depth the tier needs (`hs-grill` from Medium up), tier the work (Light / Medium / Hard / Critical), and follow its phase table. Where installed skills disagree, `hs-sdlc` section 4 decides.
+The repo's own skills start with `hs-`, because a personal skill with the same name would run instead of the repo's.
 Where a skill says to write an ADR, put the reason in the commit message or the rule in `.claude/rules/`.
 
 ## Change-safety rules (override any skill that disagrees)
@@ -161,7 +162,7 @@ If your output contradicts a rule in `.claude/rules/`, say so explicitly instead
 | `.claude/settings.json` | Model, permissions and hooks for everyone. Put your own overrides in `.claude/settings.local.json` (git ignores it). |
 | `.claude/rules/` | The coding standards, one file per topic, loaded by path. |
 | `.claude/commands/` | `/check`, `/review-change`, `/integrate`. |
-| `.claude/skills/` | `dk-bench` (board work with `ci/verify.sh`), `firmware-tdd` (test list first), `ponytail` (simplest durable design), `github-issues`, `delete-comment`. They load only when the task needs them. |
+| `.claude/skills/` | `hs-sdlc` (start of every task), `hs-grill` (align on the plan), `hs-spec` (GitHub issue plus Jira), `hs-diagnose` (bugs), `hs-verify` (claims and numbers), `hs-blast-radius` (what a change breaks), `hs-correct` (make a repeated mistake impossible), `dk-bench` (board work with `ci/verify.sh`), `firmware-tdd` (test list first), `ponytail` (simplest durable design), `github-issues`, `delete-comment`. They load only when the task needs them. Upstream credits are in each `SOURCE.md` and in `THIRD_PARTY_NOTICES.md`. |
 | `.claude/agents/` | `firmware-reviewer`, `hardware-verifier`, `docs-checker`. |
 | `.claude/hooks/` | `guard_bash.py` blocks destructive git and baseline writes, and asks before a shell write to `CLAUDE.md` or a team file under `.claude/`; `after_edit.py` formats C files and reports new comments. |
 | `.mcp.json` | The Atlassian (Jira) MCP server and the live-docs servers `nordic`, `zephyr-docs` and `context7` (see `.claude/rules/live-docs.md`). Each person approves them once and signs in with `/mcp`. GitHub goes through the `gh` CLI. |
