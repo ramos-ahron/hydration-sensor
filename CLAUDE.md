@@ -126,6 +126,7 @@ Where a skill says to write an ADR, put the reason in the commit message or the 
 - Chesterton: before deleting code, state why it exists (git blame, /why). If you cannot, do not delete it; flag it.
 - Deletion principles (Laziness Protocol, Subtract Before You Add, Migrate Callers Then Delete) apply only after the Chesterton check, and only to callers you can grep.
 - Reversible code changes: proceed and show the result. Product decisions, public contracts, data, deploys, force-push: ask first.
+- Agent setup: change `CLAUDE.md` or a tracked file under `.claude/` (settings, rules, skills, agents, commands, hooks) only when the task needs it, and only after the user approves that change. `.claude/settings.json` asks before such an edit, and `guard_bash.py` asks before the common shell writes; a script that writes the file itself gets past the hook, so the rule still binds. Your ignored `.claude/settings.local.json` and `CLAUDE.local.md` are not covered.
 
 ## Agent skills
 
@@ -162,6 +163,6 @@ If your output contradicts a rule in `.claude/rules/`, say so explicitly instead
 | `.claude/commands/` | `/check`, `/review-change`, `/integrate`. |
 | `.claude/skills/` | `dk-bench` (board work with `ci/verify.sh`), `firmware-tdd` (test list first), `ponytail` (simplest durable design), `github-issues`, `delete-comment`. They load only when the task needs them. |
 | `.claude/agents/` | `firmware-reviewer`, `hardware-verifier`, `docs-checker`. |
-| `.claude/hooks/` | `guard_bash.py` blocks destructive git and baseline writes; `after_edit.py` formats C files and reports new comments. |
+| `.claude/hooks/` | `guard_bash.py` blocks destructive git and baseline writes, and asks before a shell write to `CLAUDE.md` or a team file under `.claude/`; `after_edit.py` formats C files and reports new comments. |
 | `.mcp.json` | The Atlassian (Jira) MCP server and the live-docs servers `nordic`, `zephyr-docs` and `context7` (see `.claude/rules/live-docs.md`). Each person approves them once and signs in with `/mcp`. GitHub goes through the `gh` CLI. |
 | `CLAUDE.local.md` | Your machine and your preferences. It loads after this file, so it wins where the two differ. Git ignores it. |
