@@ -24,6 +24,17 @@ Infer the repo from `git remote -v`; `gh` does this automatically when run insid
 
 File issues only into the user's own repo. Never file into `mattpocock/skills` (the repo these skills come from) unless the user owns it. In a fork, `gh` can default to the upstream parent, so before the first `gh issue create` of a session, check the target with `gh repo view --json nameWithOwner` and confirm it with the user if it is not their repo.
 
+## Linking with Jira
+
+The team also tracks work in Jira, project `KAN` on `hydrosense-uofc.atlassian.net`, through the Atlassian MCP server in `.mcp.json`.
+When a task names a `KAN-<n>` key, or `hs-spec` writes a spec, link the GitHub issue or PR and the Jira issue both ways.
+Ask the user before each write, in GitHub and in Jira.
+
+- **GitHub side**: put `Jira: [KAN-<n>](<url>)` as the first line of the issue or PR body. On an existing issue, `gh issue edit <n> --body-file <file>` with the full body.
+- **Jira side**: add a web link to the GitHub issue or PR. If the Atlassian server offers no operation for a web link (search with its `discover` tool), put the GitHub URL in the Jira description.
+- **Find the Jira issue**: search with JQL, for example `project = KAN AND text ~ "<words>"`. Use an issue that covers the work, or the epic or story it belongs to. Ask the user when an issue is only related.
+- **Write for the Jira reader**: the Jira text explains the work in plain words for someone who does not read code: what changes, why, and how we will know it works.
+
 ## Pull requests as a triage surface
 
 **PRs as a request surface: no.** _(Set to `yes` if this repo treats external PRs as feature requests; `/triage` reads this flag.)_
