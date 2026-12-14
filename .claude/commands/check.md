@@ -1,6 +1,6 @@
 ---
 description: Run the checks that need no board on the working tree (format, comment ratchet, Python lint, types and tests, workflow and shell lint, whitespace) and report each result
-allowed-tools: Bash(git status *), Bash(git diff *), Bash(git ls-files *), Bash(python firmware/tools/*), Bash(python .claude/hooks/*), Bash(clang-format *), Bash(uv sync *), Bash(uv run *), Bash(bash ci/check_commits.sh *)
+allowed-tools: Bash(git status *), Bash(git diff *), Bash(git ls-files *), Bash(python firmware/tools/*), Bash(python .claude/hooks/*), Bash(uv sync *), Bash(uv run *), Bash(bash ci/check_commits.sh *)
 ---
 
 # Check the working tree
