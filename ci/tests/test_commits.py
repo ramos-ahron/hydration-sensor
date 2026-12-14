@@ -44,6 +44,11 @@ def test_subject_at_the_limit_passes_and_one_over_fails() -> None:
     ]
 
 
+def test_subject_of_50_characters_passes_and_51_fails() -> None:
+    assert commits.problems(commit("A" * 50)) == []
+    assert commits.problems(commit("A" * 51)) == ["has a subject of 51 characters, over 50"]
+
+
 def test_revert_subject_from_git_may_exceed_the_limit() -> None:
     reverted = "A" * commits.SUBJECT_MAX_CHARS
     assert commits.problems(commit(f'Revert "{reverted}"')) == []
@@ -78,6 +83,9 @@ def test_body_without_a_blank_line_is_rejected() -> None:
         "Co-Authored-By: Claude <noreply@anthropic.com>",
         "co-authored-by: Copilot <copilot@github.com>",
         "Generated with [Claude Code](https://claude.com/claude-code)",
+        "Co-Authored-By: Qwen Code <noreply@qwen.ai>",
+        "Co-authored-by: Grok <noreply@x.ai>",
+        "Co-authored-by: Qwen3-Coder <bot@example.com>",
     ],
 )
 def test_agent_attribution_is_rejected(line: str) -> None:
@@ -161,3 +169,82 @@ def test_main_annotates_in_github_actions(
 def test_main_reports_a_bad_range(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(repo)
     assert commits.main(["nosuchref..HEAD"]) == 2
+
+
+EDITOR_TEMPLATE = (
+    "\n# Please enter the commit message for your changes. Lines starting\n"
+    "# with '#' will be ignored, and an empty message aborts the commit.\n"
+    "# Generated with Claude Code\n"
+    "# ------------------------ >8 ------------------------\n"
+    "# Do not modify or remove the line above.\n"
+    "diff --git a/notes.md b/notes.md\n"
+    "+Generated with Claude Code\n"
+)
+
+
+def write_message(repo: Path, text: str) -> str:
+    path = repo / ".git" / "COMMIT_EDITMSG"
+    path.write_text(text, encoding="utf-8")
+    return str(path)
+
+
+def test_message_file_passes_a_good_message_with_git_comments_and_diff(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.chdir(repo)
+    path = write_message(repo, "Add a check\n\nIt blocks a merge.\n" + EDITOR_TEMPLATE)
+    assert commits.main(["--message-file", path]) == 0
+    assert "no problems" in capsys.readouterr().out
+
+
+def test_message_file_fails_a_long_subject_and_names_it(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.chdir(repo)
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    path = write_message(repo, "A" * 51 + "\n" + EDITOR_TEMPLATE)
+    assert commits.main(["--message-file", path]) == 1
+    assert "has a subject of 51 characters, over 50" in capsys.readouterr().out
+
+
+def test_message_file_fails_agent_credit(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(repo)
+    path = write_message(repo, "Add a check\n\nCo-Authored-By: Qwen Code <noreply@qwen.ai>\n")
+    assert commits.main(["--message-file", path]) == 1
+
+
+def test_message_file_fails_while_a_merge_is_in_progress(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(repo)
+    (repo / ".git" / "MERGE_HEAD").write_text(git(repo, "rev-parse", "HEAD") + "\n")
+    path = write_message(repo, "Merge branch 'main'\n")
+    assert commits.main(["--message-file", path]) == 1
+
+
+@pytest.mark.parametrize("prefix", ["fixup!", "squash!", "amend!"])
+def test_message_file_allows_a_local_autosquash_commit_of_a_long_subject(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, prefix: str
+) -> None:
+    monkeypatch.chdir(repo)
+    path = write_message(repo, f"{prefix} {'A' * 50}\n")
+    assert commits.main(["--message-file", path]) == 0
+
+
+def test_message_file_still_fails_agent_credit_on_an_autosquash_commit(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(repo)
+    path = write_message(
+        repo, "fixup! Add a check\n\nCo-Authored-By: Claude <noreply@anthropic.com>\n"
+    )
+    assert commits.main(["--message-file", path]) == 1
+
+
+def test_range_and_message_file_cannot_be_combined(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(repo)
+    path = write_message(repo, "Add a check\n")
+    with pytest.raises(SystemExit):
+        commits.main(["HEAD~1..HEAD", "--message-file", path])

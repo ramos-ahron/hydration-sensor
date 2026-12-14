@@ -31,6 +31,7 @@ Two rungs that both work: take the one that is correct on edge cases and easier 
 
 - No unrequested abstractions: no interface with one implementation, no config for a value that never changes, no layer "for later".
 - Deletion over addition, and boring over clever.
+- Every changed line in a commit traces to that commit's purpose. Remove what your own change made unused; other cleanup you spot goes in its own commit, after the Chesterton check.
 - A bug fix goes to the root cause, in the shared function that every caller routes through, even when a local patch is a smaller diff. Grep every caller first.
 - Prefer structure that removes a class of bugs (an enum with no `default:`, a table that generates code, a build check) over a fix for one instance.
 - When a simplification has a known ceiling (a global lock, a linear scan, a fixed-size table), write the ceiling and the upgrade path in the commit message or in an issue. The code has no comments.

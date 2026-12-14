@@ -3,14 +3,19 @@
 ## Commits
 
 - One logical change per commit. Formatting-only changes go in their own commit.
-- Subject line in the imperative, capitalized, no trailing period, about 50 characters
+- Subject line in the imperative, capitalized, no trailing period, at most 50 characters
   ("Add STATE_EVENT_BATTERY_CHANGED", "Debounce button and use a 2s long press").
+  A `Revert "..."` subject that git writes may be longer.
 - Add a body when the _why_ is not obvious from the subject.
 - A commit that deletes code says "Removed X; it existed because Y" (the Chesterton note).
 - Do not commit build output (`firmware/build/`, `firmware/tests/*/build/`), editor files, `CLAUDE.local.md`, `.claude/settings.local.json`, or secrets.
 - Do not add an agent name or a `Co-Authored-By` line for an agent.
-- `ci/check_commits.sh` checks a range in CI (`pr.yml`): no merge, fixup or squash commits, a capitalized subject of at most 72 characters with no trailing period, a blank line before the body, and no agent credit.
-  It cannot check the imperative mood or the 50-character target; review does.
+- `ci/check_commits.sh` checks a range in CI (`pr.yml`): no merge, fixup or squash commits, a capitalized subject of at most 50 characters with no trailing period, a blank line before the body, and no agent credit.
+  With `--message-file` it checks one message the same way, as git passes it to a commit-msg hook.
+  It cannot check the imperative mood; review does.
+- The git hooks in `.githooks/` run the same checks before a commit lands, whatever agent or editor made it: clang-format and the comment ratchet on pre-commit, the message check on commit-msg.
+  Turn them on once in each clone with `git config core.hooksPath .githooks`; they need `uv` on PATH.
+  They check the files on disk, not only what is staged, and CI still checks everything.
 - The `DNM` label blocks the merge of a pull request until someone removes it.
 
 ## Keeping a branch current
@@ -38,7 +43,7 @@ git push --force-with-lease origin features/<name>
 
 ## Before you submit
 
-- [ ] clang-format 23.1.3 reports no changes.
+- [ ] `uv run clang-format` reports no changes.
 - [ ] Each `.c` file follows the order in `code-style.md`, and public functions match the header order.
 - [ ] The firmware builds for `nrf52840dk/nrf52840` and twister passes on `native_sim`.
 - [ ] Every new public function has a module prefix.

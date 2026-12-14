@@ -10,7 +10,7 @@ from pathlib import Path
 
 BASELINE = Path(__file__).with_name("comment_baseline.json")
 C_SUFFIXES = {".c", ".h", ".cpp", ".hpp", ".cc", ".overlay", ".dts", ".dtsi"}
-HASH_SUFFIXES = {".cmake", ".conf", ".yaml", ".yml", ".toml", ".faults", ".sh"}
+HASH_SUFFIXES = {".cmake", ".conf", ".yaml", ".yml", ".toml", ".faults"}
 HASH_NAMES = {
     ".gitignore",
     ".gitattributes",
@@ -21,7 +21,7 @@ HASH_NAMES = {
     "Dockerfile",
 }
 FORBIDDEN_SUFFIXES = {".ps1"}
-FORBIDDEN_REASON = "PowerShell scripts are not allowed. Write a bash .sh script (CLAUDE.md)."
+FORBIDDEN_REASON = "PowerShell scripts are not allowed. Write a bash .sh script (AGENTS.md)."
 MARK = "\0"
 
 Span = tuple[int, int] | tuple[int, int, str]
@@ -37,6 +37,8 @@ def language(path):
         return "puml"
     if p.name.startswith("Kconfig"):
         return "kconfig"
+    if p.suffix == ".sh" or p.parent.name == ".githooks":
+        return "sh"
     if p.suffix in HASH_SUFFIXES or p.name in HASH_NAMES:
         return "hash"
     return None
@@ -78,11 +80,11 @@ def c_spans(src):
     return spans
 
 
-def hash_spans(src, kconfig=False):
+def hash_spans(src, kconfig=False, shebang=False):
     spans, offset, help_indent, skip_to = [], 0, None, 0
     for line in src.split("\n"):
         start, offset = offset, offset + len(line) + 1
-        if start < skip_to:
+        if start < skip_to or (shebang and start == 0 and line.startswith("#!")):
             continue
         indent = len(line.expandtabs()) - len(line.expandtabs().lstrip())
         if help_indent is not None and (not line.strip() or indent > help_indent):
@@ -156,8 +158,8 @@ def spans(path, src):
         return py_spans(src)
     if lang == "puml":
         return puml_spans(src)
-    if lang in ("hash", "kconfig"):
-        return hash_spans(src, lang == "kconfig")
+    if lang in ("hash", "kconfig", "sh"):
+        return hash_spans(src, kconfig=lang == "kconfig", shebang=lang == "sh")
     return []
 
 
@@ -285,6 +287,12 @@ def selftest():
     expect(c_spans(c), c, 3, "#include <a//b.h>\nchar c = u8'a';\nint x;\ny;\n")
     conf = '# head\nA=1  # tail\nB="x # y"\nC=it\'s # z\n'
     expect(hash_spans(conf), conf, 3, 'A=1\nB="x # y"\nC=it\'s\n')
+    sh = "#!/bin/sh\n# gone\nexec bash x.sh\n"
+    expect(spans("ci/x.sh", sh), sh, 1, "#!/bin/sh\nexec bash x.sh\n")
+    expect(spans(".githooks/pre-commit", sh), sh, 1, "#!/bin/sh\nexec bash x.sh\n")
+    expect(spans("a.conf", sh), sh, 2, "exec bash x.sh\n")
+    sh = "a=1\n#!/bin/sh\n"
+    expect(spans("ci/x.sh", sh), sh, 1, "a=1\n")
     cmake = "a()\n#[==[ one\ntwo ]==] b()\nc() # three\n"
     expect(hash_spans(cmake), cmake, 2, "a()\n b()\nc()\n")
     kconfig = 'config A\n\tbool "a"\n\thelp\n\t  Text # kept.\n\n# gone\nconfig B\n'

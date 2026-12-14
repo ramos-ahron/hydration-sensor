@@ -36,7 +36,7 @@ List files with `git ls-files`, not a plain grep, because ignored build folders 
    - Decision Record: check each fact against the current code first, and fix or drop a fact that is wrong. A rule that later changes must follow (a thread rule, a driver contract) goes into the matching file in `.claude/rules/`. Any other reason goes into the body of the deletion commit, under the file it came from, so `git log -S` and `git blame` find it. The repository has no ADRs.
    - If a fact fits in the code, put it there instead: a unit in a name, an enum value as an expression, a `BUILD_ASSERT`, a test.
 5. Ask the user before you file, close or comment on any GitHub issue. Show the list first.
-6. Delete the comments with `python firmware/tools/comment_ratchet.py --strip <files>`, then run `git ls-files '*.c' '*.h' | xargs clang-format -i --style=file`.
+6. Delete the comments with `python firmware/tools/comment_ratchet.py --strip <files>`, then run `git ls-files '*.c' '*.h' | xargs uv run clang-format -i --style=file`.
 7. Check that only comments changed:
    - C and headers: `gcc -fpreprocessed -dD -E -P -x c` on the old and the new file, with whitespace removed, gives the same text.
    - Python: `ast.dump()` of the old and the new file, with docstrings removed, is the same.

@@ -46,11 +46,11 @@ jobs:
           fi
           echo "full=false" >> "$GITHUB_OUTPUT"
           changed=$(git -C app diff --name-only HEAD^1 HEAD)
-          if grep -qE '^(firmware/|ci/|\.github/workflows/build\.yml$|\.clang-tidy$)' <<<"$changed"; then
+          if grep -qE '^(firmware/|ci/|\.github/workflows/build\.yml$|\.clang-tidy$|pyproject\.toml$|uv\.lock$)' <<<"$changed"; then
             echo "gate=true" >> "$GITHUB_OUTPUT"
           else
             echo "gate=false" >> "$GITHUB_OUTPUT"
-            echo "No change under firmware/, ci/, build.yml or .clang-tidy: the firmware checks do not run."
+            echo "No change under firmware/, ci/, build.yml, .clang-tidy, pyproject.toml or uv.lock: the firmware checks do not run."
           fi
 
       - if: steps.scope.outputs.gate == 'true'
@@ -58,14 +58,19 @@ jobs:
         with:
           python-version: "3.12"
 
+      - if: steps.scope.outputs.gate == 'true'
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+
       - name: Install host dependencies
         if: steps.scope.outputs.gate == 'true'
+        shell: bash
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             ninja-build gperf ccache dfu-util device-tree-compiler cmake wget xz-utils \
             clang libclang-rt-18-dev
-          pip install -r app/ci/requirements.txt
+          uv export --project app --frozen --only-group linux --no-emit-project --quiet \
+            | pip install -r /dev/stdin
 
       - name: Cache NCS workspace and toolchain
         if: steps.scope.outputs.gate == 'true'

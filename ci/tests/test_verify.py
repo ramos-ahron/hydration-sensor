@@ -1,5 +1,7 @@
 import json
 import os
+import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -34,6 +36,16 @@ def test_no_toolchain_for_an_unknown_version_or_without_an_index(tmp_path: Path)
     assert verify.find_toolchain(tmp_path, "v9.9.9") is None
     assert verify.find_toolchain(tmp_path / "none", "v3.2.4") is None
     assert verify.find_toolchain(tmp_path, None) is None
+
+
+def test_locked_clang_format_is_the_version_in_uv_lock() -> None:
+    lock = (Path(__file__).resolve().parents[2] / "uv.lock").read_text(encoding="utf-8")
+    locked = re.search(r'name = "clang-format"\nversion = "([^"]+)"', lock)
+    assert locked, "uv.lock has no clang-format package"
+    tool = verify.locked_clang_format()
+    assert tool, "clang-format is not installed next to the running Python"
+    version = subprocess.run([tool, "--version"], capture_output=True, text=True).stdout
+    assert f"version {locked.group(1)}" in version, (tool, version)
 
 
 def test_pinned_value_is_read_from_the_workflow(tmp_path: Path) -> None:

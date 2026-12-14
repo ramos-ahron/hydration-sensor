@@ -64,7 +64,6 @@ class Options:
     ncs_root: Path
     ncs: Path | None
     toolchain: Path | None
-    clang_format: str | None
 
 
 @dataclass
@@ -88,6 +87,10 @@ def pinned_value(file: Path, pattern: str) -> str | None:
         return None
     m = re.search(pattern, file.read_text())
     return m.group(1) if m else None
+
+
+def locked_clang_format() -> str | None:
+    return shutil.which("clang-format", path=str(Path(sys.executable).parent))
 
 
 def find_toolchain(root: Path, version: str | None) -> Path | None:
@@ -494,20 +497,10 @@ class Verifier:
             self.run.add("format", "SKIP", reason, 0)
             return
         start = time.monotonic()
-        format_yml = self.repo / ".github" / "workflows" / "format.yml"
-        want = pinned_value(format_yml, r"clang-format==([\d.]+)")
-        clang_format = self.o.clang_format or shutil.which("clang-format")
+        clang_format = locked_clang_format()
         if not clang_format:
-            reason = "clang-format not found. Pass --clang-format or set HS_CLANG_FORMAT."
+            reason = "clang-format from uv.lock is not installed. Run: uv sync"
             self.run.add("format", "FAIL", reason, 0)
-            return
-        have = subprocess.run(
-            [clang_format, "--version"], capture_output=True, text=True
-        ).stdout.strip()
-        if want and want not in have:
-            self.run.add(
-                "format", "FAIL", f"CI pins clang-format {want}, but {clang_format} is: {have}", 0
-            )
             return
         files = git(self.repo, "ls-files", "*.c", "*.cpp", "*.h", "*.hpp").stdout.splitlines()
         done = subprocess.run(
@@ -532,6 +525,9 @@ class Verifier:
             detail = f"{len(files)} files, exit {done.returncode}:\n{first}"
             self.run.add("format", "FAIL", detail, secs)
         else:
+            have = subprocess.run(
+                [clang_format, "--version"], capture_output=True, text=True
+            ).stdout.strip()
             version = re.sub(r".*version\s+", "", have)
             self.run.add("format", "PASS", f"{len(files)} files clean with {version}", secs)
 
@@ -665,7 +661,6 @@ def parse_args(argv: Sequence[str]) -> Options:
     p.add_argument("--ncs-root", type=Path, default=dk.default_ncs_root())
     p.add_argument("--ncs", type=Path, default=env_path("HS_NCS"))
     p.add_argument("--toolchain", type=Path, default=env_path("HS_TOOLCHAIN"))
-    p.add_argument("--clang-format", default=os.environ.get("HS_CLANG_FORMAT"))
     n = p.parse_args(args)
     return Options(
         source=n.source,
@@ -685,7 +680,6 @@ def parse_args(argv: Sequence[str]) -> Options:
         ncs_root=n.ncs_root,
         ncs=n.ncs,
         toolchain=n.toolchain,
-        clang_format=n.clang_format,
     )
 
 

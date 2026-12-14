@@ -23,7 +23,7 @@ The rule: the merge commit holds exactly the tree that the checks ran on.
    Resolve conflicts as agreed, and record `git write-tree` as the tested tree.
 4. Run the checks on that tree:
    - `/check`.
-   - The app build and the suites: on the DK with the `dk-bench` skill or the `hardware-verifier` agent, or on Linux with the commands in `CLAUDE.md`.
+   - The app build and the suites: on the DK with the `dk-bench` skill or the `hardware-verifier` agent, or on Linux with the commands in `AGENTS.md`.
      Leave the merge uncommitted while they run, and do not edit files during the run.
 5. If a check fails, report it and stop. Do not commit a tree that failed.
 6. Commit with a message whose first line is `Merge <branch>: <what the change does>` and whose body is the PR body: summary, agreed behaviour change, evidence with the numbers from step 4, what was not run, and the door and blast radius.

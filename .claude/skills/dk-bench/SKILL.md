@@ -29,7 +29,7 @@ The sections below are the manual steps.
 - On Windows, copy `firmware/` to a short path and build there, because the repo path breaks MAX_PATH ("opening dependency file ... .obj.d").
   Keep every output folder name short.
   Copy it again before each run, so the copy matches the working tree.
-- Use clang-format 23.1.3, the version `.github/workflows/format.yml` pins. The toolchain's clang-format 17 cannot read `.clang-format`.
+- Run clang-format as `uv run clang-format`, which uses the version in `uv.lock`. The toolchain's clang-format 17 cannot read `.clang-format`.
 
 ## Build
 

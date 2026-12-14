@@ -1,5 +1,5 @@
 import json
-import re
+import os
 import shutil
 import subprocess
 import sys
@@ -12,7 +12,6 @@ sys.path.insert(0, str(HOOK_REPO / "firmware" / "tools"))
 import comment_ratchet
 
 FORMAT_SUFFIXES = {".c", ".h", ".cpp", ".hpp"}
-FORMAT_WORKFLOW = Path(".github") / "workflows" / "format.yml"
 BASELINE = Path("firmware") / "tools" / "comment_baseline.json"
 
 
@@ -25,23 +24,24 @@ def checkout_of(path):
     return Path(result.stdout.strip()).resolve() if result.returncode == 0 else None
 
 
-def pinned_clang_format(top):
-    workflow = top / FORMAT_WORKFLOW
-    if not workflow.exists():
-        return None
-    found = re.search(r"clang-format==([\d.]+)", workflow.read_text(encoding="utf-8"))
-    return found.group(1) if found else None
+def uv_environment():
+    return {k: v for k, v in os.environ.items() if k not in ("PYTHONHOME", "PYTHONPATH")}
 
 
 def clang_format(path, top):
-    pinned = pinned_clang_format(top)
-    tool = shutil.which("clang-format")
-    if not pinned or not tool:
-        return f"clang-format {pinned or ''} is not on PATH, so {path.name} was not formatted."
-    version = subprocess.run([tool, "--version"], capture_output=True, text=True).stdout
-    if pinned not in version:
-        return f"clang-format on PATH is not {pinned}, so {path.name} was not formatted."
-    subprocess.run([tool, "-i", "--style=file", "--fallback-style=none", str(path)], cwd=top)
+    uv = shutil.which("uv")
+    if not uv:
+        return f"uv is not on PATH, so {path.name} was not formatted. Install uv, then run uv sync."
+    done = subprocess.run(
+        [uv, "run", "--quiet", "clang-format", "-i", "--style=file", "--fallback-style=none", path],
+        cwd=top,
+        env=uv_environment(),
+        capture_output=True,
+        text=True,
+    )
+    if done.returncode != 0:
+        why = (done.stderr.strip().splitlines() or ["no output"])[-1]
+        return f"uv run clang-format failed, so {path.name} was not formatted: {why}"
     return None
 
 

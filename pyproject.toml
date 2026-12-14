@@ -7,11 +7,18 @@ requires-python = ">=3.12"
 [dependency-groups]
 dev = [
     "actionlint-py>=1.7",
+    "clang-format==23.1.*",
     "mypy>=1.18",
     "pytest>=8.4",
-    "ruff==0.17.6",
+    "ruff==0.17.*",
     "shellcheck-py>=0.11",
     "zizmor>=1.16",
+]
+linux = [
+    "clang-tidy==23.1.*",
+    "codechecker==6.29.*",
+    "gcovr>=8.9",
+    "west>=1.5",
 ]
 
 [tool.uv]
