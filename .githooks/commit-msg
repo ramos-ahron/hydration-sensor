@@ -1,0 +1,2 @@
+#!/bin/sh
+exec bash "$(dirname "$0")/../ci/git_hooks.sh" commit-msg "$1"

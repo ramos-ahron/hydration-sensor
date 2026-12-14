@@ -23,7 +23,7 @@ Use `python3` where `python` does not exist.
    pytest runs the `--selftest` of `ble_decode.py`, `comment_ratchet.py` and both hooks.
 4. Workflows and shell scripts, as the `workflows` job of `lint.yml` runs them:
    `uv run actionlint` (it runs shellcheck on each `run:` block), `uv run zizmor --offline .github/workflows`,
-   and `git ls-files -z '*.sh' | xargs -0 -r uv run shellcheck`.
+   and `git ls-files -z '*.sh' '.githooks/*' | xargs -0 -r uv run shellcheck`.
    CI runs zizmor online, which adds the audits that need the GitHub API; report the local run as offline.
 5. `git diff --check HEAD` for whitespace errors and conflict markers.
 6. Commit messages, as the `commits` job of `.github/workflows/pr.yml` checks them: `bash ci/check_commits.sh origin/main..HEAD`.

@@ -13,6 +13,9 @@
 - `ci/check_commits.sh` checks a range in CI (`pr.yml`): no merge, fixup or squash commits, a capitalized subject of at most 50 characters with no trailing period, a blank line before the body, and no agent credit.
   With `--message-file` it checks one message the same way, as git passes it to a commit-msg hook.
   It cannot check the imperative mood; review does.
+- The git hooks in `.githooks/` run the same checks before a commit lands, whatever agent or editor made it: clang-format and the comment ratchet on pre-commit, the message check on commit-msg.
+  Turn them on once in each clone with `git config core.hooksPath .githooks`; they need `uv` on PATH.
+  They check the files on disk, not only what is staged, and CI still checks everything.
 - The `DNM` label blocks the merge of a pull request until someone removes it.
 
 ## Keeping a branch current

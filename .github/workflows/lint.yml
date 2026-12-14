@@ -60,5 +60,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: uv run zizmor --format github .github/workflows
 
-      - name: shellcheck the tracked shell scripts
-        run: git ls-files -z '*.sh' | xargs -0 -r uv run shellcheck
+      - name: shellcheck the tracked shell scripts and git hooks
+        run: git ls-files -z '*.sh' '.githooks/*' | xargs -0 -r uv run shellcheck
