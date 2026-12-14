@@ -64,7 +64,9 @@ def test_subject_over_50_characters_is_rejected_with_the_fix(repo: Path) -> None
     done = commit(repo, CLEAN_C, "A" * 51)
     assert done.returncode != 0
     assert "has a subject of 51 characters, over 50" in done.stdout + done.stderr
-    assert "git commit -e -F" in done.stderr
+    saved = (repo / ".git" / "COMMIT_EDITMSG").as_posix()
+    assert "Run the same git commit again with: -e -F" in done.stderr
+    assert saved.lower() in done.stderr.lower()
 
 
 def test_agent_credit_is_rejected(repo: Path) -> None:

@@ -21,8 +21,8 @@ pre_commit() {
     if ! git diff --cached --name-only -z --diff-filter=ACMR -- '*.c' '*.cpp' '*.h' '*.hpp' |
         xargs -0 -r uv run --project "$TOOLS" --locked --quiet \
             clang-format --dry-run --Werror --style=file --fallback-style=none; then
-        echo "pre-commit: the staged C files differ from .clang-format. Fix them, then git add them:" >&2
-        echo "  git diff --cached --name-only -z -- '*.c' '*.cpp' '*.h' '*.hpp' | xargs -0 uv run clang-format -i --style=file" >&2
+        echo "pre-commit: the staged C files differ from .clang-format. Fix them from the repo root, then git add them:" >&2
+        echo "  git diff --cached --name-only -z --diff-filter=ACMR -- '*.c' '*.cpp' '*.h' '*.hpp' | xargs -0 -r uv run clang-format -i --style=file --fallback-style=none" >&2
         failed=1
     fi
     if ! uv run --project "$TOOLS" --locked --quiet python "$TOOLS/firmware/tools/comment_ratchet.py"; then
@@ -36,7 +36,9 @@ pre_commit() {
 commit_msg() {
     [ -n "${1:-}" ] || usage
     if ! bash "$TOOLS/ci/check_commits.sh" --message-file "$1"; then
-        echo "commit-msg: fix the message and commit again with: git commit -e -F $1" >&2
+        local saved
+        saved="$(cd "$(dirname "$1")" && { pwd -W 2>/dev/null || pwd; })/$(basename "$1")"
+        echo "commit-msg: your message is saved. Run the same git commit again with: -e -F \"$saved\"" >&2
         return 1
     fi
 }
