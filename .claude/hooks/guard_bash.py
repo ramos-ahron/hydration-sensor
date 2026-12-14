@@ -1,5 +1,6 @@
 import json
 import os
+import posixpath
 import re
 import sys
 
@@ -51,6 +52,8 @@ SEPARATOR = re.compile(r"\n|;|&&|\|\||(?<![>|])\|(?!\|)|&")
 REDIRECT = re.compile(r"\d*>>?\|?\s*(\S+)")
 FD_DUP = re.compile(r"\d*>&\d+")
 WRAPPERS = {"sudo", "command", "env", "&", "nohup", "time", "uv", "run", "uvx", "python", "-m"}
+CHANGERS = {"cd", "pushd", "chdir", "set-location", "sl", "push-location"}
+ABSOLUTE = re.compile(r"([a-z]:)?/|~", re.IGNORECASE)
 COPIERS = {"cp", "copy", "copy-item", "cpi", "install", "ln", "rsync"}
 MOVERS = {"mv", "move", "move-item", "mi", "ren", "rename", "rename-item", "rni"}
 WRITERS = {
@@ -126,17 +129,30 @@ def written_by(name: str, args: list[str]) -> list[str]:
     return []
 
 
-def write_targets(command: str) -> list[str]:
+def resolve(path: str, cwd: str) -> str:
+    path = path.replace("\\", "/")
+    if not ABSOLUTE.match(path):
+        path = posixpath.join(cwd, path)
+    return posixpath.normpath(path)
+
+
+def write_targets(command: str, cwd: str) -> list[str]:
     masked, quoted = mask_quotes(HEREDOC.sub("", command))
+    cwd = cwd.replace("\\", "/")
     targets: list[str] = []
     for segment in SEPARATOR.split(FD_DUP.sub(" ", masked)):
-        targets += [unmask(t, quoted) for t in REDIRECT.findall(segment)]
+        written = [unmask(t, quoted) for t in REDIRECT.findall(segment)]
         tokens = [unmask(t, quoted) for t in REDIRECT.sub(" ", segment).split()]
         while tokens and (tokens[0].lower() in WRAPPERS or re.fullmatch(r"\w+=\S*", tokens[0])):
             tokens = tokens[1:]
         if tokens:
             name = re.sub(r"\.exe$", "", tokens[0].replace("\\", "/").rsplit("/", 1)[-1].lower())
-            targets += written_by(name, tokens[1:])
+            places = plain_args(tokens[1:])
+            if name in CHANGERS and places:
+                cwd = resolve(places[0], cwd)
+                continue
+            written += written_by(name, tokens[1:])
+        targets += [resolve(target, cwd) for target in written]
     return targets
 
 
@@ -152,8 +168,8 @@ def repo_relative(path: str, project_dir: str) -> str | None:
     return re.sub(r"^(\./)+", "", path)
 
 
-def touched(command: str, pattern: re.Pattern[str], project_dir: str) -> bool:
-    for target in write_targets(command):
+def touched(command: str, pattern: re.Pattern[str], project_dir: str, cwd: str) -> bool:
+    for target in write_targets(command, cwd or project_dir):
         relative = repo_relative(target, project_dir)
         if relative is not None and pattern.fullmatch(relative):
             return True
@@ -164,17 +180,17 @@ def project() -> str:
     return os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
 
 
-def reason(command: str, project_dir: str = "") -> str | None:
+def reason(command: str, project_dir: str = "", cwd: str = "") -> str | None:
     for pattern, why in RULES:
         if re.search(pattern, command):
             return why
-    if touched(command, BASELINE, project_dir or project()):
+    if touched(command, BASELINE, project_dir or project(), cwd):
         return BASELINE_WHY
     return None
 
 
-def ask_reason(command: str, project_dir: str = "") -> str | None:
-    if touched(command, TEAM_FILES, project_dir or project()):
+def ask_reason(command: str, project_dir: str = "", cwd: str = "") -> str | None:
+    if touched(command, TEAM_FILES, project_dir or project(), cwd):
         return TEAM_FILES_WHY
     return None
 
@@ -219,6 +235,9 @@ def selftest():
         "echo {} > firmware/tools/comment_baseline.json",
         "Set-Content firmware/tools/comment_baseline.json '{}'",
         "cp /tmp/b.json firmware/tools/comment_baseline.json",
+        "cd firmware/tools && echo {} > comment_baseline.json",
+        "echo {} > firmware/../firmware/tools/comment_baseline.json",
+        "pushd firmware && cp x tools/comment_baseline.json",
     ]
     allowed = [
         "git push origin features/agentic",
@@ -274,10 +293,15 @@ def selftest():
         "echo x > C:\\repo\\CLAUDE.md",
         "echo x > /c/repo/.claude/rules/a.md",
         "ls; echo x > CLAUDE.md",
+        "cd .claude && echo x > settings.json",
+        "echo x > firmware/../AGENTS.md",
+        "cd firmware; cd ..; echo x > CLAUDE.md",
     ]
     not_asked = [
         "cat CLAUDE.md",
         "cat AGENTS.md",
+        "cd .. && echo x > CLAUDE.md",
+        "cd firmware && echo x > CLAUDE.md",
         "cat .gemini/settings.json",
         "git diff CLAUDE.md .claude/skills",
         "git log -S x -- .claude/rules/testing.md",
@@ -312,6 +336,10 @@ def selftest():
     ]
     for command in blocked:
         assert reason(command, "C:\\repo"), f"not blocked: {command}"
+    assert reason("echo {} > comment_baseline.json", "C:\\repo", "C:\\repo\\firmware\\tools")
+    assert ask_reason("echo x > settings.json", "C:\\repo", "/c/repo/.claude")
+    assert ask_reason("echo x > ../AGENTS.md", "C:\\repo", "C:\\repo\\firmware")
+    assert ask_reason("echo x > CLAUDE.md", "C:\\repo", "C:\\other") is None
     for command in allowed:
         assert reason(command, "C:\\repo") is None, f"blocked: {command}"
     for command in asked:
@@ -327,11 +355,12 @@ def main(argv):
         return selftest()
     event = json.load(sys.stdin)
     command = event.get("tool_input", {}).get("command", "")
-    why = reason(command)
+    cwd = event.get("cwd", "")
+    why = reason(command, cwd=cwd)
     if why:
         print(json.dumps(deny(why)))
         return 0
-    why = ask_reason(command)
+    why = ask_reason(command, cwd=cwd)
     if why:
         print(json.dumps(ask(why)))
     return 0
