@@ -49,7 +49,7 @@ A full run took about 9 minutes on the reference laptop (2026-12-05): 2 for the 
 | Work folder      | `<root>/tmp/v`                                                            | `--work`, `HS_WORK`               |
 | DK serial        | the only nRF52840 DK that `ci/tools/dk.py` finds (`nrfutil`, else `nrfjprog`) | `--dk-serial`, `HS_DK_SERIAL` |
 | DK shell port    | the SEGGER serial port of that DK on USB interface 0 (VCOM0), from pyserial | `--dk-port`, `HS_DK_PORT`       |
-| clang-format     | `clang-format` on PATH, checked against the version `format.yml` pins     | `--clang-format`, `HS_CLANG_FORMAT` |
+| clang-format     | the one in `uv.lock`, installed next to the Python that runs the script   |                                   |
 
 With more than one DK connected, pass `--dk-serial`.
 The tests in `ci/tests/` check the toolchain, version and port lookups without the board; `uv run pytest` runs them.
@@ -94,7 +94,7 @@ The logs stay in the work folder: `app-build.log` for the app build, `t.log` for
   The suites still build on Windows, because twister flashes them from their build folders, and a Docker build folder holds Linux paths.
 - It builds the suites in a short copy because the repo path breaks Windows MAX_PATH ("opening dependency file ... .obj.d"), and a long output folder can hang the assembler. Keep folder names short.
 - It builds the toolchain environment from `environment.json` and sets `PYTHONHOME` to the toolchain's `opt\bin`. Without that, the toolchain Python loads the user's own Python and fails with "class must define a '_type_' attribute".
-  It passes that environment only to `west`, so clang-format, the Docker build and the repo scripts run in the user's own environment. The toolchain's clang-format 17 cannot read `.clang-format`, and the pip clang-format launcher needs the user's Python variables.
+  It passes that environment only to `west`, so clang-format, the Docker build and the repo scripts run in the user's own environment. The toolchain's clang-format 17 cannot read `.clang-format`, so the script never takes clang-format from PATH.
 - Device runs use `--pinreset`. The app's hardware watchdog survives the soft reset that `west flash` does, so without a pin reset the first suite is reset and its output spills into the next ("Testsuite mismatch", "RunID mismatch").
 - It finds the shell port with pyserial, which reports the DK's J-Link serial number and the USB interface of each port; the shell is on interface 0.
 - It holds a lock on `verify.lock` in the work folder, so a second run in the same folder stops at once with exit code 1. The lock goes with the process, so a killed run leaves no stale lock.

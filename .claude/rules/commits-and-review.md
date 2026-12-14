@@ -40,7 +40,7 @@ git push --force-with-lease origin features/<name>
 
 ## Before you submit
 
-- [ ] clang-format 23.1.3 reports no changes.
+- [ ] `uv run clang-format` reports no changes.
 - [ ] Each `.c` file follows the order in `code-style.md`, and public functions match the header order.
 - [ ] The firmware builds for `nrf52840dk/nrf52840` and twister passes on `native_sim`.
 - [ ] Every new public function has a module prefix.

@@ -9,16 +9,18 @@ paths:
 
 ### The formatter is the authority
 
-- The root `.clang-format` defines C formatting. CI runs **clang-format 23.1.3** with `--Werror`
-  on every tracked `*.c`, `*.h`, `*.cpp` and `*.hpp` file. Use the same version locally:
+- The root `.clang-format` defines C formatting. CI runs the clang-format that `uv.lock` holds,
+  with `--Werror`, on every tracked `*.c`, `*.h`, `*.cpp` and `*.hpp` file. Run the same one locally
+  through uv; any other clang-format on PATH (the NCS toolchain ships 17) can format differently:
 
   ```bash
-  pipx install clang-format==23.1.3
+  git ls-files '*.c' '*.h' | xargs uv run clang-format -i --style=file
   ```
 
-  ```bash
-  git ls-files '*.c' '*.h' | xargs clang-format -i --style=file
-  ```
+- Every tool a check runs comes from a lock file, and no document states its version.
+  `uv.lock` holds the host tools; `pyproject.toml` gives a tool whose output a check compares
+  (clang-format, ruff) a `==X.Y.*` range, so a new patch arrives as a Dependabot pull request
+  that changes only `uv.lock`, and a new major version needs its own commit.
 
 - Do not fight the formatter with manual alignment or `// clang-format off`.
   The off/on pair is a comment, and the code has no comments (`comments.md`).

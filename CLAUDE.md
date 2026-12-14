@@ -7,10 +7,10 @@ The firmware is in `firmware/`. `analysis/` holds only an empty README so far.
 
 - nRF Connect SDK v3.2.4 (Zephyr), C11, on the nRF52840 DK (`nrf52840dk/nrf52840`).
 - ztest suites in `firmware/tests/`, run by twister on `native_sim/native/64` in CI and in Docker, and on the DK on Windows.
-- clang-format 23.1.3, pinned in `.github/workflows/format.yml`.
+- clang-format and ruff, locked in `uv.lock` and run with `uv run`. Documents name the lock file, never a version.
 - Python host tools in `firmware/tools/`, run with `uv`: `ble_decode.py` (BLE central and decoder, uses bleak), `comment_ratchet.py`, `kconfig_refs.py` and `size_budget.py`.
   The root `pyproject.toml` is a uv workspace; ruff, mypy (strict) and pytest check every Python file.
-- clang-tidy 23.1.3 through CodeChecker on the app build (`.clang-tidy`), and libFuzzer targets in `firmware/fuzz/`.
+- clang-tidy, pinned in `ci/requirements.txt`, through CodeChecker on the app build (`.clang-tidy`), and libFuzzer targets in `firmware/fuzz/`.
 - `ci/linux.sh` runs the Linux-only tasks in CI and, through `ci/linux-docker.sh`, in Docker on Windows.
   `ci/flash.sh` and `ci/verify.sh` are bash entry points to the Python in `ci/tools/` (a uv workspace member, tested in `ci/tests/`).
 - GitHub Actions: `build.yml`, `format.yml` (clang-format, comment ratchet, hook selftests), `lint.yml` (Python, workflows, shell scripts) and `pr.yml` (the `DNM` label and the commit messages of a pull request).
@@ -24,7 +24,7 @@ The firmware is in `firmware/`. `analysis/` holds only an empty README so far.
 west build -p always -b nrf52840dk/nrf52840 firmware
 west build -p always -b nrf52840dk/nrf52840 firmware -- -DEXTRA_CONF_FILE=prj_bench.conf
 west twister -T firmware/tests -p native_sim/native/64 --inline-logs
-git ls-files '*.c' '*.cpp' '*.h' '*.hpp' | xargs -r clang-format --dry-run --Werror --style=file --fallback-style=none
+git ls-files '*.c' '*.cpp' '*.h' '*.hpp' | xargs -r uv run clang-format --dry-run --Werror --style=file --fallback-style=none
 python firmware/tools/comment_ratchet.py
 bash ci/check_commits.sh origin/main..HEAD
 python firmware/tools/ble_decode.py --selftest

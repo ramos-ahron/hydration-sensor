@@ -15,8 +15,8 @@ Run each check below from the repo root, also when an earlier one fails.
 Use `python3` where `python` does not exist.
 
 1. Format, as CI runs it:
-   `git ls-files '*.c' '*.cpp' '*.h' '*.hpp' | xargs -r clang-format --dry-run --Werror --style=file --fallback-style=none`.
-   First check that `clang-format --version` is the version that `.github/workflows/format.yml` pins. If it is not, report the format check as not run.
+   `git ls-files '*.c' '*.cpp' '*.h' '*.hpp' | xargs -r uv run clang-format --dry-run --Werror --style=file --fallback-style=none`.
+   `uv run` uses the clang-format in `uv.lock`; never use a clang-format from PATH.
 2. `python firmware/tools/comment_ratchet.py --selftest`, then `python firmware/tools/comment_ratchet.py`.
 3. Python, as the `python` job of `.github/workflows/lint.yml` runs it: first `uv sync --all-packages --locked`, then each of
    `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy` and `uv run pytest`.
