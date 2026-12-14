@@ -4,7 +4,8 @@ A wearable that measures hydration by bio-impedance, keeps each result on the de
 The firmware is in `firmware/`. `analysis/` holds only an empty README so far.
 
 This file is the instructions for every coding agent (Codex, Gemini CLI, Qwen Code, Cursor, Copilot, Aider, Claude Code) and for people.
-Claude Code reads it through `CLAUDE.md`, which adds only what is specific to Claude.
+Codex, Qwen Code, Cursor and Copilot read it by themselves.
+Gemini CLI reads it through `.gemini/settings.json`, Aider through `.aider.conf.yml`, and Claude Code through `CLAUDE.md`, which adds only what is specific to Claude.
 
 Read `GLOSSARY.md` before you work, and use its words.
 

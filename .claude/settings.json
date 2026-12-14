@@ -44,6 +44,8 @@
       "Bash(git push *)",
       "Edit(/CLAUDE.md)",
       "Edit(/AGENTS.md)",
+      "Edit(/.gemini/**)",
+      "Edit(/.aider.conf.yml)",
       "Edit(/.claude/settings.json)",
       "Edit(/.claude/rules/**)",
       "Edit(/.claude/skills/**)",

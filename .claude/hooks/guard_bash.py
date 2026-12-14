@@ -37,11 +37,12 @@ BASELINE_WHY = (
     " and it never raises it (.claude/rules/comments.md)."
 )
 TEAM_FILES = re.compile(
-    r"(claude\.md|agents\.md|\.claude/settings\.json|\.claude/(rules|skills|agents|commands|hooks)(/.*)?)"
+    r"(claude\.md|agents\.md|\.aider\.conf\.yml|\.gemini/.*|\.claude/settings\.json"
+    r"|\.claude/(rules|skills|agents|commands|hooks)(/.*)?)"
 )
 TEAM_FILES_WHY = (
-    "This changes AGENTS.md, CLAUDE.md or a team file under .claude/, which needs the user's"
-    " approval (AGENTS.md, Change-safety rules)."
+    "This changes AGENTS.md, CLAUDE.md, an agent settings file or a team file under .claude/,"
+    " which needs the user's approval (AGENTS.md, Change-safety rules)."
 )
 
 HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n.*?^\s*\2\s*$", re.DOTALL | re.MULTILINE)
@@ -239,6 +240,8 @@ def selftest():
         "echo x > CLAUDE.md",
         "echo x > AGENTS.md",
         "sed -i 's/a/b/' AGENTS.md",
+        "echo x > .gemini/settings.json",
+        "echo x > .aider.conf.yml",
         "echo x >> .claude/rules/testing.md",
         "sed -i 's/a/b/' .claude/skills/ponytail/SKILL.md",
         "tee .claude/settings.json < new.json",
@@ -275,6 +278,7 @@ def selftest():
     not_asked = [
         "cat CLAUDE.md",
         "cat AGENTS.md",
+        "cat .gemini/settings.json",
         "git diff CLAUDE.md .claude/skills",
         "git log -S x -- .claude/rules/testing.md",
         "grep -n rule .claude/rules/*.md > /tmp/out.txt",
