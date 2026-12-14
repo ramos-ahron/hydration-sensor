@@ -6,10 +6,12 @@ import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-SUBJECT_MAX_CHARS = 72
+SUBJECT_MAX_CHARS = 50
 AUTOSQUASH_PREFIXES = ("fixup!", "squash!", "amend!")
 REVERT_PREFIX = 'Revert "'
-AGENT_NAMES = "claude|anthropic|copilot|cursor|codex|openai|chatgpt|gemini|devin|aider"
+AGENT_NAMES = "claude|anthropic|copilot|cursor|codex|openai|chatgpt|gemini|devin|aider|qwen|grok"
+SCISSORS_LINE = re.compile(r"^\S -{24} >8 -{24}$", re.MULTILINE)
+NEW_COMMIT_LABEL = "new commit"
 AGENT_ATTRIBUTION = re.compile(
     rf"^(co-authored-by:.*\b({AGENT_NAMES})\b.*|.*generated with .*\b({AGENT_NAMES})\b.*)$",
     re.IGNORECASE | re.MULTILINE,
@@ -78,6 +80,25 @@ def read_commits(revision_range: str) -> list[Commit]:
     return parse_log(output)
 
 
+def git_output(*args: str, stdin: str | None = None) -> str:
+    return subprocess.run(
+        ["git", *args], input=stdin, capture_output=True, text=True, encoding="utf-8", check=True
+    ).stdout
+
+
+def read_message_file(path: str) -> Commit:
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    scissors = SCISSORS_LINE.search(text)
+    if scissors:
+        text = text[: scissors.start()]
+    message = git_output("stripspace", "--strip-comments", stdin=text).rstrip("\n")
+    merging = subprocess.run(
+        ["git", "rev-parse", "-q", "--verify", "MERGE_HEAD"], capture_output=True
+    ).returncode
+    return Commit(NEW_COMMIT_LABEL, 2 if merging == 0 else 1, message)
+
+
 def report(commits: Sequence[Commit], annotate: bool) -> int:
     failures = 0
     for commit in commits:
@@ -94,12 +115,25 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Check the commit messages in a revision range against commits-and-review.md."
     )
-    parser.add_argument("range", help="git revision range, for example origin/main..HEAD")
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument(
+        "range", nargs="?", help="git revision range, for example origin/main..HEAD"
+    )
+    source.add_argument(
+        "--message-file", help="a commit message file, as git passes to the commit-msg hook"
+    )
     args = parser.parse_args(argv)
     try:
-        commits = read_commits(args.range)
+        if args.message_file:
+            commits = [read_message_file(args.message_file)]
+        else:
+            commits = read_commits(args.range)
     except subprocess.CalledProcessError as e:
-        print(f"git log {args.range} failed: {e.stderr.strip()}", file=sys.stderr)
+        what = args.message_file or args.range
+        print(f"git {e.cmd[1]} failed for {what}: {e.stderr.strip()}", file=sys.stderr)
+        return 2
+    except OSError as e:
+        print(f"cannot read {args.message_file}: {e.strerror}", file=sys.stderr)
         return 2
     return report(commits, annotate=os.environ.get("GITHUB_ACTIONS") == "true")
 
