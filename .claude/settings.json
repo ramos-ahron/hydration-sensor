@@ -43,6 +43,7 @@
       "Bash(gh pr merge *)",
       "Bash(git push *)",
       "Edit(/CLAUDE.md)",
+      "Edit(/AGENTS.md)",
       "Edit(/.claude/settings.json)",
       "Edit(/.claude/rules/**)",
       "Edit(/.claude/skills/**)",

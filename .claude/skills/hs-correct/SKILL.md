@@ -22,7 +22,7 @@ Group the mistakes into classes. A class counts once it has happened twice.
 4. **A test** at the module's seam (`firmware-tdd`).
 5. **A rule in `.claude/rules/`, last**, and only for a judgment call that nothing can check.
 
-Changes to `.claude/` (hooks, rules, skills) and `CLAUDE.md` need the user's approval first.
+Changes to `.claude/` (hooks, rules, skills), `AGENTS.md` and `CLAUDE.md` need the user's approval first.
 
 ## Prove and land
 

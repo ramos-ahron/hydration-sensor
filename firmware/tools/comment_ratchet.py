@@ -21,7 +21,7 @@ HASH_NAMES = {
     "Dockerfile",
 }
 FORBIDDEN_SUFFIXES = {".ps1"}
-FORBIDDEN_REASON = "PowerShell scripts are not allowed. Write a bash .sh script (CLAUDE.md)."
+FORBIDDEN_REASON = "PowerShell scripts are not allowed. Write a bash .sh script (AGENTS.md)."
 MARK = "\0"
 
 Span = tuple[int, int] | tuple[int, int, str]
