@@ -85,6 +85,7 @@ def test_body_without_a_blank_line_is_rejected() -> None:
         "Generated with [Claude Code](https://claude.com/claude-code)",
         "Co-Authored-By: Qwen Code <noreply@qwen.ai>",
         "Co-authored-by: Grok <noreply@x.ai>",
+        "Co-authored-by: Qwen3-Coder <bot@example.com>",
     ],
 )
 def test_agent_attribution_is_rejected(line: str) -> None:
@@ -218,6 +219,25 @@ def test_message_file_fails_while_a_merge_is_in_progress(
     monkeypatch.chdir(repo)
     (repo / ".git" / "MERGE_HEAD").write_text(git(repo, "rev-parse", "HEAD") + "\n")
     path = write_message(repo, "Merge branch 'main'\n")
+    assert commits.main(["--message-file", path]) == 1
+
+
+@pytest.mark.parametrize("prefix", ["fixup!", "squash!", "amend!"])
+def test_message_file_allows_a_local_autosquash_commit_of_a_long_subject(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, prefix: str
+) -> None:
+    monkeypatch.chdir(repo)
+    path = write_message(repo, f"{prefix} {'A' * 50}\n")
+    assert commits.main(["--message-file", path]) == 0
+
+
+def test_message_file_still_fails_agent_credit_on_an_autosquash_commit(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(repo)
+    path = write_message(
+        repo, "fixup! Add a check\n\nCo-Authored-By: Claude <noreply@anthropic.com>\n"
+    )
     assert commits.main(["--message-file", path]) == 1
 
 

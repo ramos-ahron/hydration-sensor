@@ -12,8 +12,9 @@ REVERT_PREFIX = 'Revert "'
 AGENT_NAMES = "claude|anthropic|copilot|cursor|codex|openai|chatgpt|gemini|devin|aider|qwen|grok"
 SCISSORS_LINE = re.compile(r"^\S -{24} >8 -{24}$", re.MULTILINE)
 NEW_COMMIT_LABEL = "new commit"
+AGENT_NAME = rf"\b({AGENT_NAMES})(?![a-z])"
 AGENT_ATTRIBUTION = re.compile(
-    rf"^(co-authored-by:.*\b({AGENT_NAMES})\b.*|.*generated with .*\b({AGENT_NAMES})\b.*)$",
+    rf"^(co-authored-by:.*{AGENT_NAME}.*|.*generated with .*{AGENT_NAME}.*)$",
     re.IGNORECASE | re.MULTILINE,
 )
 FIELD_SEPARATOR = "\x00"
@@ -25,6 +26,7 @@ class Commit:
     sha: str
     parent_count: int
     message: str
+    local: bool = False
 
     @property
     def subject(self) -> str:
@@ -41,8 +43,20 @@ def problems(commit: Commit) -> list[str]:
         found.append("has an empty subject")
         return found
     if subject.startswith(AUTOSQUASH_PREFIXES):
-        found.append("is a fixup, squash or amend commit: squash it before the merge")
-    elif subject[0].islower():
+        if not commit.local:
+            found.append("is a fixup, squash or amend commit: squash it before the merge")
+    else:
+        found += subject_problems(subject)
+    if len(lines) > 1 and lines[1].strip():
+        found.append("has no blank line between the subject and the body")
+    if AGENT_ATTRIBUTION.search(commit.message):
+        found.append("credits an agent as an author: commits-and-review.md forbids it")
+    return found
+
+
+def subject_problems(subject: str) -> list[str]:
+    found: list[str] = []
+    if subject[0].islower():
         found.append("has a subject that does not start with a capital letter")
     if subject.endswith("."):
         found.append("has a subject that ends with a period")
@@ -50,10 +64,6 @@ def problems(commit: Commit) -> list[str]:
         found.append("has a subject with leading or trailing spaces")
     if len(subject) > SUBJECT_MAX_CHARS and not subject.startswith(REVERT_PREFIX):
         found.append(f"has a subject of {len(subject)} characters, over {SUBJECT_MAX_CHARS}")
-    if len(lines) > 1 and lines[1].strip():
-        found.append("has no blank line between the subject and the body")
-    if AGENT_ATTRIBUTION.search(commit.message):
-        found.append("credits an agent as an author: commits-and-review.md forbids it")
     return found
 
 
@@ -96,7 +106,7 @@ def read_message_file(path: str) -> Commit:
     merging = subprocess.run(
         ["git", "rev-parse", "-q", "--verify", "MERGE_HEAD"], capture_output=True
     ).returncode
-    return Commit(NEW_COMMIT_LABEL, 2 if merging == 0 else 1, message)
+    return Commit(NEW_COMMIT_LABEL, 2 if merging == 0 else 1, message, local=True)
 
 
 def report(commits: Sequence[Commit], annotate: bool) -> int:
