@@ -25,7 +25,7 @@ def checkout_of(path):
 
 
 def uv_environment():
-    return {k: v for k, v in os.environ.items() if k != "PYTHONHOME"}
+    return {k: v for k, v in os.environ.items() if k not in ("PYTHONHOME", "PYTHONPATH")}
 
 
 def clang_format(path, top):

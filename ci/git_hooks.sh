@@ -1,7 +1,7 @@
 set -euo pipefail
 
 TOOLS=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-unset PYTHONHOME
+unset PYTHONHOME PYTHONPATH
 
 usage() {
     echo "usage: git_hooks.sh pre-commit" >&2

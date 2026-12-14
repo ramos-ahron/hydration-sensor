@@ -73,8 +73,18 @@ def test_agent_credit_is_rejected(repo: Path) -> None:
     assert "credits an agent" in done.stdout + done.stderr
 
 
-def test_hooks_ignore_the_toolchain_pythonhome(repo: Path, tmp_path: Path) -> None:
-    env = {**os.environ, "PYTHONHOME": str(tmp_path / "no-python-here")}
+def test_hooks_ignore_the_toolchain_python_environment(repo: Path, tmp_path: Path) -> None:
+    toolchain = tmp_path / "toolchain-site-packages"
+    (toolchain / "clang_format").mkdir(parents=True)
+    (toolchain / "clang_format" / "__init__.py").write_text(
+        "def clang_format():\n    raise SystemExit('clang-format from PYTHONPATH')\n",
+        encoding="utf-8",
+    )
+    env = {
+        **os.environ,
+        "PYTHONHOME": str(tmp_path / "no-python-here"),
+        "PYTHONPATH": str(toolchain),
+    }
     done = commit(repo, CLEAN_C, GOOD_SUBJECT, env=env)
     assert done.returncode == 0, done.stderr
 
