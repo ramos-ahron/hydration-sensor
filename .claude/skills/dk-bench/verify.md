@@ -153,7 +153,7 @@ The container mounts the repo read-only; the NCS workspace and the build output 
 
 | Task              | What it runs                                                       | Time on the reference laptop |
 | ----------------- | ------------------------------------------------------------------ | ---------------------------- |
-| `setup`           | NCS workspace, pinned tools (`ci/requirements.txt`), ARM toolchain | once; not timed              |
+| `setup`           | NCS workspace, tools from the `linux` group of `uv.lock`, ARM toolchain | once; not timed              |
 | `build`           | app build into `hs-out`; `merged.hex`, `zephyr.elf`, `zephyr.map`, `.config` and `kconfig_symbols.txt` in `C:\ncs\tmp\lx\app` | 67 s pristine, 2.2 s with no change (O14) |
 | `twister`         | every suite on `native_sim/native/64`                              | 185 s                        |
 | `sanitize`        | every suite with ASan, LSan and UBSan                              | 219 s                        |

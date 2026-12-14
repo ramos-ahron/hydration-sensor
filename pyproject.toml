@@ -14,6 +14,12 @@ dev = [
     "shellcheck-py>=0.11",
     "zizmor>=1.16",
 ]
+linux = [
+    "clang-tidy==23.1.*",
+    "codechecker==6.29.*",
+    "gcovr>=8.9",
+    "west>=1.5",
+]
 
 [tool.uv]
 package = false

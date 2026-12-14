@@ -37,7 +37,8 @@ setup() {
         python3 -m venv "$HS_NCS/.venv"
     fi
     activate
-    pip install --no-cache-dir -r "$HS_SRC/ci/requirements.txt"
+    uv export --project "$HS_SRC" --frozen --only-group linux --no-emit-project --quiet \
+        | pip install --no-cache-dir -r /dev/stdin
     if [ ! -d "$HS_NCS/.west" ]; then
         west init -m https://github.com/nrfconnect/sdk-nrf --mr "$NCS_VERSION" "$HS_NCS"
     fi

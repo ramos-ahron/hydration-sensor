@@ -17,8 +17,8 @@ paths:
   git ls-files '*.c' '*.h' | xargs uv run clang-format -i --style=file
   ```
 
-- Every tool a check runs comes from a lock file, and no document states its version.
-  `uv.lock` holds the host tools; `pyproject.toml` gives a tool whose output a check compares
+- Every tool a check runs comes from `uv.lock`, and no document states its version.
+  `pyproject.toml` gives a tool whose output a check compares
   (clang-format, ruff) a `==X.Y.*` range, so a new patch arrives as a Dependabot pull request
   that changes only `uv.lock`, and a new major version needs its own commit.
 
@@ -84,7 +84,8 @@ firmware/
 └── tools/                host tools: ble_decode.py, crash_decode.py, comment_ratchet.py, kconfig_refs.py, size_budget.py
 ```
 
-The Linux runner and the host scripts are in `ci/` at the repo root: `linux.sh`, `linux-docker.sh`, `flash.sh`, `verify.sh`, `Dockerfile`, `requirements.txt` and `codechecker_review.yaml`.
+The Linux runner and the host scripts are in `ci/` at the repo root: `linux.sh`, `linux-docker.sh`, `flash.sh`, `verify.sh`, `Dockerfile` and `codechecker_review.yaml`.
+The Linux tools (west, gcovr, clang-tidy, CodeChecker) are the `linux` dependency group in `uv.lock`; `linux.sh setup` and `build.yml` export it into the NCS virtual environment with pip, next to the SDK's own requirements files.
 `flash.sh` and `verify.sh` only start the Python in `ci/tools/` (`dk.py`, `flash.py`, `verify.py`), whose tests are in `ci/tests/`.
 
 - A script MUST be a bash `.sh` file that runs in Git Bash, on Linux and on macOS. A `.ps1` MUST NOT be added.

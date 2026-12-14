@@ -10,12 +10,12 @@ The firmware is in `firmware/`. `analysis/` holds only an empty README so far.
 - clang-format and ruff, locked in `uv.lock` and run with `uv run`. Documents name the lock file, never a version.
 - Python host tools in `firmware/tools/`, run with `uv`: `ble_decode.py` (BLE central and decoder, uses bleak), `comment_ratchet.py`, `kconfig_refs.py` and `size_budget.py`.
   The root `pyproject.toml` is a uv workspace; ruff, mypy (strict) and pytest check every Python file.
-- clang-tidy, pinned in `ci/requirements.txt`, through CodeChecker on the app build (`.clang-tidy`), and libFuzzer targets in `firmware/fuzz/`.
+- clang-tidy, locked in the `linux` group of `uv.lock`, through CodeChecker on the app build (`.clang-tidy`), and libFuzzer targets in `firmware/fuzz/`.
 - `ci/linux.sh` runs the Linux-only tasks in CI and, through `ci/linux-docker.sh`, in Docker on Windows.
   `ci/flash.sh` and `ci/verify.sh` are bash entry points to the Python in `ci/tools/` (a uv workspace member, tested in `ci/tests/`).
 - GitHub Actions: `build.yml`, `format.yml` (clang-format, comment ratchet, hook selftests), `lint.yml` (Python, workflows, shell scripts) and `pr.yml` (the `DNM` label and the commit messages of a pull request).
   Every action is pinned by commit SHA (zizmor enforces it), every job has a `timeout-minutes`, and Dependabot (`.github/dependabot.yml`) bumps the actions and the uv lock weekly.
-  On a pull request that changes `firmware/`, `ci/`, `build.yml` or `.clang-tidy`, `build.yml` runs the app build, size budget, bench-hook check, clang-tidy, twister, sanitizers and `CONFIG_` check; on other pull requests it runs none of them and passes.
+  On a pull request that changes `firmware/`, `ci/`, `build.yml`, `.clang-tidy`, `pyproject.toml` or `uv.lock`, `build.yml` runs the app build, size budget, bench-hook check, clang-tidy, twister, sanitizers and `CONFIG_` check; on other pull requests it runs none of them and passes.
   On a push to `main`, every Monday and on a manual run, it also runs the enum-names-off, bench and Crash-report-off builds, coverage and the three fuzz targets.
 
 ## Commands
