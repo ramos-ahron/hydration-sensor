@@ -1,6 +1,6 @@
 ---
 name: docs-checker
-description: Checks that the README, the glossary, the rule files and CLAUDE.md still match the code after a change. Use before a merge, after a change to behaviour, names, Kconfig options, shell commands or the packet format, or when the user asks whether the docs are up to date.
+description: Checks that the README, the glossary, the rule files, AGENTS.md and CLAUDE.md still match the code after a change. Use before a merge, after a change to behaviour, names, Kconfig options, shell commands or the packet format, or when the user asks whether the docs are up to date.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 color: blue
@@ -18,7 +18,7 @@ Documents to check:
 
 - `firmware/README.md`: shell commands, the packet table, reject reasons, bench build.
 - `GLOSSARY.md`: terms that the change uses or renames.
-- `.claude/rules/*.md`, `CLAUDE.md`, `.claude/skills/*/SKILL.md`, `.claude/agents/*.md`, `.claude/commands/*.md`: paths, commands and examples.
+- `.claude/rules/*.md`, `AGENTS.md` (commands, the rule-file table and its paths, the workflow table), `CLAUDE.md`, `.gemini/settings.json`, `.aider.conf.yml`, `.claude/skills/*/SKILL.md`, `.claude/agents/*.md`, `.claude/commands/*.md`: paths, commands and examples.
 - `docs/state_machine.puml`: states and events.
 
 ## Method

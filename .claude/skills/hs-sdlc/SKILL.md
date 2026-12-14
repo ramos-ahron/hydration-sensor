@@ -32,7 +32,7 @@ State the tier and the row that set it before you start.
 | Question | Light | Medium | Hard | Critical |
 |---|---|---|---|---|
 | Does one `git revert` undo it? | Yes | Yes | Needs a reflash with erase, a new bond, or a migration of stored data | No: Records on a device or a laptop are lost or misread |
-| Who can observe it? | Nobody outside the module | Other modules, the shell, the log output | Anyone outside this repo, the BLE packet (`PACKET_FIELDS`, `ble_decode.py`), the Log layout in flash, the Crash report or Failure report format, CI, `ci/` scripts, `.claude/` | Data already on a device or a laptop, which the change could lose or misread |
+| Who can observe it? | Nobody outside the module | Other modules, the shell, the log output | Anyone outside this repo, the BLE packet (`PACKET_FIELDS`, `ble_decode.py`), the Log layout in flash, the Crash report or Failure report format, CI, `ci/` scripts, `.claude/`, `AGENTS.md` | Data already on a device or a laptop, which the change could lose or misread |
 | Device safety? | No | No | Touches the watchdog, the battery or VBUS lockout, a thread rule, an ISR or a flash write | Changes how one of them fails |
 | Is the requirement clear? | One sentence | After one `hs-grill` | Needs a spec | Needs more than one session |
 | Size | Up to about 100 changed lines | About 100 to 300, one logical change | Several PRs | Many PRs over phases |
@@ -57,9 +57,9 @@ Always on:
 
 ## 4. Rulings
 
-- When sources disagree, the order in `CLAUDE.md` wins: device safety, tool configuration, rule files, nearby code.
+- When sources disagree, the order in `AGENTS.md` wins: device safety, tool configuration, rule files, nearby code.
 - Ask or proceed: reversible code changes proceed, and you show the result.
-  Ask first for product decisions, the packet or Log layout, data, a flash erase, a force-push, any GitHub or Jira write, and any change to `.claude/` or `CLAUDE.md`.
+  Ask first for product decisions, the packet or Log layout, data, a flash erase, a force-push, any GitHub or Jira write, and any change to `.claude/`, `AGENTS.md`, `CLAUDE.md` or an agent settings file.
 - Tests: every behaviour change ships with a test at a seam agreed with the user. "No test" is argued in the PR.
 - Deleting code: say why it exists first (`git log -S`, `git blame`). If you cannot, do not delete it; flag it.
 - Refactors go in their own commit, never inside a feature commit.
