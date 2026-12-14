@@ -82,7 +82,7 @@ def hash_spans(src, kconfig=False):
     spans, offset, help_indent, skip_to = [], 0, None, 0
     for line in src.split("\n"):
         start, offset = offset, offset + len(line) + 1
-        if start < skip_to:
+        if start < skip_to or (start == 0 and line.startswith("#!")):
             continue
         indent = len(line.expandtabs()) - len(line.expandtabs().lstrip())
         if help_indent is not None and (not line.strip() or indent > help_indent):
@@ -285,6 +285,10 @@ def selftest():
     expect(c_spans(c), c, 3, "#include <a//b.h>\nchar c = u8'a';\nint x;\ny;\n")
     conf = '# head\nA=1  # tail\nB="x # y"\nC=it\'s # z\n'
     expect(hash_spans(conf), conf, 3, 'A=1\nB="x # y"\nC=it\'s\n')
+    sh = "#!/bin/sh\n# gone\nexec bash x.sh\n"
+    expect(hash_spans(sh), sh, 1, "#!/bin/sh\nexec bash x.sh\n")
+    sh = "a=1\n#!/bin/sh\n"
+    expect(hash_spans(sh), sh, 1, "a=1\n")
     cmake = "a()\n#[==[ one\ntwo ]==] b()\nc() # three\n"
     expect(hash_spans(cmake), cmake, 2, "a()\n b()\nc()\n")
     kconfig = 'config A\n\tbool "a"\n\thelp\n\t  Text # kept.\n\n# gone\nconfig B\n'
